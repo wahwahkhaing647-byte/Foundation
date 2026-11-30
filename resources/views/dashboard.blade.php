@@ -12,11 +12,18 @@
                 Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening') }}, {{ explode(' ', auth()->user()->name)[0] }}
             </h2>
         </div>
-        @can('viewAny', \App\Models\User::class)
-            <a href="{{ route('role.users.index') }}" class="btn-primary">
-                <x-icon name="users" class="h-4 w-4" /> Manage users
-            </a>
-        @endcan
+        <div class="flex flex-wrap gap-2">
+            @can('manage projects')
+                <a href="{{ route('role.projects.index') }}" class="btn-secondary">
+                    <x-icon name="folder" class="h-4 w-4" /> Manage projects
+                </a>
+            @endcan
+            @can('viewAny', \App\Models\User::class)
+                <a href="{{ route('role.users.index') }}" class="btn-primary">
+                    <x-icon name="users" class="h-4 w-4" /> Manage users
+                </a>
+            @endcan
+        </div>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

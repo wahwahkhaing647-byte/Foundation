@@ -1,105 +1,144 @@
-<div
-    x-cloak
-    x-show="sidebarOpen"
-    x-transition.opacity
-    @click="sidebarOpen = false"
-    class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
-    aria-hidden="true"
-></div>
+<header x-data="{ mobileMenuOpen: false }"
+    class="sticky top-0 z-40 border-b border-emerald-950/10 bg-white/90 backdrop-blur-md">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
 
-<aside
-    class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-800 bg-slate-950 text-slate-300 transition-[width,transform] duration-200 lg:translate-x-0"
-    :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen, 'lg:w-[5.5rem]': sidebarCollapsed }"
-    aria-label="Main navigation"
->
-    <div class="flex h-[4.5rem] items-center gap-3 border-b border-slate-800 px-5">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500 text-white">
-            <x-icon name="layers" class="h-[18px] w-[18px]" />
-        </span>
-        <span class="truncate text-sm font-semibold tracking-wide text-white" :class="{ 'lg:hidden': sidebarCollapsed }">
-            {{ config('app.name', 'Workspace') }}
-        </span>
-    </div>
+        {{-- Brand --}}
+        <a href="{{ url('/') }}" class="flex items-center gap-2.5">
+            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F4730] text-white shadow-xs">
+                <x-icon name="layers" class="h-5 w-5" />
+            </span>
+            <div class="leading-tight">
+                <span class="block text-base font-bold tracking-tight text-[#12261B]">
+                    Foundation
+                </span>
+                <span class="hidden text-[11px] font-medium text-slate-500 sm:block">
+                    Community &amp; Education Aid
+                </span>
+            </div>
+        </a>
 
-    <div class="flex-1 overflow-y-auto px-3 py-5">
-        @if (isset($availableRoles) && $availableRoles->count() > 1)
-            <label for="active-role-switcher" class="sidebar-label">Active role</label>
-            <form method="POST" action="{{ route('active-role.update') }}" class="mb-5">
-                @csrf
-                <select id="active-role-switcher" name="role_id" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400/40"
-                    aria-label="Switch active role" onchange="this.form.submit()">
-                    @foreach ($availableRoles as $role)
-                        <option value="{{ $role->id }}" @selected(($activeRole ?? null)?->id === $role->id)>
-                            {{ \Illuminate\Support\Str::headline($role->name) }}
-                        </option>
-                    @endforeach
-                </select>
-            </form>
-        @endif
-        <p class="sidebar-label" :class="{ 'lg:hidden': sidebarCollapsed }">Workspace</p>
-        <nav class="space-y-1" aria-label="Workspace">
-            @if (($activeRole ?? null) || auth()->user()->can('access-admin-dashboard'))
-                <a href="{{ ($activeRole ?? null) ? route('role.dashboard', ['roleSlug' => $roleSlugs[$activeRole->id]]) : route('dashboard') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('dashboard', 'role.dashboard')]) :title="sidebarCollapsed ? 'Dashboard' : null">
-                    <x-icon name="layout-dashboard" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Dashboard</span>
-                </a>
-            @endif
-            @can('viewAny', \App\Models\User::class)
-                <a href="{{ route('role.users.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.users.*')]) :title="sidebarCollapsed ? 'Users' : null">
-                    <x-icon name="users" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Users</span>
-                </a>
-            @endcan
-            @can('viewAny', \App\Models\Role::class)
-                <a href="{{ route('role.roles.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.roles.*')]) :title="sidebarCollapsed ? 'Roles' : null">
-                    <x-icon name="shield" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Roles</span>
-                </a>
-            @endcan
-            @can('viewAny', \App\Models\Permission::class)
-                <a href="{{ route('role.permissions.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.permissions.*')]) :title="sidebarCollapsed ? 'Permissions' : null">
-                    <x-icon name="key-round" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Permissions</span>
-                </a>
-            @endcan
-        </nav>
+        {{-- Desktop Links --}}
+        <nav aria-label="Primary Navigation" class="hidden items-center gap-7 md:flex">
+            <a href="{{ url('/') }}"
+                class="{{ request()->is('/') ? 'font-semibold text-[#1F4730]' : 'font-medium text-slate-600 hover:text-[#1F4730]' }} text-sm transition">
+                Home
+            </a>
+            <a href="{{ url('/#categories') }}"
+                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                Categories
+            </a>
+            <a href="{{ url('/#ongoing-projects') }}"
+                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                Projects
+            </a>
+            <a href="{{ url('/#about-us') }}"
+                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                About Us
+            </a>
 
-        @can('manage master data')
-            <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Master Data</p>
-            <nav class="space-y-1" aria-label="Master Data">
-                <a href="{{ route('master-data-categories.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('master-data-categories.*')]) :title="sidebarCollapsed ? 'Master Data Categories' : null">
-                    <x-icon name="folder-tree" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Categories</span>
-                </a>
-                <a href="{{ route('master-data-items.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('master-data-items.*')]) :title="sidebarCollapsed ? 'Master Data Items' : null">
-                    <x-icon name="list" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Items</span>
-                </a>
-            </nav>
-        @endcan
 
-        <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Account</p>
-        <nav class="space-y-1" aria-label="Account">
-            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('profile.*', 'role.profile*')]) :title="sidebarCollapsed ? 'My profile' : null">
-                <x-icon name="user-round" class="h-[18px] w-[18px] shrink-0" />
-                <span :class="{ 'lg:hidden': sidebarCollapsed }">My profile</span>
+
+            <a href="{{ url('/#cta-banner') }}"
+                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                Contact
             </a>
         </nav>
+
+        {{-- Desktop Auth Actions --}}
+        <div class="hidden items-center gap-2.5 md:flex">
+            @guest
+            <a href="{{ route('register') }}"
+                class="inline-flex items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
+                Register
+            </a>
+
+            <a href="{{ route('login') }}"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163423]">
+                <x-icon name="user-round" class="h-4 w-4" />
+                <span>Login</span>
+            </a>
+            @else
+            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
+                class="inline-flex items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-[#1F4730]">
+                Profile
+            </a>
+
+            @if (\App\Support\AdminDashboardAccess::assignedRoles(auth()->user())->isNotEmpty())
+            <a href="{{ \App\Support\AdminDashboardAccess::dashboardUrlFor(auth()->user()) }}"
+                class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1F4730] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163423]">
+                <x-icon name="layout-dashboard" class="h-4 w-4" />
+                <span>Workspace</span>
+            </a>
+            @endif
+
+            @if (\Illuminate\Support\Facades\Route::has('logout'))
+            <form method="POST" action="{{ route('logout') }}" class="inline">
+                @csrf
+                <button type="submit"
+                    class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+                    Logout
+                </button>
+            </form>
+            @endif
+            @endguest
+        </div>
+
+        {{-- Mobile Menu Toggle --}}
+        <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" aria-label="Toggle navigation menu"
+            class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 transition hover:bg-slate-50 md:hidden">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round"
+                    d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
     </div>
 
-    <div class="border-t border-slate-800 p-3">
-        <div class="flex items-center gap-3 rounded-lg px-2 py-2">
-            @if (auth()->user()->profileImage())
-                <img src="{{ route('profile.image', ['user' => auth()->user()]) }}" alt="" class="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-slate-800">
+    {{-- Mobile Dropdown --}}
+    <div x-show="mobileMenuOpen" x-transition.opacity
+        class="border-t border-slate-200/80 bg-white px-4 pt-3 pb-5 md:hidden">
+        <nav class="flex flex-col space-y-1">
+            <a href="{{ url('/') }}" @click="mobileMenuOpen = false"
+                class="rounded-lg bg-emerald-50/70 px-3 py-2 text-sm font-semibold text-[#1F4730]">
+                Home
+            </a>
+            <a href="{{ url('/#ongoing-projects') }}" @click="mobileMenuOpen = false"
+                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                Projects
+            </a>
+            <a href="{{ url('/#categories') }}" @click="mobileMenuOpen = false"
+                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                About Us
+            </a>
+            <a href="{{ url('/#cta-banner') }}" @click="mobileMenuOpen = false"
+                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                Contact
+            </a>
+        </nav>
+
+        <div class="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
+            @guest
+            <a href="{{ route('login') }}"
+                class="inline-flex w-full items-center justify-center rounded-xl bg-[#1F4730] px-4 py-2.5 text-sm font-semibold text-white">
+                Login
+            </a>
+            <a href="{{ route('register') }}"
+                class="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">
+                Create an Account
+            </a>
             @else
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-slate-200">
-                    {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
-                </span>
+            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
+                class="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">
+                View Profile
+            </a>
+
+            @if (\App\Support\AdminDashboardAccess::assignedRoles(auth()->user())->isNotEmpty())
+            <a href="{{ \App\Support\AdminDashboardAccess::dashboardUrlFor(auth()->user()) }}"
+                class="inline-flex w-full items-center justify-center rounded-xl bg-[#1F4730] px-4 py-2.5 text-sm font-semibold text-white">
+                Open Workspace
+            </a>
             @endif
-            <div class="min-w-0 flex-1" :class="{ 'lg:hidden': sidebarCollapsed }">
-                <p class="truncate text-sm font-medium text-slate-100">{{ auth()->user()->name }}</p>
-                <p class="truncate text-xs text-slate-500">{{ auth()->user()->email }}</p>
-            </div>
+            @endguest
         </div>
     </div>
-</aside>
+</header>

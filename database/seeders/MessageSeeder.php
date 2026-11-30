@@ -1,5 +1,4 @@
 <?php
-
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
@@ -9,11 +8,11 @@ class MessageSeeder extends Seeder
 {
     public function run()
     {
-        DB::table('messages')->insert([
+        DB::table('messages')->upsert([
             ['name' => 'created_successfully', 'message' => 'Created successfully'],
             ['name' => 'updated_successfully', 'message' => 'Updated successfully'],
             ['name' => 'deleted_successfully', 'message' => 'Deleted successfully'],
             ['name' => 'action_failed', 'message' => 'An error occurred while performing the action'],
-        ]);
+        ], ['name'], ['message']);
     }
 }

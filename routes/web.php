@@ -2,21 +2,22 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
+use App\Http\Controllers\Web\AddressController;
+use App\Http\Controllers\Web\AddressLocationController;
 use App\Http\Controllers\Web\DashboardController;
-use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
+use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
+use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\UserController;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Web\AddressController;
-use App\Http\Controllers\Web\AddressLocationController;
 
-Route::view('/', 'home')->name('home');
+Route::get('/', [ProjectController::class, 'home'])->name('home');
 
 Route::get('/dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'can:access-admin-dashboard'])
@@ -97,8 +98,14 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::put('/{permission}', [PermissionController::class, 'update'])->name('update');
                 Route::delete('/{permission}', [PermissionController::class, 'destroy'])->name('destroy');
             });
+
+        Route::resource('projects', ProjectController::class)
+            ->middleware('can:manage projects');
     });
 
+Route::get('/projects/{projectSlug}', [ProjectController::class, 'publicShow'])
+    ->where('projectSlug', '[A-Za-z0-9-]+')
+    ->name('projects.show');
 
 // Dynamic Master Data CRUD.
 // Permission is assigned to roles through the existing RBAC system.
@@ -143,8 +150,8 @@ Route::middleware(['auth', 'share.active.role'])->group(function () {
 });
 
 foreach ([
-    'users' => 'manage users',
-    'roles' => 'manage roles',
+    'users'       => 'manage users',
+    'roles'       => 'manage roles',
     'permissions' => 'manage permissions',
 ] as $resource => $permission) {
     Route::any("/{$resource}/{path?}", function (Request $request, ?string $path = null) use ($resource) {
@@ -153,9 +160,9 @@ foreach ([
 
         $suffix = $path === null || $path === ''
             ? ''
-            : '/'.implode('/', array_map('rawurlencode', explode('/', trim($path, '/'))));
-        $target = '/'.AdminDashboardAccess::slugFor($role)."/{$resource}{$suffix}";
-        $query = $request->getQueryString();
+            : '/' . implode('/', array_map('rawurlencode', explode('/', trim($path, '/'))));
+        $target = '/' . AdminDashboardAccess::slugFor($role) . "/{$resource}{$suffix}";
+        $query  = $request->getQueryString();
 
         return redirect()->to($query ? "{$target}?{$query}" : $target, 307);
     })
@@ -202,4 +209,4 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';
