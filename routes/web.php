@@ -10,14 +10,14 @@ use App\Http\Controllers\Web\MasterDataItemController;
 use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
-use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\RoleController;
+use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [ProjectController::class, 'home'])->name('home');
+Route::view('/', 'home')->name('home');
 
 Route::get('/dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'can:access-admin-dashboard'])
@@ -27,6 +27,7 @@ Route::post('/active-role', function (Request $request) {
     $validated = $request->validate([
         'role_id' => ['required', 'integer'],
     ]);
+
     $role = AdminDashboardAccess::assignedRoles($request->user())
         ->firstWhere('id', (int) $validated['role_id']);
 
@@ -44,24 +45,42 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
     ->where(['roleSlug' => '[A-Za-z0-9][A-Za-z0-9-]*'])
     ->name('role.')
     ->group(function () {
+
         Route::get('/dashboard', DashboardController::class)
             ->middleware('verified')
             ->name('dashboard');
 
-        Route::get('/profile', [ProfileController::class, 'edit'])->name('profile');
-        Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-        Route::post('/profile/image', [ProfileController::class, 'updateImage'])->name('profile.image.update');
-        Route::delete('/profile/image', [ProfileController::class, 'deleteImage'])->name('profile.image.delete');
-        Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+        // Profile
+        Route::get('/profile', [ProfileController::class, 'edit'])
+            ->name('profile');
 
+        Route::patch('/profile', [ProfileController::class, 'update'])
+            ->name('profile.update');
+
+        Route::post('/profile/image', [ProfileController::class, 'updateImage'])
+            ->name('profile.image.update');
+
+        Route::delete('/profile/image', [ProfileController::class, 'deleteImage'])
+            ->name('profile.image.delete');
+
+        Route::delete('/profile', [ProfileController::class, 'destroy'])
+            ->name('profile.destroy');
+
+        // Two Factor Authentication
         Route::prefix('two-factor')
             ->name('twofactor.')
             ->group(function () {
-                Route::get('/setup', [TwoFactorController::class, 'setup'])->name('setup');
-                Route::post('/enable', [TwoFactorController::class, 'enable'])->name('enable');
-                Route::post('/disable', [TwoFactorController::class, 'disable'])->name('disable');
+                Route::get('/setup', [TwoFactorController::class, 'setup'])
+                    ->name('setup');
+
+                Route::post('/enable', [TwoFactorController::class, 'enable'])
+                    ->name('enable');
+
+                Route::post('/disable', [TwoFactorController::class, 'disable'])
+                    ->name('disable');
             });
 
+        // User Management
         Route::prefix('users')
             ->name('users.')
             ->middleware('can:manage users')
@@ -75,6 +94,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');
             });
 
+        // Role Management
         Route::prefix('roles')
             ->name('roles.')
             ->middleware('can:manage roles')
@@ -87,6 +107,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::delete('/{role}', [RoleController::class, 'destroy'])->name('destroy');
             });
 
+        // Permission Management
         Route::prefix('permissions')
             ->name('permissions.')
             ->middleware('can:manage permissions')
@@ -99,78 +120,120 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::delete('/{permission}', [PermissionController::class, 'destroy'])->name('destroy');
             });
 
-        Route::resource('projects', ProjectController::class)
-            ->middleware('can:manage projects');
+        // Role Applications
+        // User: submit and view own applications
+        // Super Admin: review applications
+        Route::prefix('role-applications')
+            ->name('role-applications.')
+            ->group(function () {
+                Route::get('/', [RoleRequestApplicationController::class, 'index'])
+                    ->name('index');
+
+                Route::get('/create', [RoleRequestApplicationController::class, 'create'])
+                    ->name('create');
+
+                Route::post('/', [RoleRequestApplicationController::class, 'store'])
+                    ->name('store');
+
+                Route::get('/review', [RoleRequestApplicationController::class, 'reviewIndex'])
+                    ->name('review');
+
+                Route::patch('/{roleRequestApplication}/approve', [RoleRequestApplicationController::class, 'approve'])
+                    ->name('approve');
+
+                Route::patch('/{roleRequestApplication}/reject', [RoleRequestApplicationController::class, 'reject'])
+                    ->name('reject');
+            });
     });
 
-Route::get('/projects/{projectSlug}', [ProjectController::class, 'publicShow'])
-    ->where('projectSlug', '[A-Za-z0-9-]+')
-    ->name('projects.show');
+// Dynamic Master Data CRUD
+Route::middleware(['auth', 'share.active.role', 'can:manage master data'])
+    ->group(function () {
 
-// Dynamic Master Data CRUD.
-// Permission is assigned to roles through the existing RBAC system.
-// Keep these routes outside the {roleSlug} group because the generic
-// parent controller reads the first route parameter as the resource ID.
-Route::middleware(['auth', 'share.active.role', 'can:manage master data'])->group(function () {
-    Route::prefix('master-data-categories')
-        ->name('master-data-categories.')
-        ->group(function () {
-            Route::get('/create', [MasterDataCategoryController::class, 'createPage'])->name('create');
-            Route::get('/', [MasterDataCategoryController::class, 'index'])->name('index');
-            Route::get('/{id}', [MasterDataCategoryController::class, 'show'])->name('show');
-            Route::get('/{id}/edit', [MasterDataCategoryController::class, 'editPage'])->name('edit');
-            Route::post('/', [MasterDataCategoryController::class, 'store'])->name('store');
-            Route::put('/{id}', [MasterDataCategoryController::class, 'update'])->name('update');
-            Route::delete('/{id}', [MasterDataCategoryController::class, 'destroy'])->name('destroy');
-        });
+        Route::prefix('master-data-categories')
+            ->name('master-data-categories.')
+            ->group(function () {
+                Route::get('/create', [MasterDataCategoryController::class, 'createPage'])->name('create');
+                Route::get('/', [MasterDataCategoryController::class, 'index'])->name('index');
+                Route::get('/{id}', [MasterDataCategoryController::class, 'show'])->name('show');
+                Route::get('/{id}/edit', [MasterDataCategoryController::class, 'editPage'])->name('edit');
+                Route::post('/', [MasterDataCategoryController::class, 'store'])->name('store');
+                Route::put('/{id}', [MasterDataCategoryController::class, 'update'])->name('update');
+                Route::delete('/{id}', [MasterDataCategoryController::class, 'destroy'])->name('destroy');
+            });
 
-    Route::prefix('master-data-items')
-        ->name('master-data-items.')
-        ->group(function () {
-            Route::get('/create', [MasterDataItemController::class, 'createPage'])->name('create');
-            Route::get('/', [MasterDataItemController::class, 'index'])->name('index');
-            Route::get('/{id}', [MasterDataItemController::class, 'show'])->name('show');
-            Route::get('/{id}/edit', [MasterDataItemController::class, 'editPage'])->name('edit');
-            Route::post('/', [MasterDataItemController::class, 'store'])->name('store');
-            Route::put('/{id}', [MasterDataItemController::class, 'update'])->name('update');
-            Route::delete('/{id}', [MasterDataItemController::class, 'destroy'])->name('destroy');
-        });
-});
+        Route::prefix('master-data-items')
+            ->name('master-data-items.')
+            ->group(function () {
+                Route::get('/create', [MasterDataItemController::class, 'createPage'])->name('create');
+                Route::get('/', [MasterDataItemController::class, 'index'])->name('index');
+                Route::get('/{id}', [MasterDataItemController::class, 'show'])->name('show');
+                Route::get('/{id}/edit', [MasterDataItemController::class, 'editPage'])->name('edit');
+                Route::post('/', [MasterDataItemController::class, 'store'])->name('store');
+                Route::put('/{id}', [MasterDataItemController::class, 'update'])->name('update');
+                Route::delete('/{id}', [MasterDataItemController::class, 'destroy'])->name('destroy');
+            });
+    });
 
 Route::get('/profile/image/{user}', [ProfileController::class, 'image'])
     ->middleware('auth')
     ->name('profile.image');
 
-Route::middleware(['auth', 'share.active.role'])->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::post('/profile/image', [ProfileController::class, 'updateImage'])->name('profile.image.update');
-    Route::delete('/profile/image', [ProfileController::class, 'deleteImage'])->name('profile.image.delete');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
+Route::middleware(['auth', 'share.active.role'])
+    ->group(function () {
+        Route::get('/profile', [ProfileController::class, 'edit'])
+            ->name('profile.edit');
 
+        Route::patch('/profile', [ProfileController::class, 'update'])
+            ->name('profile.update');
+
+        Route::post('/profile/image', [ProfileController::class, 'updateImage'])
+            ->name('profile.image.update');
+
+        Route::delete('/profile/image', [ProfileController::class, 'deleteImage'])
+            ->name('profile.image.delete');
+
+        Route::delete('/profile', [ProfileController::class, 'destroy'])
+            ->name('profile.destroy');
+    });
+
+// Legacy resource redirects
 foreach ([
     'users'       => 'manage users',
     'roles'       => 'manage roles',
     'permissions' => 'manage permissions',
 ] as $resource => $permission) {
-    Route::any("/{$resource}/{path?}", function (Request $request, ?string $path = null) use ($resource) {
+
+    Route::any("/{$resource}/{path?}", function (
+        Request $request,
+        ?string $path = null
+    ) use ($resource) {
+
         $role = AdminDashboardAccess::activeRole($request->user());
+
         abort_unless($role, 403);
 
         $suffix = $path === null || $path === ''
             ? ''
-            : '/' . implode('/', array_map('rawurlencode', explode('/', trim($path, '/'))));
+            : '/' . implode(
+            '/',
+            array_map('rawurlencode', explode('/', trim($path, '/')))
+        );
+
         $target = '/' . AdminDashboardAccess::slugFor($role) . "/{$resource}{$suffix}";
         $query  = $request->getQueryString();
 
-        return redirect()->to($query ? "{$target}?{$query}" : $target, 307);
+        return redirect()->to(
+            $query ? "{$target}?{$query}" : $target,
+            307
+        );
     })
         ->where('path', '.*')
         ->middleware(['auth', 'share.active.role', "can:{$permission}"])
         ->name("legacy.{$resource}");
 }
 
+// Messages
 Route::prefix('messages')
     ->name('messages.')
     ->middleware(['auth', 'can:manage messages'])
@@ -183,30 +246,43 @@ Route::prefix('messages')
         Route::delete('/{message}/{key}', [MessageController::class, 'destroy'])->name('destroy');
     });
 
-Route::middleware('auth')->group(function () {
-    Route::get('/payment/select', [PaymentController::class, 'showPaymentForm'])->name('payment.select');
-    Route::post('/payment/process', [PaymentController::class, 'processPayment'])->name('payment.process');
-    Route::get('/payment/success', [PaymentController::class, 'paymentSuccess'])->name('payment.success');
-    Route::get('/payment/cancel', [PaymentController::class, 'paymentCancel'])->name('payment.cancel');
-});
+// Payments
+Route::middleware('auth')
+    ->group(function () {
+        Route::get('/payment/select', [PaymentController::class, 'showPaymentForm'])
+            ->name('payment.select');
 
-Route::middleware('auth')->group(function () {
-    Route::resource('addresses', AddressController::class)
-        ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+        Route::post('/payment/process', [PaymentController::class, 'processPayment'])
+            ->name('payment.process');
 
-    Route::prefix('address-locations')->name('address-locations.')->group(function () {
-        Route::get('/countries/{country}/states', [AddressLocationController::class, 'states'])
-            ->name('states');
+        Route::get('/payment/success', [PaymentController::class, 'paymentSuccess'])
+            ->name('payment.success');
 
-        Route::get('/states/{state}/districts', [AddressLocationController::class, 'districts'])
-            ->name('districts');
-
-        Route::get('/districts/{district}/townships', [AddressLocationController::class, 'townships'])
-            ->name('townships');
-
-        Route::get('/townships/{township}/wards', [AddressLocationController::class, 'wards'])
-            ->name('wards');
+        Route::get('/payment/cancel', [PaymentController::class, 'paymentCancel'])
+            ->name('payment.cancel');
     });
-});
+
+// Addresses
+Route::middleware('auth')
+    ->group(function () {
+        Route::resource('addresses', AddressController::class)
+            ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+
+        Route::prefix('address-locations')
+            ->name('address-locations.')
+            ->group(function () {
+                Route::get('/countries/{country}/states', [AddressLocationController::class, 'states'])
+                    ->name('states');
+
+                Route::get('/states/{state}/districts', [AddressLocationController::class, 'districts'])
+                    ->name('districts');
+
+                Route::get('/districts/{district}/townships', [AddressLocationController::class, 'townships'])
+                    ->name('townships');
+
+                Route::get('/townships/{township}/wards', [AddressLocationController::class, 'wards'])
+                    ->name('wards');
+            });
+    });
 
 require __DIR__ . '/auth.php';

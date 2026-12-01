@@ -19,11 +19,12 @@ class AdminDashboardTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('User management and access control')
-            ->assertSee('Sign in');
+            ->assertSee('Welcome to Foundation')
+            ->assertSee('Ongoing Projects')
+            ->assertSee('Login');
 
         $user = User::factory()->create();
-        $this->actingAs($user)->get('/')->assertOk()->assertSee('My profile');
+        $this->actingAs($user)->get('/')->assertOk()->assertSee('Profile');
         $this->get(route('dashboard'))->assertForbidden();
     }
 

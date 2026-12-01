@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Providers;
 
 use App\Contracts\ClientProfileInterface;
@@ -10,6 +9,7 @@ use App\Contracts\MediaInterface;
 use App\Contracts\messageInterface;
 use App\Contracts\OrganizationInterface;
 use App\Contracts\permissionInterface;
+use App\Contracts\RoleAssignmentInterface;
 use App\Contracts\roleInterface;
 use App\Contracts\UserInterface;
 use App\Repositories\ClientProfileRepository;
@@ -20,9 +20,10 @@ use App\Repositories\MediaRepository;
 use App\Repositories\messageRepository;
 use App\Repositories\OrganizationRepository;
 use App\Repositories\permissionRepository;
-use App\Repositories\UserRepository;
 use App\Repositories\roleRepository;
+use App\Repositories\UserRepository;
 use App\Services\configFiles;
+use App\Services\RoleAssignmentService;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(roleInterface::class, roleRepository::class);
+        $this->app->bind(
+            RoleAssignmentInterface::class,
+            RoleAssignmentService::class
+        );
         $this->app->bind(permissionInterface::class, permissionRepository::class);
         $this->app->bind(UserInterface::class, UserRepository::class);
         $this->app->bind(messageInterface::class, messageRepository::class);

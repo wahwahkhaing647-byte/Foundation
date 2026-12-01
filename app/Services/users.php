@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Services;
 
 use App\Models\Role;
@@ -42,10 +41,10 @@ class users extends common
         $query = $this->userRepository->query()
             ->select(['id', 'first_name', 'middle_name', 'last_name', 'email', 'email_verified_at', 'created_at'])
             ->with([
-                'roles' => fn ($roles) => $roles
+                'roles'       => fn($roles)       => $roles
                     ->select(['roles.id', 'roles.name', 'roles.guard_name'])
-                    ->with(['permissions' => fn ($permissions) => $permissions->select('permissions.id')]),
-                'permissions' => fn ($permissions) => $permissions->select('permissions.id'),
+                    ->with(['permissions' => fn($permissions) => $permissions->select('permissions.id')]),
+                'permissions' => fn($permissions) => $permissions->select('permissions.id'),
             ])
             ->withCount('roles');
 
@@ -56,12 +55,12 @@ class users extends common
                     ->orWhere('middle_name', 'like', "%{$term}%")
                     ->orWhere('last_name', 'like', "%{$term}%")
                     ->orWhere('email', 'like', "%{$term}%")
-                    ->orWhereHas('roles', fn (Builder $roles) => $roles->where('name', 'like', "%{$term}%"));
+                    ->orWhereHas('roles', fn(Builder $roles) => $roles->where('name', 'like', "%{$term}%"));
             });
         }
 
         if (! empty($filters['role'])) {
-            $query->whereHas('roles', fn (Builder $query) => $query->where('roles.id', $filters['role']));
+            $query->whereHas('roles', fn(Builder $query) => $query->where('roles.id', $filters['role']));
         }
 
         if (($filters['verified'] ?? null) === 'verified') {
@@ -70,7 +69,7 @@ class users extends common
             $query->whereNull('email_verified_at');
         }
 
-        $sort = $filters['sort'] ?? 'created_at';
+        $sort      = $filters['sort'] ?? 'created_at';
         $direction = $filters['direction'] ?? 'desc';
 
         if ($sort === 'name') {
@@ -123,4 +122,5 @@ class users extends common
     {
         $user->delete();
     }
+
 }

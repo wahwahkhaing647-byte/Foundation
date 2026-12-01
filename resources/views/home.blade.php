@@ -152,10 +152,10 @@ $completedItems = $completedProjects ?? collect([
                             Apply or Donate
                         </a>
 
-                        <a href="{{ route('login') }}"
+                        {{-- <a href="{{ route('login') }}"
                             class="inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:text-white">
                             Sign in
-                        </a>
+                        </a> --}}
                         @else
                         <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
                             class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-800/60 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">

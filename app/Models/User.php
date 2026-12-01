@@ -1,11 +1,11 @@
 <?php
-
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\HasApiTokens;
@@ -52,9 +52,9 @@ class User extends Authenticatable implements MustVerifyEmail
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-            'two_factor_enabled' => 'boolean',
+            'email_verified_at'         => 'datetime',
+            'password'                  => 'hashed',
+            'two_factor_enabled'        => 'boolean',
             'two_factor_recovery_codes' => 'array',
         ];
     }
@@ -77,7 +77,7 @@ class User extends Authenticatable implements MustVerifyEmail
         );
 
         $this->attributes['first_name'] = $firstName;
-        $this->attributes['last_name'] = $lastName;
+        $this->attributes['last_name']  = $lastName;
     }
 
     public function clientProfiles()
@@ -118,5 +118,26 @@ class User extends Authenticatable implements MustVerifyEmail
     public function addresses()
     {
         return $this->morphMany(\App\Models\Address::class, 'addressable');
+    }
+    /**
+     * Role applications submitted by this user.
+     */
+    public function roleApplications(): HasMany
+    {
+        return $this->hasMany(
+            RoleRequestApplication::class,
+            'user_id'
+        );
+    }
+
+/**
+ * Role applications reviewed by this user.
+ */
+    public function reviewedRoleApplications(): HasMany
+    {
+        return $this->hasMany(
+            RoleRequestApplication::class,
+            'reviewed_by'
+        );
     }
 }
