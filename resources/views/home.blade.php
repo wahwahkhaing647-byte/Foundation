@@ -6,10 +6,10 @@
 
 @php
 $impactStats = $impactStats ?? [
-['label' => 'Active Initiatives', 'value' => '12', 'meta' => 'Across 4 core pillars'],
-['label' => 'Beneficiaries Supported', 'value' => '1,480+', 'meta' => 'Verified assistance cases'],
+['label' => 'Active Projects', 'value' => '12', 'meta' => 'Across 4 support categories'],
+['label' => 'People Supported', 'value' => '1,480+', 'meta' => 'Verified assistance cases'],
 ['label' => 'Funds Allocated', 'value' => '84%', 'meta' => 'Direct program distribution'],
-['label' => 'Completed Programs', 'value' => '19', 'meta' => 'Closed & archived reports'],
+['label' => 'Completed Projects', 'value' => '19', 'meta' => 'Successfully completed programs'],
 ];
 
 $categories = $categories ?? [
@@ -107,18 +107,26 @@ $completedItems = $completedProjects ?? collect([
 ]);
 @endphp
 
-<div x-data="{ activeCategory: 'all' }" class="bg-emerald-100/75 text-slate-900">
-
+<div x-data="{ activeCategory: 'all' }" class="min-h-screen bg-[#F5F3ED] text-[#26332F]">
     {{-- =========================================================
     RICH FOREST HERO SECTION
     ========================================================= --}}
-    <section class="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white">
+    <section
+        class="relative isolate min-h-[560px] overflow-hidden bg-cover bg-center bg-no-repeat text-white sm:min-h-[620px]"
+        style="background-image:
+        linear-gradient(
+            90deg,
+            rgba(12, 37, 31, 0.88) 0%,
+            rgba(12, 37, 31, 0.65) 55%,
+            rgba(12, 37, 31, 0.20) 100%
+        ),
+        url('{{ asset('images/hero.jpg') }}');">
         <div class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl">
         </div>
         <div class="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-teal-300/10 blur-3xl">
         </div>
 
-        <div class="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <div class="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 ">
             <div class="grid items-center gap-12 lg:grid-cols-12">
 
                 {{-- Hero Copy --}}
@@ -173,7 +181,7 @@ $completedItems = $completedProjects ?? collect([
                 </div>
 
                 {{-- Hero Spotlight Card --}}
-                <div class="lg:col-span-5">
+                {{-- <div class="lg:col-span-5">
                     <div
                         class="rounded-3xl border border-emerald-700/60 bg-emerald-900/75 p-6 shadow-2xl backdrop-blur-sm sm:p-7">
                         <div class="flex items-center justify-between border-b border-emerald-700/60 pb-4">
@@ -224,7 +232,7 @@ $completedItems = $completedProjects ?? collect([
                             </a>
                         </div>
                     </div>
-                </div>
+                </div> --}}
 
             </div>
         </div>
@@ -234,7 +242,7 @@ $completedItems = $completedProjects ?? collect([
     {{-- =========================================================
     CATEGORIES & FILTER BAR (COLOR-CODED)
     ========================================================= --}}
-    <section id="categories" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <section id="categories" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 bg-emerald-200/55">
         <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
                 <span
@@ -386,7 +394,8 @@ $completedItems = $completedProjects ?? collect([
     {{-- =========================================================
     COMPLETED PROJECTS SECTION
     ========================================================= --}}
-    <section id="completed-projects" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <section id="completed-projects"
+        class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 border-emerald-900/15 bg-emerald-200/55">
         <div>
             <span
                 class="inline-block rounded-full bg-slate-800 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
@@ -449,7 +458,7 @@ $completedItems = $completedProjects ?? collect([
     {{-- =========================================================
     ABOUT US SECTION
     ========================================================= --}}
-    <section id="about-us" class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <section id="about-us" class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 bg-emerald-200/55">
         <div
             class="grid items-center gap-8 rounded-3xl border border-emerald-900/15 bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
 
@@ -546,7 +555,7 @@ $completedItems = $completedProjects ?? collect([
     {{-- =========================================================
     MAKE A DIFFERENCE CTA BANNER
     ========================================================= --}}
-    <section id="cta-banner" class="mx-auto max-w-7xl px-4 pt-2 pb-16 sm:px-6 lg:px-8">
+    <section id="cta-banner" class="mx-auto max-w-7xl px-4 pt-2 pb-16 sm:px-6 lg:px-8 bg-emerald-200/55">
         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
             @guest
             <a href="{{ route('register') }}"
