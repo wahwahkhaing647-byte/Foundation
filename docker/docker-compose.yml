@@ -35,8 +35,11 @@ services:
             - laravel
         command: >
             sh -lc "
+              chown -R www-data:www-data storage bootstrap/cache &&
+              chmod -R ug+rwX storage bootstrap/cache &&
               php artisan migrate --force &&
               php artisan db:seed --force &&
+              chown -R www-data:www-data storage bootstrap/cache &&
               exec php-fpm
             "
 

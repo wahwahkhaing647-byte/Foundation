@@ -82,10 +82,7 @@ class RoleRequestApplicationController extends Controller
     public function reviewIndex(): View
     {
         $this->authorize('reviewAny', RoleRequestApplication::class);
-        $applications = RoleRequestApplication::query()
-            ->with(['user', 'requestedRole', 'status'])
-            ->latest()
-            ->paginate(15);
+        $applications = $this->applicationService->pendingApplications();
 
         return view('role-applications.review', compact('applications'));
     }

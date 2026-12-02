@@ -63,14 +63,6 @@
                 Profile
             </a>
 
-            @if (\App\Support\AdminDashboardAccess::assignedRoles(auth()->user())->isNotEmpty())
-            <a href="{{ \App\Support\AdminDashboardAccess::dashboardUrlFor(auth()->user()) }}"
-                class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1F4730] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163423]">
-                <x-icon name="layout-dashboard" class="h-4 w-4" />
-                <span>Workspace</span>
-            </a>
-            @endif
-
             @if (\Illuminate\Support\Facades\Route::has('logout'))
             <form method="POST" action="{{ route('logout') }}" class="inline">
                 @csrf
@@ -132,12 +124,6 @@
                 View Profile
             </a>
 
-            @if (\App\Support\AdminDashboardAccess::assignedRoles(auth()->user())->isNotEmpty())
-            <a href="{{ \App\Support\AdminDashboardAccess::dashboardUrlFor(auth()->user()) }}"
-                class="inline-flex w-full items-center justify-center rounded-xl bg-[#1F4730] px-4 py-2.5 text-sm font-semibold text-white">
-                Open Workspace
-            </a>
-            @endif
             @endguest
         </div>
     </div>

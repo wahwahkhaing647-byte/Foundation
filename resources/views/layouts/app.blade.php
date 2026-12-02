@@ -1,3 +1,4 @@
+@php($workspaceLayout = request()->routeIs('role.*'))
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -17,57 +18,76 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="icon" type="image/png" href="{{ asset('rbac-logo.png') }}?v=1">
 </head>
-<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+<body class="min-h-screen {{ $workspaceLayout ? 'workspace-canvas' : 'bg-slate-50' }} font-sans text-slate-900 antialiased">
     <div
-        x-data="{ sidebarOpen: false, sidebarCollapsed: false, userMenuOpen: false }"
-        x-init="sidebarCollapsed = localStorage.getItem('sidebar-collapsed') === 'true'"
+        x-data="{ sidebarOpen: false, userMenuOpen: false }"
         @keydown.escape.window="sidebarOpen = false; userMenuOpen = false"
         class="min-h-screen"
     >
-        <a href="#main-content" class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-indigo-700 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-2 focus:ring-indigo-500">
+        <a href="#main-content" class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-emerald-800 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-2 focus:ring-emerald-600">
             Skip to content
         </a>
-        @include('layouts.navigation')
 
-        <div class="min-h-screen transition-[padding] duration-200 lg:pl-64" :class="{ 'lg:pl-[5.5rem]': sidebarCollapsed }">
-            <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+        @if ($workspaceLayout)
+            @include('layouts.workspace-sidebar')
+        @else
+            @include('layouts.navigation')
+        @endif
+
+        <div @class([
+            'min-h-screen transition-[padding] duration-200',
+            'lg:pl-64' => $workspaceLayout,
+        ])>
+            <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
                 <div class="flex min-h-[4.5rem] items-center gap-4 px-4 sm:px-6 lg:px-8">
-                    <button
-                        type="button"
-                        @click="if (window.innerWidth < 1024) { sidebarOpen = !sidebarOpen } else { sidebarCollapsed = !sidebarCollapsed; localStorage.setItem('sidebar-collapsed', sidebarCollapsed) }"
-                        class="icon-button"
-                        aria-label="Toggle navigation"
-                        :aria-expanded="window.matchMedia('(min-width: 1024px)').matches ? !sidebarCollapsed : sidebarOpen"
-                    >
-                        <x-icon name="panel-left" class="h-5 w-5" />
-                    </button>
-
-                    <div class="min-w-0 flex-1">
-                        <nav aria-label="Breadcrumb" class="hidden text-xs font-medium text-slate-500 sm:block">
-                            @if ($activeRole ?? false)
-                                <a href="{{ route('role.dashboard', ['roleSlug' => $roleSlugs[$activeRole->id]]) }}" class="hover:text-slate-800">{{ \Illuminate\Support\Str::headline($activeRole->name) }}</a>
-                            @elseif (auth()->user()->can('access-admin-dashboard'))
-                                <a href="{{ route('dashboard') }}" class="hover:text-slate-800">Admin workspace</a>
-                            @else
-                                <a href="{{ route('home') }}" class="hover:text-slate-800">Home</a>
-                            @endcan
-                            <span class="mx-1.5 text-slate-300">/</span>
-                            <span class="text-slate-700">@yield('title', 'Dashboard')</span>
-                        </nav>
-                        <div class="flex items-center gap-3">
-                            @hasSection('title')
-                                <h1 class="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">@yield('title')</h1>
-                            @elseif(isset($header))
-                                <div class="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">{{ $header }}</div>
-                            @else
-                                <h1 class="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">Dashboard</h1>
-                            @endif
+                    @if ($workspaceLayout)
+                        <button
+                            type="button"
+                            @click="sidebarOpen = !sidebarOpen"
+                            class="icon-button lg:hidden"
+                            aria-label="Toggle workspace navigation"
+                            :aria-expanded="sidebarOpen"
+                        >
+                            <x-icon name="panel-left" class="h-5 w-5" />
+                        </button>
+                        <div class="min-w-0 flex-1">
+                            <h1 class="truncate text-base font-semibold tracking-tight text-slate-800 sm:text-lg">@yield('title', 'Dashboard')</h1>
                             @hasSection('description')
-                                <span class="hidden h-4 border-l border-slate-200 sm:block"></span>
-                                <p class="hidden truncate text-sm text-slate-500 md:block">@yield('description')</p>
+                                <p class="hidden truncate text-xs text-slate-500 sm:block">@yield('description')</p>
                             @endif
                         </div>
-                    </div>
+                        <span class="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 sm:inline-flex">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                            System Active
+                        </span>
+                    @else
+                        <div class="min-w-0 flex-1">
+                            <nav aria-label="Breadcrumb" class="hidden text-xs font-medium text-slate-500 sm:block">
+                                @if ($activeRole ?? false)
+                                    <a href="{{ route('role.dashboard', ['roleSlug' => $roleSlugs[$activeRole->id]]) }}" class="hover:text-slate-800">{{ \Illuminate\Support\Str::headline($activeRole->name) }}</a>
+                                @elseif (auth()->user()->can('access-admin-dashboard'))
+                                    <a href="{{ route('dashboard') }}" class="hover:text-slate-800">Admin workspace</a>
+                                @else
+                                    <a href="{{ route('home') }}" class="hover:text-slate-800">Home</a>
+                                @endif
+                                <span class="mx-1.5 text-slate-300">/</span>
+                                <span class="text-slate-700">@yield('title', 'Dashboard')</span>
+                            </nav>
+                            <div class="flex items-center gap-3">
+                                @hasSection('title')
+                                    <h1 class="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">@yield('title')</h1>
+                                @elseif(isset($header))
+                                    <div class="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">{{ $header }}</div>
+                                @else
+                                    <h1 class="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">Dashboard</h1>
+                                @endif
+                                @hasSection('description')
+                                    <span class="hidden h-4 border-l border-slate-200 sm:block"></span>
+                                    <p class="hidden truncate text-sm text-slate-500 md:block">@yield('description')</p>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
 
                     <button type="button" class="icon-button" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
                         @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
@@ -83,12 +103,12 @@
                             @click.outside="userMenuOpen = false"
                             :aria-expanded="userMenuOpen"
                             aria-label="Open profile menu"
-                            class="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            class="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                         >
                             @if (auth()->user()->profileImage())
                                 <img src="{{ route('profile.image', ['user' => auth()->user()]) }}" alt="" class="h-8 w-8 rounded-full object-cover ring-2 ring-white">
                             @else
-                                <span class="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+                                <span class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-800">
                                     {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
                                 </span>
                             @endif
@@ -119,7 +139,11 @@
                 </div>
             </header>
 
-            <main id="main-content" class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            <main id="main-content" @class([
+                'mx-auto w-full px-4 py-6 sm:px-6 sm:py-7 lg:px-8',
+                'max-w-[1600px]' => $workspaceLayout,
+                'max-w-[1440px]' => ! $workspaceLayout,
+            ])>
                 @if (session('success'))
                     <div role="status" class="mb-6 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                         <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />

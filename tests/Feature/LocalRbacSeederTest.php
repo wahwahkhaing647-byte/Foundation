@@ -70,7 +70,7 @@ class LocalRbacSeederTest extends TestCase
         $this->assertSame(0, Permission::query()->count());
     }
 
-    public function test_local_seeder_preserves_existing_user_role_assignment_and_updates_super_admin_permissions(): void
+    public function test_local_seeder_assigns_super_admin_to_an_existing_account_and_updates_its_permissions(): void
     {
         $manageUsers = Permission::create([
             'name' => 'manage users',
@@ -90,7 +90,13 @@ class LocalRbacSeederTest extends TestCase
 
         $this->seed(LocalRbacSeeder::class);
 
-        $this->assertFalse($existingUser->fresh()->hasAnyRole());
+        $this->assertTrue($existingUser->fresh()->hasRole($existingRole));
+        $this->post(route('login'), [
+            'email' => 'admin.rbac1331@gmail.com',
+            'password' => 'password',
+        ])->assertRedirect('/super-admin/dashboard');
+
+        $this->assertAuthenticatedAs($existingUser);
 
         $actualPermissions = $existingRole->fresh()
             ->permissions

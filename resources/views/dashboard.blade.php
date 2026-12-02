@@ -1,132 +1,201 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard')
-@section('description', 'A permission-scoped overview of your administration workspace.')
+@section('title', \Illuminate\Support\Str::headline($activeRole->name ?? 'Admin') . ' Dashboard')
+@section('description', 'System-wide overview and administrative control.')
 
 @section('content')
-<section aria-labelledby="welcome-heading">
-    <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+<section class="space-y-6" aria-labelledby="dashboard-overview-heading">
+    <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-sm text-slate-500">{{ now()->format('l, F j, Y') }}</p>
-            <h2 id="welcome-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-                Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 18 ? 'afternoon' : 'evening') }}, {{ explode(' ', auth()->user()->name)[0] }}
+            <h2 id="dashboard-overview-heading" class="mt-1 text-xl font-semibold tracking-tight text-slate-800">
+                Welcome back, {{ auth()->user()->first_name ?: auth()->user()->name }}
             </h2>
+            <p class="mt-1 text-xs font-medium text-emerald-800">
+                Active role: {{ \Illuminate\Support\Str::headline($activeRole->name ?? 'Administrator') }}
+            </p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            @can('manage projects')
-                <a href="{{ route('role.projects.index') }}" class="btn-secondary">
-                    <x-icon name="folder" class="h-4 w-4" /> Manage projects
-                </a>
-            @endcan
-            @can('viewAny', \App\Models\User::class)
-                <a href="{{ route('role.users.index') }}" class="btn-primary">
-                    <x-icon name="users" class="h-4 w-4" /> Manage users
-                </a>
-            @endcan
-        </div>
+        @if ($canManageUsers && \Illuminate\Support\Facades\Route::has('role.users.index'))
+            <a href="{{ route('role.users.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#1f6b54] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#185642] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                <x-icon name="users" class="h-4 w-4" />
+                Manage users
+            </a>
+        @endif
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        @foreach ($stats as $stat)
-            <article class="surface-card p-5">
+        @foreach ($summaryCards as $card)
+            <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-sm font-medium text-slate-500">{{ $stat['label'] }}</p>
-                        <p class="mt-3 text-3xl font-semibold tracking-tight text-slate-900">{{ number_format($stat['value']) }}</p>
+                        <p class="text-sm font-medium text-slate-500">{{ $card['label'] }}</p>
+                        <p class="mt-3 text-3xl font-semibold tracking-tight text-slate-800">{{ number_format($card['value']) }}</p>
+                        <p class="mt-1 text-xs text-slate-500">Current system total</p>
                     </div>
                     <span @class([
-                        'flex h-10 w-10 items-center justify-center rounded-lg',
-                        'bg-indigo-50 text-indigo-600' => $stat['tone'] === 'indigo',
-                        'bg-emerald-50 text-emerald-600' => $stat['tone'] === 'emerald',
-                        'bg-amber-50 text-amber-600' => $stat['tone'] === 'amber',
-                        'bg-violet-50 text-violet-600' => $stat['tone'] === 'violet',
+                        'flex h-10 w-10 items-center justify-center rounded-full',
+                        'bg-emerald-50 text-emerald-700' => $card['tone'] === 'emerald',
+                        'bg-sky-50 text-sky-700' => $card['tone'] === 'blue',
+                        'bg-amber-50 text-amber-700' => $card['tone'] === 'amber',
+                        'bg-violet-50 text-violet-700' => $card['tone'] === 'violet',
                     ])>
-                        <x-icon :name="$stat['icon']" class="h-5 w-5" />
+                        <x-icon :name="$card['icon']" class="h-5 w-5" />
                     </span>
                 </div>
             </article>
         @endforeach
     </div>
 
-    <div @class([
-        'mt-6 grid gap-6',
-        'xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.8fr)]' => $canManageUsers,
-    ])>
-        @if ($canManageUsers)
-            <section class="surface-card min-w-0" aria-labelledby="registrations-heading">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
-                <div>
-                    <h2 id="registrations-heading" class="text-sm font-semibold text-slate-900">Recent registrations</h2>
-                    <p class="mt-1 text-xs text-slate-500">The latest accounts created in your workspace</p>
+    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(18rem,0.9fr)]">
+        @if ($canReviewRoleApplications)
+            <section class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]"
+                aria-labelledby="pending-applications-heading">
+                <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <div>
+                        <h2 id="pending-applications-heading" class="text-sm font-semibold text-slate-800">Pending Admin Applications</h2>
+                        <p class="mt-1 text-xs text-slate-500">Role requests waiting for an administrator's review</p>
+                    </div>
+                    @if (\Illuminate\Support\Facades\Route::has('role.role-applications.review'))
+                        <a href="{{ route('role.role-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            class="shrink-0 text-xs font-semibold text-emerald-700 hover:text-emerald-800">
+                            View all
+                        </a>
+                    @endif
                 </div>
-                @can('viewAny', \App\Models\User::class)
-                    <a href="{{ route('role.users.index') }}" class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700">
-                        View users <x-icon name="arrow-right" class="h-4 w-4" />
-                    </a>
-                @endcan
-            </div>
-            @if ($recentUsers->isNotEmpty())
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[34rem] text-left">
-                        <thead>
-                            <tr class="table-heading border-b border-slate-100">
-                                <th scope="col" class="px-5 py-3 font-medium sm:px-6">User</th>
-                                <th scope="col" class="px-5 py-3 font-medium">Status</th>
-                                <th scope="col" class="px-5 py-3 font-medium text-right sm:px-6">Registered</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @foreach ($recentUsers as $user)
-                                <tr class="transition-colors hover:bg-slate-50/70">
-                                    <td class="px-5 py-3.5 sm:px-6">
-                                        <div class="flex items-center gap-3">
-                                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-                                                {{ strtoupper(substr($user->name ?: $user->email, 0, 1)) }}
-                                            </span>
-                                            <div class="min-w-0">
-                                                <p class="truncate text-sm font-medium text-slate-800">{{ $user->name }}</p>
-                                                <p class="truncate text-xs text-slate-500">{{ $user->email }}</p>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td class="px-5 py-3.5">
-                                        @if ($user->email_verified_at)
-                                            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Verified
-                                            </span>
-                                        @else
-                                            <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                                                <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span> Pending
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="whitespace-nowrap px-5 py-3.5 text-right text-sm text-slate-500 sm:px-6">{{ $user->created_at?->diffForHumans() }}</td>
+
+                @if ($pendingApplications->isNotEmpty())
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[42rem] text-left">
+                            <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                <tr>
+                                    <th scope="col" class="px-5 py-3 sm:px-6">Applicant</th>
+                                    <th scope="col" class="px-4 py-3">Requested role</th>
+                                    <th scope="col" class="px-4 py-3">Submitted</th>
+                                    <th scope="col" class="px-4 py-3">Status</th>
+                                    <th scope="col" class="px-5 py-3 text-right sm:px-6">Action</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @else
-                <div class="px-6 py-14 text-center">
-                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><x-icon name="users" class="h-5 w-5" /></span>
-                    <h3 class="mt-3 text-sm font-semibold text-slate-900">No registrations yet</h3>
-                    <p class="mt-1 text-sm text-slate-500">New accounts will appear here as they join.</p>
-                </div>
-            @endif
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach ($pendingApplications as $application)
+                                    <tr id="application-{{ $application->id }}" class="transition-colors hover:bg-emerald-50/30">
+                                        <td class="px-5 py-3.5 sm:px-6">
+                                            <p class="text-sm font-medium text-slate-800">{{ $application->user->name ?: $application->user->email }}</p>
+                                            <p class="mt-0.5 text-xs text-slate-500">{{ $application->user->email }}</p>
+                                        </td>
+                                        <td class="px-4 py-3.5 text-sm text-slate-600">{{ \Illuminate\Support\Str::headline($application->requestedRole->name) }}</td>
+                                        <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-500">{{ $application->created_at?->format('M j, Y') }}</td>
+                                        <td class="px-4 py-3.5">
+                                            <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                                                {{ $application->status?->label ?? 'Pending' }}
+                                            </span>
+                                        </td>
+                                        <td class="px-5 py-3.5 text-right sm:px-6">
+                                            @if (\Illuminate\Support\Facades\Route::has('role.role-applications.review'))
+                                                <a href="{{ route('role.role-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}#application-{{ $application->id }}"
+                                                    class="text-sm font-semibold text-emerald-700 hover:text-emerald-800">
+                                                    Review
+                                                </a>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <div class="px-6 py-12 text-center">
+                        <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                            <x-icon name="check-circle" class="h-5 w-5" />
+                        </span>
+                        <h3 class="mt-3 text-sm font-semibold text-slate-800">No pending applications</h3>
+                        <p class="mt-1 text-sm text-slate-500">New role requests will appear here for review.</p>
+                    </div>
+                @endif
             </section>
         @endif
 
-        <section class="surface-card" aria-labelledby="activity-heading">
+        @if ($canManageRoles)
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]" aria-labelledby="role-overview-heading">
+                <div class="mb-4">
+                    <h2 id="role-overview-heading" class="text-sm font-semibold text-slate-800">Role Overview</h2>
+                    <p class="mt-1 text-xs text-slate-500">Assigned users across system roles</p>
+                </div>
+                <div class="space-y-2.5">
+                    @forelse ($roleOverview as $role)
+                        <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
+                                    <x-icon name="shield" class="h-4 w-4" />
+                                </span>
+                                <span class="truncate text-sm font-medium text-slate-700">{{ \Illuminate\Support\Str::headline($role->name) }}</span>
+                            </div>
+                            <span class="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{{ number_format($role->users_count) }}</span>
+                        </div>
+                    @empty
+                        <p class="rounded-lg bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">No roles are configured.</p>
+                    @endforelse
+                </div>
+                @if (\Illuminate\Support\Facades\Route::has('role.roles.index'))
+                    <a href="{{ route('role.roles.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                        class="mt-4 inline-flex text-xs font-semibold text-emerald-700 hover:text-emerald-800">
+                        Manage roles and permissions
+                    </a>
+                @endif
+            </section>
+        @endif
+    </div>
+
+    <div class="grid gap-5 xl:grid-cols-2">
+        <section class="rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]" aria-labelledby="system-overview-heading">
             <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
-                <h2 id="activity-heading" class="text-sm font-semibold text-slate-900">Administrative activity</h2>
-                <p class="mt-1 text-xs text-slate-500">Recent changes across your workspace</p>
+                <h2 id="system-overview-heading" class="text-sm font-semibold text-slate-800">System Overview</h2>
+                <p class="mt-1 text-xs text-slate-500">Live totals from the modules currently configured</p>
             </div>
-            <div class="px-6 py-10 text-center">
-                <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><x-icon name="activity" class="h-5 w-5" /></span>
-                <h3 class="mt-3 text-sm font-medium text-slate-800">Activity tracking is not enabled</h3>
-                <p class="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-slate-500">This workspace does not currently record administrative activity.</p>
-            </div>
+            <dl class="divide-y divide-slate-100 px-5 sm:px-6">
+                @forelse ($systemOverview as $item)
+                    <div class="flex items-center justify-between gap-4 py-4">
+                        <dt class="text-sm text-slate-600">{{ $item['label'] }}</dt>
+                        <dd class="text-sm font-semibold tabular-nums text-slate-800">{{ number_format($item['value']) }}</dd>
+                    </div>
+                @empty
+                    <p class="py-6 text-sm text-slate-500">No system overview data is available for this role.</p>
+                @endforelse
+            </dl>
         </section>
+
+        @if ($canManageUsers)
+            <section class="rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]" aria-labelledby="recent-users-heading">
+                <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <div>
+                        <h2 id="recent-users-heading" class="text-sm font-semibold text-slate-800">Recent Registrations</h2>
+                        <p class="mt-1 text-xs text-slate-500">Latest accounts created in the system</p>
+                    </div>
+                    @if (\Illuminate\Support\Facades\Route::has('role.users.index'))
+                        <a href="{{ route('role.users.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            class="text-xs font-semibold text-emerald-700 hover:text-emerald-800">View all</a>
+                    @endif
+                </div>
+                <ul class="divide-y divide-slate-100 px-5 sm:px-6">
+                    @forelse ($recentUsers as $recentUser)
+                        <li class="flex items-center justify-between gap-4 py-3.5">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-semibold text-emerald-800">
+                                    {{ strtoupper(substr($recentUser->name ?: $recentUser->email, 0, 1)) }}
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-medium text-slate-700">{{ $recentUser->name ?: $recentUser->email }}</p>
+                                    <p class="truncate text-xs text-slate-500">{{ $recentUser->email }}</p>
+                                </div>
+                            </div>
+                            <span class="whitespace-nowrap text-xs text-slate-500">{{ $recentUser->created_at?->diffForHumans() }}</span>
+                        </li>
+                    @empty
+                        <li class="py-8 text-center text-sm text-slate-500">No registrations yet.</li>
+                    @endforelse
+                </ul>
+            </section>
+        @endif
     </div>
 </section>
 @endsection

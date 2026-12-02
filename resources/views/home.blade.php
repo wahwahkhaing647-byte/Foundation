@@ -170,12 +170,6 @@ $completedItems = $completedProjects ?? collect([
                             <span>View profile</span>
                         </a>
 
-                        @if (\App\Support\AdminDashboardAccess::assignedRoles(auth()->user())->isNotEmpty())
-                        <a href="{{ \App\Support\AdminDashboardAccess::dashboardUrlFor(auth()->user()) }}"
-                            class="inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-600">
-                            Open workspace
-                        </a>
-                        @endif
                         @endguest
                     </div>
                 </div>

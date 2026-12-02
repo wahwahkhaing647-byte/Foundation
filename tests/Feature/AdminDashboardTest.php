@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\MasterDataCategory;
+use App\Models\MasterDataItem;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\RoleRequestApplication;
 use App\Models\User;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Database\Events\QueryExecuted;
@@ -28,23 +31,68 @@ class AdminDashboardTest extends TestCase
         $this->get(route('dashboard'))->assertForbidden();
     }
 
+    public function test_public_homepage_does_not_show_workspace_shortcuts_to_admins(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $this->actingAs($admin)
+            ->get('/')
+            ->assertOk()
+            ->assertDontSee('Workspace')
+            ->assertDontSee('Open workspace');
+    }
+
     public function test_dashboard_renders_database_backed_totals_and_the_recent_registration_panel(): void
     {
         $user = $this->createAdminUser();
+        $projectsPermission = Permission::create(['name' => 'manage projects', 'guard_name' => 'web']);
+        $systemPermission = Permission::create(['name' => 'manage system permissions', 'guard_name' => 'web']);
+        $reviewPermission = Permission::create(['name' => 'review role applications', 'guard_name' => 'web']);
+        $adminRole = $user->roles()->firstOrFail();
+        $adminRole->givePermissionTo([$projectsPermission, $systemPermission, $reviewPermission]);
         Role::create(['name' => 'editor', 'guard_name' => 'web']);
         Permission::create(['name' => 'content.edit', 'guard_name' => 'web']);
         $registeredUser = User::factory()->create();
+        $applicant = User::factory()->create();
+        $requestedRole = Role::create(['name' => 'fund-manager', 'guard_name' => 'web']);
+        $statusCategory = MasterDataCategory::create([
+            'key' => 'status',
+            'name' => 'Status',
+            'is_active' => true,
+        ]);
+        $pendingStatus = MasterDataItem::create([
+            'master_data_category_id' => $statusCategory->id,
+            'key' => 'pending',
+            'value' => 'Pending',
+            'label' => 'Pending',
+            'is_active' => true,
+        ]);
+        RoleRequestApplication::create([
+            'user_id' => $applicant->id,
+            'requested_role_id' => $requestedRole->id,
+            'status_id' => $pendingStatus->id,
+            'request_reason' => 'I would like to help manage fund activities.',
+        ]);
 
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSee('Total users')
-            ->assertSee('Verified accounts')
+            ->assertSee('Admin accounts')
+            ->assertSee('Pending role applications')
             ->assertSee('Roles')
             ->assertSee('Permissions')
-            ->assertSee('Recent registrations')
-            ->assertSee('Administrative activity')
+            ->assertSee('Pending Admin Applications')
+            ->assertSee($applicant->email)
+            ->assertSee('Role Overview')
+            ->assertSee('Recent Registrations')
+            ->assertDontSee('Manage projects')
             ->assertSee($registeredUser->email);
+
+        $this->get(route('role.role-applications.review', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertSee($applicant->email)
+            ->assertSee('Approve');
     }
 
     public function test_dashboard_only_shows_statistics_allowed_by_the_users_permissions(): void

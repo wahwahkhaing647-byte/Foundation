@@ -17,6 +17,7 @@ A reusable Laravel 11 backend starter featuring session-based authentication, dy
 - Multiple roles per user
 - Multiple permissions per role
 - Spatie Laravel Permission v6 integration
+- Permission-scoped dashboard reporting for users, roles, and role applications
 - Laravel policies and authorization middleware
 - Permission-aware dashboard access
 - Service–Repository–Interface architecture
@@ -134,6 +135,7 @@ docker compose -p based_code up -d --build
 ```
 
 Docker Compose starts the application, web server, database, Redis, queue worker, and scheduler.
+The application container sets writable permissions on Laravel's `storage` and `bootstrap/cache` directories at startup, including when those directories are bind-mounted from the host.
 
 ### Automatic Database Migrations and Seeding
 

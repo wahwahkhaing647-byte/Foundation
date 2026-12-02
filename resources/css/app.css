@@ -52,9 +52,11 @@
     .surface-card,
     header,
     footer {
-        transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+        transition:
+            background-color 180ms ease,
+            border-color 180ms ease,
+            color 180ms ease;
     }
-
 }
 
 @layer components {
@@ -100,6 +102,10 @@
 
     .surface-card {
         @apply rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.02];
+    }
+
+    .workspace-canvas {
+        background-color: #7ed199;
     }
 
     .table-heading {

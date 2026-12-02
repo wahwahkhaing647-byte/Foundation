@@ -85,7 +85,7 @@ class LocalRbacSeeder extends Seeder
                 ]
             );
 
-            if ($roleName !== null && $user->wasRecentlyCreated && $createdRoles[$roleName]) {
+            if ($roleName !== null) {
                 $user->assignRole($roles[$roleName]);
             }
         }
