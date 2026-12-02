@@ -1,6 +1,7 @@
 <?php
 namespace App\Providers;
 
+use App\Contracts\CategoryInterface;
 use App\Contracts\ClientProfileInterface;
 use App\Contracts\CommonTableInterface;
 use App\Contracts\MasterDataCategoryInterface;
@@ -9,9 +10,11 @@ use App\Contracts\MediaInterface;
 use App\Contracts\messageInterface;
 use App\Contracts\OrganizationInterface;
 use App\Contracts\permissionInterface;
+use App\Contracts\ProjectInterface;
 use App\Contracts\RoleAssignmentInterface;
 use App\Contracts\roleInterface;
 use App\Contracts\UserInterface;
+use App\Repositories\CategoryRepository;
 use App\Repositories\ClientProfileRepository;
 use App\Repositories\CommonTableRepository;
 use App\Repositories\MasterDataCategoryRepository;
@@ -20,6 +23,7 @@ use App\Repositories\MediaRepository;
 use App\Repositories\messageRepository;
 use App\Repositories\OrganizationRepository;
 use App\Repositories\permissionRepository;
+use App\Repositories\ProjectRepository;
 use App\Repositories\roleRepository;
 use App\Repositories\UserRepository;
 use App\Services\configFiles;
@@ -35,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
             RoleAssignmentInterface::class,
             RoleAssignmentService::class
         );
+        $this->app->bind(CategoryInterface::class, CategoryRepository::class);
+        $this->app->bind(ProjectInterface::class, ProjectRepository::class);
         $this->app->bind(permissionInterface::class, permissionRepository::class);
         $this->app->bind(UserInterface::class, UserRepository::class);
         $this->app->bind(messageInterface::class, messageRepository::class);

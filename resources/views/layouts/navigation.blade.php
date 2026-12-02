@@ -23,10 +23,10 @@
                 class="{{ request()->is('/') ? 'font-semibold text-[#1F4730]' : 'font-medium text-slate-600 hover:text-[#1F4730]' }} text-sm transition">
                 Home
             </a>
-            <a href="{{ url('/#categories') }}"
+            {{-- <a href="{{ url('/#categories') }}"
                 class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
                 Categories
-            </a>
+            </a> --}}
             <a href="{{ url('/#ongoing-projects') }}"
                 class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
                 Projects

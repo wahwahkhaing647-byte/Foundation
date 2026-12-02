@@ -1,15 +1,16 @@
 <?php
-
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AddressLocationController;
+use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
 use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
+use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
@@ -17,7 +18,15 @@ use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'home')->name('home');
+Route::get('/', function (Request $request) {
+    $user = $request->user();
+
+    if ($user && AdminDashboardAccess::allows($user) && AdminDashboardAccess::assignedRoles($user)->isNotEmpty()) {
+        return redirect()->to(AdminDashboardAccess::dashboardUrlFor($user));
+    }
+
+    return view('home');
+})->name('home');
 
 Route::get('/dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'can:access-admin-dashboard'])
@@ -78,6 +87,33 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
 
                 Route::post('/disable', [TwoFactorController::class, 'disable'])
                     ->name('disable');
+            });
+        // Category Management
+        Route::prefix('categories')
+            ->name('categories.')
+            ->controller(CategoryController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'createPage')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{id}', 'show')->name('show');
+                Route::get('/{id}/edit', 'editPage')->name('edit');
+                Route::put('/{id}', 'update')->name('update');
+                Route::delete('/{id}', 'destroy')->name('destroy');
+            });
+
+        // Project Management
+        Route::prefix('projects')
+            ->name('projects.')
+            ->controller(ProjectController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'createPage')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{id}', 'show')->name('show');
+                Route::get('/{id}/edit', 'editPage')->name('edit');
+                Route::put('/{id}', 'update')->name('update');
+                Route::delete('/{id}', 'destroy')->name('destroy');
             });
 
         // User Management

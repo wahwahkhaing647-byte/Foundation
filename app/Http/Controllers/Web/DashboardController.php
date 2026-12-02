@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers\Web;
 
 use App\Models\User;
@@ -14,9 +13,9 @@ class DashboardController
         private DashboardReportService $reportService
     ) {}
 
-    public function __invoke(): View|RedirectResponse
+    public function __invoke(): View | RedirectResponse
     {
-        $user = request()->user();
+        $user       = request()->user();
         $activeRole = request()->attributes->get('activeRole');
 
         if (request()->routeIs('dashboard')) {
@@ -24,7 +23,7 @@ class DashboardController
         }
 
         return view('dashboard', [
-            ...$this->reportService->for($user),
+             ...$this->reportService->for($user),
             'activeRole' => $activeRole,
         ]);
     }

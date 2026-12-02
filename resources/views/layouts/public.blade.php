@@ -63,8 +63,9 @@
                             <li><a href="{{ url('/') }}" class="transition hover:text-white">Home</a></li>
                             <li><a href="{{ url('/#ongoing-projects') }}"
                                     class="transition hover:text-white">Projects</a></li>
-                            <li><a href="{{ url('/#categories') }}" class="transition hover:text-white">Categories</a>
-                            </li>
+                            {{-- <li><a href="{{ url('/#categories') }}"
+                                    class="transition hover:text-white">Categories</a>
+                            </li> --}}
                             <li><a href="{{ url('/#about-us') }}" class="transition hover:text-white">About Us</a>
                             </li>
                             <li><a href="{{ url('/#cta-banner') }}" class="transition hover:text-white">Contact</a></li>

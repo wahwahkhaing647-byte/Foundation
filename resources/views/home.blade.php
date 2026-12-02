@@ -251,7 +251,7 @@ $completedItems = $completedProjects ?? collect([
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            {{-- <div class="flex flex-wrap items-center gap-2">
                 <button type="button" @click="activeCategory = 'all'" :class="activeCategory === 'all'
                         ? 'bg-emerald-900 text-white shadow-sm'
                         : 'bg-white text-emerald-950 ring-1 ring-emerald-900/20 hover:bg-emerald-50'"
@@ -267,7 +267,7 @@ $completedItems = $completedProjects ?? collect([
                     {{ $cat['name'] }}
                 </button>
                 @endforeach
-            </div>
+            </div> --}}
         </div>
 
         <div class="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">

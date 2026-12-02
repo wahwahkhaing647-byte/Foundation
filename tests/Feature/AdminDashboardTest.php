@@ -31,15 +31,13 @@ class AdminDashboardTest extends TestCase
         $this->get(route('dashboard'))->assertForbidden();
     }
 
-    public function test_public_homepage_does_not_show_workspace_shortcuts_to_admins(): void
+    public function test_admins_are_redirected_from_the_public_homepage_to_their_workspace(): void
     {
         $admin = $this->createAdminUser();
 
         $this->actingAs($admin)
             ->get('/')
-            ->assertOk()
-            ->assertDontSee('Workspace')
-            ->assertDontSee('Open workspace');
+            ->assertRedirect('/super-admin/dashboard');
     }
 
     public function test_dashboard_renders_database_backed_totals_and_the_recent_registration_panel(): void
