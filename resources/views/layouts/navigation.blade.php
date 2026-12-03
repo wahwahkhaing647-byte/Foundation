@@ -68,9 +68,10 @@
                 class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100 hover:text-[#1F4730]">
                 <x-icon name="bell" class="h-5 w-5" />
             </button>
-            <span class="max-w-36 truncate text-sm font-semibold text-slate-700">
+            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
+                class="max-w-36 truncate text-sm font-semibold text-slate-700 transition hover:text-[#1F4730]">
                 {{ auth()->user()->name ?: auth()->user()->email }}
-            </span>
+            </a>
 
             @if (\Illuminate\Support\Facades\Route::has('logout'))
             <form method="POST" action="{{ route('logout') }}" class="inline">
@@ -138,9 +139,10 @@
                     class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
                     <x-icon name="bell" class="h-5 w-5" />
                 </button>
-                <span class="max-w-40 truncate text-sm font-semibold text-slate-700">
+                <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
+                    class="max-w-40 truncate text-sm font-semibold text-slate-700 transition hover:text-[#1F4730]">
                     {{ auth()->user()->name ?: auth()->user()->email }}
-                </span>
+                </a>
             </div>
 
             @endguest

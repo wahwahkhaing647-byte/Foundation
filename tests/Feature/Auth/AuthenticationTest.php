@@ -32,7 +32,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('home', absolute: false));
+        $response->assertRedirect(route('user.home', absolute: false));
     }
 
     public function test_administrators_are_redirected_to_the_dashboard_after_login(): void
@@ -207,7 +207,7 @@ class AuthenticationTest extends TestCase
 
         $response = $this->withSession(['2fa:web:user:id' => $user->id])
             ->post(route('twofactor.verify.post'), ['code' => '123456'])
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('user.home'));
 
         $this->assertAuthenticatedAs($user);
         $response->assertSessionMissing('2fa:web:user:id');

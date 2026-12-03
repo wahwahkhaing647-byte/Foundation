@@ -21,6 +21,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', PublicHomeController::class)->name('home');
 
+Route::get('/user', PublicHomeController::class)
+    ->middleware(['auth', 'verified'])
+    ->name('user.home');
+
 Route::get('/dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'can:access-admin-dashboard'])
     ->name('dashboard');

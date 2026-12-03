@@ -32,7 +32,8 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('History')
             ->assertSee('aria-label="Notifications"', false)
-            ->assertSee($user->name);
+            ->assertSee($user->name)
+            ->assertSee('href="'.route('profile.edit').'"', false);
         $this->get(route('dashboard'))->assertForbidden();
     }
 

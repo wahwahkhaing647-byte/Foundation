@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Support;
 
 use App\Models\Role;
@@ -27,7 +26,7 @@ final class AdminDashboardAccess
     public static function allows(User $user): bool
     {
         return $user->getAllPermissions()
-            ->contains(fn ($permission): bool => $permission->guard_name === 'web'
+            ->contains(fn($permission): bool => $permission->guard_name === 'web'
                 && in_array($permission->name, self::DASHBOARD_PERMISSIONS, true));
     }
 
@@ -38,8 +37,8 @@ final class AdminDashboardAccess
     public static function isSuperAdmin(User $user): bool
     {
         return $user->getAllPermissions()->contains(
-            fn ($permission): bool => $permission->guard_name === 'web'
-                && $permission->name === 'manage system permissions'
+            fn($permission): bool => $permission->guard_name === 'web'
+            && $permission->name === 'manage system permissions'
         );
     }
 
@@ -72,7 +71,7 @@ final class AdminDashboardAccess
     public static function dashboardUrlFor(User $user): string
     {
         if (! self::allows($user)) {
-            return route('home');
+            return route('user.home');
         }
 
         $role = self::activeRole($user);
@@ -106,8 +105,7 @@ final class AdminDashboardAccess
             ->where('guard_name', 'web')
             ->get(['id', 'name', 'guard_name']);
 
-        return self::slugsForRoles($roles, $roles)[$role->getKey()]
-            ?? self::baseSlug($role);
+        return self::slugsForRoles($roles, $roles)[$role->getKey()] ?? self::baseSlug($role);
     }
 
     /**
@@ -120,7 +118,7 @@ final class AdminDashboardAccess
         $allRoles ??= Role::query()
             ->where('guard_name', 'web')
             ->get(['id', 'name', 'guard_name']);
-        $counts = $allRoles->countBy(fn (Role $candidate): string => self::baseSlug($candidate));
+        $counts = $allRoles->countBy(fn(Role $candidate): string => self::baseSlug($candidate));
 
         return $roles->mapWithKeys(function (Role $role) use ($counts): array {
             $base = self::baseSlug($role);
@@ -138,7 +136,7 @@ final class AdminDashboardAccess
             ->where('guard_name', 'web')
             ->get(['id', 'name', 'guard_name']);
         $slugs = self::slugsForRoles($roles, $roles);
-        $role = $roles->first(fn (Role $candidate): bool => ($slugs[$candidate->getKey()] ?? null) === $slug);
+        $role  = $roles->first(fn(Role $candidate): bool => ($slugs[$candidate->getKey()] ?? null) === $slug);
 
         return ['role' => $role, 'allRoles' => $roles];
     }
