@@ -18,7 +18,7 @@
         </a>
 
         {{-- Desktop Links --}}
-        <nav aria-label="Primary Navigation" class="hidden items-center gap-7 md:flex">
+        <nav aria-label="Primary Navigation" class="hidden items-center gap-2 lg:flex">
             <a href="{{ url('/') }}"
                 class="{{ request()->is('/') ? 'font-semibold text-[#1F4730]' : 'font-medium text-slate-600 hover:text-[#1F4730]' }} text-sm transition">
                 Home
@@ -30,6 +30,14 @@
             <a href="{{ url('/#ongoing-projects') }}"
                 class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
                 Projects
+            </a>
+            <a href="{{ url('/#how-it-works') }}"
+                class="  px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+                How It Works
+            </a>
+            <a href="{{ url('/#join-our-team') }}"
+                class="px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+                Join Our Team
             </a>
             <a href="{{ url('/#about-us') }}"
                 class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
@@ -45,7 +53,7 @@
         </nav>
 
         {{-- Desktop Auth Actions --}}
-        <div class="hidden items-center gap-2.5 md:flex">
+        <div class="hidden items-center gap-2.5 lg:flex">
             @guest
             <a href="{{ route('register') }}"
                 class="inline-flex items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
@@ -87,7 +95,7 @@
 
         {{-- Mobile Menu Toggle --}}
         <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" aria-label="Toggle navigation menu"
-            class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 transition hover:bg-slate-50 md:hidden">
+            class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 transition hover:bg-slate-50 lg:hidden">
             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                 <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round"
                     d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
@@ -98,7 +106,7 @@
 
     {{-- Mobile Dropdown --}}
     <div x-show="mobileMenuOpen" x-transition.opacity
-        class="border-t border-slate-200/80 bg-white px-4 pt-3 pb-5 md:hidden">
+        class="border-t border-slate-200/80 bg-white px-4 pt-3 pb-5 lg:hidden">
         <nav class="flex flex-col space-y-1">
             <a href="{{ url('/') }}" @click="mobileMenuOpen = false"
                 class="rounded-lg bg-emerald-50/70 px-3 py-2 text-sm font-semibold text-[#1F4730]">
@@ -108,8 +116,16 @@
                 class="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 Projects
             </a>
+            <a href="{{ url('/#how-it-works') }}" @click="mobileMenuOpen = false"
+                class="rounded-lg bg-emerald-2 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200">
+                How It Works
+            </a>
+            <a href="{{ url('/#join-our-team') }}" @click="mobileMenuOpen = false"
+                class="px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200">
+                Join Our Team
+            </a>
             <a href="{{ url('/#categories') }}" @click="mobileMenuOpen = false"
-                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                class="px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 About Us
             </a>
             <a href="{{ url('/#cta-banner') }}" @click="mobileMenuOpen = false"
