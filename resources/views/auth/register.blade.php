@@ -1,29 +1,99 @@
-<x-guest-layout>
-    <div class="mb-6">
-        <div
-            class="mb-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
-            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-            JOIN OUR FOUNDATION
+@extends('layouts.public')
+
+@section('title', 'Register')
+
+@section('content')
+<section class="bg-[#edf8ef] px-4 py-8 dark:bg-slate-950 sm:px-6 sm:py-12 lg:px-8">
+    <div class="mx-auto max-w-6xl">
+        <div class="mb-3 flex justify-end">
+            <button type="button"
+                class="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-900/15 bg-white text-emerald-900 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
+                x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
+                @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
+                :aria-label="dark ? 'Switch to light mode' : 'Switch to dark mode'"
+                :title="dark ? 'Switch to light mode' : 'Switch to dark mode'">
+                <x-icon name="sun" class="h-5 w-5" x-show="dark" />
+                <x-icon name="moon" class="h-5 w-5" x-show="!dark" />
+            </button>
         </div>
 
-        <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-            Create an Account
-        </h1>
+        <div class="grid overflow-hidden rounded-3xl border border-emerald-950/10 bg-white shadow-xl shadow-emerald-950/10 dark:border-slate-700 dark:bg-slate-900 lg:grid-cols-2">
+            <aside
+                class="relative isolate flex min-h-[26rem] flex-col justify-end overflow-hidden bg-emerald-950 bg-cover bg-center px-7 py-9 text-white sm:px-10 sm:py-12 lg:min-h-full"
+                style="background-image: linear-gradient(180deg, rgba(7, 45, 28, 0.05) 5%, rgba(7, 45, 28, 0.45) 42%, rgba(7, 45, 28, 0.96) 100%), url('{{ asset('images/hero.jpg') }}');">
+                <div class="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full border border-emerald-100/20"></div>
+                <div class="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full border border-emerald-100/15"></div>
 
-        <p class="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
-            Complete your information and choose how you want to participate.
-        </p>
-    </div>
+                <div class="relative">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-emerald-50 backdrop-blur">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-300"></span>
+                        COMMUNITY &amp; EDUCATION AID
+                    </span>
+                    <h2 class="mt-5 max-w-sm text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+                        Join Our Foundation
+                    </h2>
+                    <p class="mt-3 max-w-sm text-sm leading-6 text-emerald-50/90 sm:text-base">
+                        Together, we can build a brighter future for our community.
+                    </p>
 
-    <form method="POST" action="{{ route('register') }}" data-recaptcha-action="register" class="space-y-5">
+                    <ul class="mt-8 space-y-4">
+                        <li class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-emerald-100 ring-1 ring-white/15">
+                                <x-icon name="check-circle" class="h-5 w-5" />
+                            </span>
+                            <span>
+                                <span class="block text-sm font-semibold">Support Communities</span>
+                                <span class="mt-0.5 block text-xs text-emerald-50/75">Bring hope to those in need</span>
+                            </span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-emerald-100 ring-1 ring-white/15">
+                                <x-icon name="layers" class="h-5 w-5" />
+                            </span>
+                            <span>
+                                <span class="block text-sm font-semibold">Promote Education</span>
+                                <span class="mt-0.5 block text-xs text-emerald-50/75">Empower the next generation</span>
+                            </span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-emerald-100 ring-1 ring-white/15">
+                                <x-icon name="users-round" class="h-5 w-5" />
+                            </span>
+                            <span>
+                                <span class="block text-sm font-semibold">Create Lasting Change</span>
+                                <span class="mt-0.5 block text-xs text-emerald-50/75">Build a better tomorrow</span>
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </aside>
+
+            <div class="bg-white px-5 py-8 dark:bg-slate-900 sm:px-8 sm:py-10 lg:px-10">
+                <div class="mb-6">
+                    <div
+                        class="mb-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                        JOIN OUR FOUNDATION
+                    </div>
+
+                    <h1 class="text-3xl font-bold tracking-tight text-emerald-950 dark:text-white">
+                        Create Your Account
+                    </h1>
+
+                    <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                        Please fill in the form to register for our foundation system.
+                    </p>
+                </div>
+
+                <form method="POST" action="{{ route('register') }}" data-recaptcha-action="register" class="space-y-5">
 
         @csrf
 
         {{-- Full Name --}}
         <div>
-            <x-input-label for="name" value="Full Name" />
+            <x-input-label for="name" value="Full Name" class="dark:text-slate-200" />
 
-            <x-text-input id="name" name="name" type="text" class="mt-1.5 block w-full" :value="old('name')"
+            <x-text-input id="name" name="name" type="text" class="mt-1.5 block w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500" :value="old('name')"
                 placeholder="Enter your full name" required autofocus autocomplete="name" />
 
             <x-input-error :messages="$errors->get('name')" class="mt-1.5" />
@@ -31,9 +101,9 @@
 
         {{-- Email Address --}}
         <div>
-            <x-input-label for="email" value="Email Address" />
+            <x-input-label for="email" value="Email Address" class="dark:text-slate-200" />
 
-            <x-text-input id="email" name="email" type="email" class="mt-1.5 block w-full" :value="old('email')"
+            <x-text-input id="email" name="email" type="email" class="mt-1.5 block w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500" :value="old('email')"
                 placeholder="Enter your email address" required autocomplete="username" />
 
             <x-input-error :messages="$errors->get('email')" class="mt-1.5" />
@@ -41,9 +111,9 @@
 
         {{-- Password --}}
         <div>
-            <x-input-label for="password" value="Password" />
+            <x-input-label for="password" value="Password" class="dark:text-slate-200" />
 
-            <x-text-input id="password" name="password" type="password" class="mt-1.5 block w-full"
+            <x-text-input id="password" name="password" type="password" class="mt-1.5 block w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
                 placeholder="Create a strong password" required autocomplete="new-password" />
 
             <x-input-error :messages="$errors->get('password')" class="mt-1.5" />
@@ -51,185 +121,13 @@
 
         {{-- Confirm Password --}}
         <div>
-            <x-input-label for="password_confirmation" value="Confirm Password" />
+            <x-input-label for="password_confirmation" value="Confirm Password" class="dark:text-slate-200" />
 
             <x-text-input id="password_confirmation" name="password_confirmation" type="password"
-                class="mt-1.5 block w-full" placeholder="Enter your password again" required
+                class="mt-1.5 block w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500" placeholder="Enter your password again" required
                 autocomplete="new-password" />
 
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-1.5" />
-        </div>
-
-        {{-- Account Type --}}
-        <div class="border-t border-gray-100 pt-5 dark:border-gray-700">
-
-            <div class="mb-3">
-                <x-input-label value="Choose Your Account Type" />
-
-                <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                    Select the role you want to register for.
-                </p>
-            </div>
-
-            <div class="space-y-3">
-
-                {{-- User --}}
-                <label class="block cursor-pointer">
-                    <input type="radio" name="role" value="user" class="peer sr-only" {{ old('role', 'user' )==='user'
-                        ? 'checked' : '' }} required>
-
-                    <div
-                        class="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition
-                                hover:border-emerald-300
-                                peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70
-                                peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500
-                                dark:border-gray-700 dark:bg-gray-800 dark:peer-checked:border-emerald-500 dark:peer-checked:bg-emerald-950/30">
-
-                        <div
-                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400">
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                                    d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m8-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />
-                            </svg>
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-                                    User
-                                </h3>
-
-                                <span
-                                    class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
-                                    Instant Access
-                                </span>
-                            </div>
-
-                            <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                                Donate to projects and apply for financial assistance.
-                            </p>
-                        </div>
-
-                        <span
-                            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gray-300 text-transparent peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white dark:border-gray-600">
-                            <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
-                                    d="m5 12 4 4L19 6" />
-                            </svg>
-                        </span>
-                    </div>
-                </label>
-
-                {{-- Fund Manager --}}
-                <label class="block cursor-pointer">
-                    <input type="radio" name="role" value="fund-manager" class="peer sr-only" {{
-                        old('role')==='fund-manager' ? 'checked' : '' }}>
-
-                    <div
-                        class="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition
-                                hover:border-emerald-300
-                                peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70
-                                peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500
-                                dark:border-gray-700 dark:bg-gray-800 dark:peer-checked:border-emerald-500 dark:peer-checked:bg-emerald-950/30">
-
-                        <div
-                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-400">
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                                    d="M12 2v20m7-16H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H5" />
-                            </svg>
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-                                    Fund Manager
-                                </h3>
-
-                                <span
-                                    class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                                    Approval Required
-                                </span>
-                            </div>
-
-                            <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                                Manage donations, fund transactions and disbursements.
-                            </p>
-                        </div>
-
-                        <span
-                            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gray-300 text-transparent peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white dark:border-gray-600">
-                            <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
-                                    d="m5 12 4 4L19 6" />
-                            </svg>
-                        </span>
-                    </div>
-                </label>
-
-                {{-- Assistance Admin --}}
-                <label class="block cursor-pointer">
-                    <input type="radio" name="role" value="assistance-admin" class="peer sr-only" {{
-                        old('role')==='assistance-admin' ? 'checked' : '' }}>
-
-                    <div
-                        class="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition
-                                hover:border-emerald-300
-                                peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70
-                                peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500
-                                dark:border-gray-700 dark:bg-gray-800 dark:peer-checked:border-emerald-500 dark:peer-checked:bg-emerald-950/30">
-
-                        <div
-                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-400">
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                                    d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m8-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm5 0v6m-3-3h6" />
-                            </svg>
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-                                    Assistance Admin
-                                </h3>
-
-                                <span
-                                    class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                                    Approval Required
-                                </span>
-                            </div>
-
-                            <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                                Review assistance applications and manage projects.
-                            </p>
-                        </div>
-
-                        <span
-                            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gray-300 text-transparent peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white dark:border-gray-600">
-                            <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
-                                    d="m5 12 4 4L19 6" />
-                            </svg>
-                        </span>
-                    </div>
-                </label>
-
-            </div>
-
-            <x-input-error :messages="$errors->get('role')" class="mt-2" />
-
-            <div class="mt-3 flex gap-2 rounded-lg bg-gray-50 p-3 dark:bg-gray-800/80">
-                <svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" fill="none" stroke="currentColor"
-                    viewBox="0 0 24 24">
-                    <path stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                        d="M12 9v3m0 4h.01M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-                </svg>
-
-                <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">
-                    Administrative roles require Super Admin approval.
-                    Until approved, your account will have standard User access.
-                </p>
-            </div>
         </div>
 
         {{-- Terms --}}
@@ -267,5 +165,46 @@
             </a>
         </p>
 
-    </form>
-</x-guest-layout>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (config('services.recaptcha.site_key'))
+    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}"></script>
+    <script>
+        document.addEventListener('submit', async function (event) {
+            const form = event.target.closest('form[data-recaptcha-action="register"]');
+            if (!form) return;
+
+            event.preventDefault();
+
+            const button = form.querySelector('[type="submit"]');
+            if (button) {
+                button.disabled = true;
+                button.setAttribute('aria-busy', 'true');
+            }
+
+            try {
+                const token = await grecaptcha.execute(
+                    '{{ config('services.recaptcha.site_key') }}',
+                    { action: form.dataset.recaptchaAction }
+                );
+
+                const input = form.querySelector('[name="recaptcha_token"]');
+                if (input) input.value = token;
+
+                form.submit();
+            } catch (error) {
+                if (button) {
+                    button.disabled = false;
+                    button.removeAttribute('aria-busy');
+                }
+
+                alert('Security verification could not start. Please try again.');
+            }
+        }, true);
+    </script>
+@endif
+@endsection

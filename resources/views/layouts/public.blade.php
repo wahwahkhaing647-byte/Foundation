@@ -63,6 +63,10 @@
                             <li><a href="{{ url('/') }}" class="transition hover:text-white">Home</a></li>
                             <li><a href="{{ url('/#ongoing-projects') }}"
                                     class="transition hover:text-white">Projects</a></li>
+                            <li><a href="{{ url('/#how-it-works') }}"
+                                    class="transition hover:text-white">How It Works</a></li>
+                            <li><a href="{{ url('/#join-our-team') }}"
+                                    class="transition hover:text-white">Join Our Team</a></li>
                             {{-- <li><a href="{{ url('/#categories') }}"
                                     class="transition hover:text-white">Categories</a>
                             </li> --}}

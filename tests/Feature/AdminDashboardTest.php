@@ -24,6 +24,14 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Meaningful financial support where it matters most.')
             ->assertSee('Ongoing Projects')
+            ->assertSee('How It Works')
+            ->assertSee('Join Our Team')
+            ->assertSee('href="'.url('/#how-it-works').'"', false)
+            ->assertSee('href="'.url('/#join-our-team').'"', false)
+            ->assertSee('Apply for Fund Manager')
+            ->assertSee('Apply for Assistant Admin')
+            ->assertSee(route('register', ['role' => 'fund-manager']), false)
+            ->assertSee(route('register', ['role' => 'assistance-admin']), false)
             ->assertSee('Login');
 
         $user = User::factory()->create();

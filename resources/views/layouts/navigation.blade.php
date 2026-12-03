@@ -18,39 +18,38 @@
         </a>
 
         {{-- Desktop Links --}}
-        <nav aria-label="Primary Navigation" class="hidden items-center gap-2 lg:flex">
-            <a href="{{ url('/') }}"
-                class="{{ request()->is('/') ? 'font-semibold text-[#1F4730]' : 'font-medium text-slate-600 hover:text-[#1F4730]' }} text-sm transition">
-                Home
-            </a>
-            {{-- <a href="{{ url('/#categories') }}"
-                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
-                Categories
-            </a> --}}
-            <a href="{{ url('/#ongoing-projects') }}"
-                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
-                Projects
-            </a>
-            <a href="{{ url('/#how-it-works') }}"
-                class="  px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
-                How It Works
-            </a>
-            <a href="{{ url('/#join-our-team') }}"
-                class="px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
-                Join Our Team
-            </a>
-            <a href="{{ url('/#about-us') }}"
-                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
-                About Us
-            </a>
+        <div class="flex items-center gap-5">
+            <nav aria-label="Primary Navigation" class="hidden items-center gap-2 lg:flex">
+                <a href="{{ url('/') }}"
+                    class="{{ request()->is('/') ? 'font-semibold text-[#1F4730]' : 'font-medium text-slate-600 hover:text-[#1F4730]' }} text-sm transition">
+                    Home
+                </a>
+
+                <a href="{{ url('/#ongoing-projects') }}"
+                    class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                    Projects
+                </a>
+                <a href="{{ url('/#how-it-works') }}"
+                    class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                    How It Works
+                </a>
+                <a href="{{ url('/#join-our-team') }}"
+                    class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                    Join Our Team
+                </a>
+                <a href="{{ url('/#about-us') }}"
+                    class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                    About Us
+                </a>
 
 
 
-            <a href="{{ url('/#cta-banner') }}"
-                class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
-                Contact
-            </a>
-        </nav>
+                <a href="{{ url('/#cta-banner') }}"
+                    class="text-sm font-medium text-slate-600 transition hover:text-[#1F4730]">
+                    Contact
+                </a>
+            </nav>
+        </div>
 
         {{-- Desktop Auth Actions --}}
         <div class="hidden items-center gap-2.5 lg:flex">
@@ -117,11 +116,11 @@
                 Projects
             </a>
             <a href="{{ url('/#how-it-works') }}" @click="mobileMenuOpen = false"
-                class="rounded-lg bg-emerald-2 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200">
+                class="rounded-lg bg-emerald-200/55 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
                 How It Works
             </a>
             <a href="{{ url('/#join-our-team') }}" @click="mobileMenuOpen = false"
-                class="px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200">
+                class="rounded-lg bg-emerald-200/55 px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
                 Join Our Team
             </a>
             <a href="{{ url('/#categories') }}" @click="mobileMenuOpen = false"

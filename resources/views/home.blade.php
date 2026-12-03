@@ -229,6 +229,92 @@ $completedItems = $completedProjects ?? collect();
         </div>
     </section>
 
+    <section id="how-it-works" class="mx-auto max-w-7xl bg-emerald-200/55 px-4 py-16 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-2xl text-center">
+            <span
+                class="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-900">
+                Simple and transparent
+            </span>
+            <h2 class="mt-3 text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">How It Works</h2>
+            <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
+                A clear path from joining our community to making a meaningful difference.
+            </p>
+        </div>
+
+        <div class="mt-10 grid gap-5 md:grid-cols-3">
+            @foreach ([
+            ['number' => '01', 'icon' => 'user-round', 'title' => 'Create your account', 'description' => 'Sign up to
+            explore projects, contribute, or apply to join our team.'],
+            ['number' => '02', 'icon' => 'users', 'title' => 'Choose your path', 'description' => 'Select a role that
+            matches how you would like to support our foundation.'],
+            ['number' => '03', 'icon' => 'check-circle', 'title' => 'Make an impact', 'description' => 'Our team reviews
+            position applications, then approved members can get involved.'],
+            ] as $step)
+            <article class="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-900 text-white">
+                        <x-icon :name="$step['icon']" class="h-5 w-5" />
+                    </span>
+                    <span class="text-sm font-bold tracking-widest text-emerald-700/50">{{ $step['number'] }}</span>
+                </div>
+                <h3 class="mt-5 text-lg font-bold text-emerald-950">{{ $step['title'] }}</h3>
+                <p class="mt-2 text-sm leading-6 text-slate-600">{{ $step['description'] }}</p>
+            </article>
+            @endforeach
+        </div>
+    </section>
+
+    <section id="join-our-team" class="bg-emerald-200/55 px-4 py-16 text-emerald-950 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-7xl">
+            <div class="mx-auto max-w-2xl text-center">
+                <span
+                    class="inline-flex rounded-full border border-emerald-900/15 bg-white/70 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-900">
+                    Join Our Team
+                </span>
+                <h2 class="mt-3 text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">Help us build a stronger community</h2>
+                <p class="mt-3 text-sm leading-6 text-emerald-900/80 sm:text-base">
+                    Bring your skills to our mission. Apply for a position and our team will review your request.
+                </p>
+            </div>
+
+            <div class="mx-auto mt-10 grid max-w-4xl gap-5 md:grid-cols-2">
+                <article class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
+                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+                        <x-icon name="activity" class="h-6 w-6" />
+                    </span>
+                    <h3 class="mt-5 text-xl font-bold text-emerald-950">Fund Manager</h3>
+                    <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">
+                        Help steward donations, track fund activity, and support transparent project disbursements.
+                    </p>
+                    <a href="{{ route('register', ['role' => 'fund-manager']) }}"
+                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                        Apply for Fund Manager
+                        <x-icon name="arrow-right" class="h-4 w-4" />
+                    </a>
+                </article>
+
+                <article class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
+                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-800">
+                        <x-icon name="users-round" class="h-6 w-6" />
+                    </span>
+                    <h3 class="mt-5 text-xl font-bold text-emerald-950">Assistant Admin</h3>
+                    <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">
+                        Support assistance programs by helping review requests and coordinate project activities.
+                    </p>
+                    <a href="{{ route('register', ['role' => 'assistance-admin']) }}"
+                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                        Apply for Assistant Admin
+                        <x-icon name="arrow-right" class="h-4 w-4" />
+                    </a>
+                </article>
+            </div>
+
+            <p class="mt-6 text-center text-xs text-emerald-900/75">
+                Position applications require review. Create an account to submit your application.
+            </p>
+        </div>
+    </section>
+
 
     {{-- =========================================================
     COMPLETED PROJECTS SECTION
