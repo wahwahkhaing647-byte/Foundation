@@ -19,7 +19,11 @@ class AuthenticationTest extends TestCase
     {
         $response = $this->get('/login');
 
-        $response->assertStatus(200);
+        $response->assertOk()
+            ->assertSee('Welcome Back!')
+            ->assertSee('Primary Navigation', false)
+            ->assertSee('Quick Links')
+            ->assertSee(asset('images/login-bg.jpg'), false);
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void

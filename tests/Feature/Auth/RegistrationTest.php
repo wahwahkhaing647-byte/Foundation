@@ -19,6 +19,14 @@ class RegistrationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_registration_form_does_not_offer_role_selection(): void
+    {
+        $this->get('/register')
+            ->assertOk()
+            ->assertDontSee('name="role"', false)
+            ->assertDontSee('Choose Your Account Type');
+    }
+
     public function test_new_users_can_register(): void
     {
         Notification::fake();
