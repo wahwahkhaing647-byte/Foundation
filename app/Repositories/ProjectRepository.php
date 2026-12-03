@@ -2,11 +2,132 @@
 namespace App\Repositories;
 
 use App\Contracts\ProjectInterface;
+use App\Models\Category;
+use App\Models\Project;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class ProjectRepository extends BaseRepository implements ProjectInterface
 {
     public function __construct()
     {
         parent::__construct('Project');
+    }
+
+    public function search(array $filters): LengthAwarePaginator
+    {
+        $query = $this->model->newQuery();
+        $this->applyDefaultSelects($query);
+        $query->addSelect('projects.created_at');
+
+        if (filled($filters['search'] ?? null)) {
+            $search = trim($filters['search']);
+            $query->where(function (Builder $query) use ($search): void {
+                $query->where('projects.project_code', 'like', "%{$search}%")
+                    ->orWhere('projects.name', 'like', "%{$search}%")
+                    ->orWhereHas('category', function (Builder $categoryQuery) use ($search): void {
+                        $categoryQuery->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        foreach ([
+            'category_id',
+            'status_id',
+            'donation_availability_id',
+            'application_availability_id',
+        ] as $column) {
+            if (filled($filters[$column] ?? null)) {
+                $query->where("projects.{$column}", $filters[$column]);
+            }
+        }
+
+        return $query
+            ->orderByDesc('projects.created_at')
+            ->orderByDesc('projects.id')
+            ->paginate(15)
+            ->withQueryString();
+    }
+
+    public function visibleOnPublicHome(): Collection
+    {
+        return Project::query()
+            ->with([
+                'category:id,name,status_id',
+                'category.status:id,key,master_data_category_id',
+                'category.status.category:id,key,is_active',
+                'status:id,key,value,label,master_data_category_id',
+                'status.category:id,key,is_active',
+                'donationAvailability:id,key,value,label',
+                'applicationAvailability:id,key,value,label',
+            ])
+            ->whereHas('status', $this->activeStatusConstraint())
+            ->whereHas('category.status', $this->activeStatusConstraint())
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    public function categoriesForFilter(): Collection
+    {
+        return Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    public function categoriesForForm(?int $projectId = null): Collection
+    {
+        $currentCategoryId = $projectId
+            ? Project::query()->whereKey($projectId)->value('category_id')
+            : null;
+
+        return Category::query()
+            ->with('status:id,key,value,label')
+            ->where(function (Builder $query) use ($currentCategoryId): void {
+                $query->whereHas('status', $this->activeStatusConstraint());
+
+                if ($currentCategoryId !== null) {
+                    $query->orWhere('id', $currentCategoryId);
+                }
+            })
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function canSelectCategory(int $categoryId, ?int $projectId = null, bool $lock = false): bool
+    {
+        if ($projectId !== null) {
+            $projectQuery = Project::query()->whereKey($projectId);
+            $project = $lock
+                ? $projectQuery->lockForUpdate()->first(['id', 'category_id'])
+                : $projectQuery->first(['id', 'category_id']);
+
+            if (! $project) {
+                return false;
+            }
+
+            if ((int) $project->category_id === $categoryId) {
+                return true;
+            }
+        }
+
+        $categoryQuery = Category::query()
+            ->whereKey($categoryId)
+            ->whereHas('status', $this->activeStatusConstraint());
+
+        return $lock
+            ? (bool) $categoryQuery->lockForUpdate()->first(['id'])
+            : $categoryQuery->exists();
+    }
+
+    private function activeStatusConstraint(): \Closure
+    {
+        return static fn (Builder $query): Builder => $query
+            ->where('key', 'active')
+            ->where('is_active', true)
+            ->whereHas('category', static fn (Builder $categoryQuery): Builder => $categoryQuery
+                ->where('key', 'status')
+                ->where('is_active', true));
     }
 }

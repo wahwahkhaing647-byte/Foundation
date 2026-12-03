@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use App\Models\User;
@@ -14,13 +13,13 @@ use PragmaRX\Google2FAQRCode\Google2FA;
 
 class TwoFactorController extends Controller
 {
-    public function setup(Request $request): View|RedirectResponse
+    public function setup(Request $request): View | RedirectResponse
     {
         if ($redirect = $this->redirectToActiveRoleRoute($request, 'setup')) {
             return $redirect;
         }
 
-        $user = $request->user();
+        $user      = $request->user();
         $google2fa = new Google2FA;
 
         if (! $user->google2fa_secret) {
@@ -35,16 +34,17 @@ class TwoFactorController extends Controller
         );
 
         return view('profile.two-factor', [
-            'user' => $user,
-            'qrCode' => $qrCode,
+            'user'             => $user,
+            'qrCode'           => $qrCode,
             'newRecoveryCodes' => session('new_recovery_codes', []),
-            'roleDashboard' => $request->routeIs('role.twofactor.setup'),
+            'roleDashboard'    => $request->routeIs('role.twofactor.setup'),
         ]);
     }
 
     public function index()
     {
-        $user = Auth::user();
+        /** @var User $user */
+        $user      = Auth::user();
         $google2fa = new Google2FA;
 
         // 1. Always ensure a secret exists
@@ -79,19 +79,19 @@ class TwoFactorController extends Controller
             'code' => ['required', 'digits:6'],
         ]);
 
-        $user = $request->user();
+        $user      = $request->user();
         $google2fa = new Google2FA;
 
         $valid = $google2fa->verifyKey($user->google2fa_secret, $request->code);
 
         if ($valid) {
             $plainRecoveryCodes = collect(range(1, 10))
-                ->map(fn () => Str::upper(Str::random(10)))
+                ->map(fn() => Str::upper(Str::random(10)))
                 ->all();
 
-            $user->two_factor_enabled = true;
+            $user->two_factor_enabled        = true;
             $user->two_factor_recovery_codes = array_map(
-                fn (string $code) => Hash::make($code),
+                fn(string $code) => Hash::make($code),
                 $plainRecoveryCodes
             );
             $user->save();
@@ -110,8 +110,8 @@ class TwoFactorController extends Controller
             return $redirect;
         }
 
-        $user = $request->user();
-        $user->two_factor_enabled = false;
+        $user                            = $request->user();
+        $user->two_factor_enabled        = false;
         $user->two_factor_recovery_codes = null;
         $user->save();
 
@@ -122,7 +122,7 @@ class TwoFactorController extends Controller
         return $response->with('success', 'Two-factor authentication disabled.');
     }
 
-    public function showVerifyForm(): View|RedirectResponse
+    public function showVerifyForm(): View | RedirectResponse
     {
         $user = User::find(session('2fa:web:user:id'));
 
@@ -142,8 +142,8 @@ class TwoFactorController extends Controller
         ]);
 
         $webVerification = $request->routeIs('twofactor.verify.post');
-        $sessionKey = $webVerification ? '2fa:web:user:id' : '2fa:user:id';
-        $user = User::find(session($sessionKey));
+        $sessionKey      = $webVerification ? '2fa:web:user:id' : '2fa:user:id';
+        $user            = User::find(session($sessionKey));
 
         if (! $user?->two_factor_enabled) {
             session()->forget($sessionKey);
@@ -182,7 +182,7 @@ class TwoFactorController extends Controller
             $request->session()->regenerate();
         }
 
-        return redirect()->to(AdminDashboardAccess::dashboardUrlFor($user));
+        return redirect()->to(AdminDashboardAccess::postLoginUrlFor($user));
     }
 
     private function redirectToActiveRoleRoute(Request $request, string $action): ?RedirectResponse

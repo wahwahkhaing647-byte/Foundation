@@ -1,8 +1,12 @@
 <?php
 namespace App\Http\Requests;
 
+use App\Rules\MasterDataItemRule;
+use App\Models\Project;
+use App\Services\Projects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ProjectsRequest extends FormRequest
 {
@@ -14,6 +18,12 @@ class ProjectsRequest extends FormRequest
     public function rules(): array
     {
         $projectId = $this->route('id');
+        $project = is_numeric($projectId)
+            ? Project::query()->findOrFail((int) $projectId)
+            : null;
+        $imageRequirement = $project && $project->media()->where('mime_type', 'like', 'image/%')->exists()
+            ? 'nullable'
+            : 'required';
 
         return [
             'category_id'                 => [
@@ -29,6 +39,12 @@ class ProjectsRequest extends FormRequest
             ],
             'name'                        => ['required', 'string', 'max:200'],
             'description'                 => ['nullable', 'string'],
+            'image'                       => [
+                $imageRequirement,
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+            ],
             'target_fund_amount'          => [
                 'required',
                 'numeric',
@@ -49,18 +65,44 @@ class ProjectsRequest extends FormRequest
             'status_id'                   => [
                 'required',
                 'integer',
-                Rule::exists('master_data_items', 'id'),
+                MasterDataItemRule::inCategory('status'),
             ],
             'donation_availability_id'    => [
                 'required',
                 'integer',
-                Rule::exists('master_data_items', 'id'),
+                MasterDataItemRule::inCategory('status', ['active', 'inactive']),
             ],
             'application_availability_id' => [
                 'required',
                 'integer',
-                Rule::exists('master_data_items', 'id'),
+                MasterDataItemRule::inCategory('status', ['active', 'inactive']),
             ],
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->has('category_id')) {
+                    return;
+                }
+
+                $categoryId = $this->input('category_id');
+                if (! is_numeric($categoryId)) {
+                    return;
+                }
+
+                $projectId = $this->route('id');
+                $projectId = is_numeric($projectId) ? (int) $projectId : null;
+
+                if (! app(Projects::class)->canSelectCategory((int) $categoryId, $projectId)) {
+                    $validator->errors()->add(
+                        'category_id',
+                        'Select an active category for this project.'
+                    );
+                }
+            },
         ];
     }
 }

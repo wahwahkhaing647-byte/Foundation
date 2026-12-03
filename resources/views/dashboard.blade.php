@@ -24,6 +24,36 @@
         @endif
     </div>
 
+    @if (auth()->user()->can('viewAny', \App\Models\Category::class)
+        || auth()->user()->can('viewAny', \App\Models\Project::class)
+        || auth()->user()->can('create', \App\Models\Project::class))
+        <section class="flex flex-col gap-4 rounded-xl border border-emerald-100 bg-white p-5 shadow-sm shadow-slate-900/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-6"
+            aria-labelledby="project-management-heading">
+            <div>
+                <h2 id="project-management-heading" class="text-sm font-semibold text-slate-800">Project Management</h2>
+                <p class="mt-1 text-xs text-slate-500">Manage categories and projects using the configured statuses and availability options.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                @can('viewAny', \App\Models\Category::class)
+                    <a href="{{ route('role.categories.index', ['roleSlug' => request()->route('roleSlug')]) }}" class="btn-secondary">
+                        Categories
+                    </a>
+                @endcan
+                @can('viewAny', \App\Models\Project::class)
+                    <a href="{{ route('role.projects.index', ['roleSlug' => request()->route('roleSlug')]) }}" class="btn-secondary">
+                        Projects
+                    </a>
+                @endcan
+                @can('create', \App\Models\Project::class)
+                    <a href="{{ route('role.projects.create', ['roleSlug' => request()->route('roleSlug')]) }}" class="btn-primary">
+                        <x-icon name="plus" class="h-4 w-4" />
+                        New project
+                    </a>
+                @endcan
+            </div>
+        </section>
+    @endif
+
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($summaryCards as $card)
             <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]">

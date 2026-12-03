@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
 use App\Http\Controllers\Web\ProjectController;
+use App\Http\Controllers\Web\PublicHomeController;
 use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
@@ -18,15 +19,7 @@ use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function (Request $request) {
-    $user = $request->user();
-
-    if ($user && AdminDashboardAccess::allows($user) && AdminDashboardAccess::assignedRoles($user)->isNotEmpty()) {
-        return redirect()->to(AdminDashboardAccess::dashboardUrlFor($user));
-    }
-
-    return view('home');
-})->name('home');
+Route::get('/', PublicHomeController::class)->name('home');
 
 Route::get('/dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'can:access-admin-dashboard'])

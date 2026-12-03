@@ -11,7 +11,21 @@ if (! function_exists('current_role')) {
      */
     function current_role(): ?string
     {
-        return Auth::user()?->getRoleNames()->first();
+        $user = Auth::user();
+
+        if (! is_object($user) || ! method_exists($user, 'getRoleNames')) {
+            return null;
+        }
+
+        $roles = call_user_func([$user, 'getRoleNames']);
+
+        if (! is_object($roles) || ! method_exists($roles, 'first')) {
+            return null;
+        }
+
+        $role = $roles->first();
+
+        return is_string($role) ? $role : null;
     }
 }
 

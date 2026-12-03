@@ -31,7 +31,7 @@ class ConfirmablePasswordController
 
         $request->session()->passwordConfirmed();
 
-        return redirect()->intended(AdminDashboardAccess::dashboardUrlFor($request->user()));
+        return redirect()->intended(AdminDashboardAccess::postLoginUrlFor($request->user()));
     }
 
     /**

@@ -53,6 +53,9 @@
         @case('clock-3')
             <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
             @break
+        @case('bell')
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>
+            @break
         @case('users-round')
             <path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 21a8 8 0 0 0-6-7.75M16 3.13a5 5 0 0 1 0 9.75"/>
             @break

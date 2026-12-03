@@ -37,6 +37,53 @@
             <span>Dashboard</span>
         </a>
 
+        @if (auth()->user()->can('viewAny', \App\Models\Category::class) || auth()->user()->can('viewAny', \App\Models\Project::class))
+            <div
+                x-data="{ open: {{ request()->routeIs('role.categories.*', 'role.projects.*') ? 'true' : 'false' }} }"
+                class="space-y-1"
+            >
+                <button
+                    type="button"
+                    @click="open = !open"
+                    :aria-expanded="open"
+                    aria-controls="project-management-menu"
+                    @class([
+                        'flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-white/10 text-white' => request()->routeIs('role.categories.*', 'role.projects.*'),
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.categories.*', 'role.projects.*'),
+                    ])
+                >
+                    <span class="flex items-center gap-3">
+                        <x-icon name="layers" class="h-4 w-4 shrink-0" />
+                        <span>Project Management</span>
+                    </span>
+                    <x-icon name="chevron-down" class="h-4 w-4 shrink-0 transition-transform" x-bind:class="{ 'rotate-180': open }" />
+                </button>
+                <div id="project-management-menu" x-cloak x-show="open" x-transition class="ml-3 space-y-1 border-l border-white/10 pl-3">
+                    @can('viewAny', \App\Models\Category::class)
+                        <a href="{{ route('role.categories.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            @class([
+                                'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                                'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.categories.*'),
+                                'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.categories.*'),
+                            ])>
+                            Categories
+                        </a>
+                    @endcan
+                    @can('viewAny', \App\Models\Project::class)
+                        <a href="{{ route('role.projects.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            @class([
+                                'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                                'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.projects.*'),
+                                'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.projects.*'),
+                            ])>
+                            Projects
+                        </a>
+                    @endcan
+                </div>
+            </div>
+        @endif
+
         @if (auth()->user()->can('review role applications') && \Illuminate\Support\Facades\Route::has('role.role-applications.review'))
             <a href="{{ route('role.role-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}"
                 @class([

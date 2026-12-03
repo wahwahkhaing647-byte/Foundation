@@ -2,6 +2,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Project extends BaseModel
 {
@@ -34,6 +35,15 @@ class Project extends BaseModel
         'created_by'                  => 'integer',
     ];
 
+    public function defaultSelectColumns(): array
+    {
+        return array_values(array_unique([
+            ...parent::defaultSelectColumns(),
+            'created_at',
+            'updated_at',
+        ]));
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -63,5 +73,10 @@ class Project extends BaseModel
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function media(): MorphMany
+    {
+        return $this->morphMany(Media::class, 'mediable');
     }
 }

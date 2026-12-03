@@ -67,6 +67,7 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
+        /** @var \Illuminate\Auth\SessionGuard $guard */
         $guard = Auth::guard('web');
         $provider = $guard->getProvider();
         $user = $provider->retrieveByCredentials($this->only('email'));

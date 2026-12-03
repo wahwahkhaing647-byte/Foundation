@@ -5,106 +5,9 @@
 @section('content')
 
 @php
-$impactStats = $impactStats ?? [
-['label' => 'Active Projects', 'value' => '12', 'meta' => 'Across 4 support categories'],
-['label' => 'People Supported', 'value' => '1,480+', 'meta' => 'Verified assistance cases'],
-['label' => 'Funds Allocated', 'value' => '84%', 'meta' => 'Direct program distribution'],
-['label' => 'Completed Projects', 'value' => '19', 'meta' => 'Successfully completed programs'],
-];
-
-$categories = $categories ?? [
-[
-'slug' => 'education',
-'name' => 'Education',
-'tag' => 'Tuition & Scholarships',
-'description' => 'School fees, exam support, and learning stipends for students facing financial barriers.',
-'count' => '4 active',
-'icon' => 'book-open',
-'iconBg' => 'bg-emerald-100 text-emerald-800 group-hover:bg-emerald-800 group-hover:text-white',
-'badgeBg' => 'bg-emerald-100 text-emerald-800',
-'ringActive' => 'ring-2 ring-emerald-700 bg-emerald-50',
-],
-[
-'slug' => 'health',
-'name' => 'Health',
-'tag' => 'Medical & Recovery',
-'description' => 'Urgent treatment aid, diagnostics, and ongoing care support for vulnerable households.',
-'count' => '3 active',
-'icon' => 'heart-pulse',
-'iconBg' => 'bg-teal-100 text-teal-800 group-hover:bg-teal-800 group-hover:text-white',
-'badgeBg' => 'bg-teal-100 text-teal-800',
-'ringActive' => 'ring-2 ring-teal-700 bg-teal-50',
-],
-[
-'slug' => 'living-expenses',
-'name' => 'Living Expenses',
-'tag' => 'Essential Household Aid',
-'description' => 'Short-term relief for rent, utilities, and daily essentials during hardship.',
-'count' => '3 active',
-'icon' => 'home',
-'iconBg' => 'bg-amber-100 text-amber-800 group-hover:bg-amber-700 group-hover:text-white',
-'badgeBg' => 'bg-amber-100 text-amber-800',
-'ringActive' => 'ring-2 ring-amber-600 bg-amber-50',
-],
-[
-'slug' => 'social-welfare',
-'name' => 'Social Welfare',
-'tag' => 'Community Resilience',
-'description' => 'Targeted community aid for seniors, caregivers, and families rebuilding stability.',
-'count' => '2 active',
-'icon' => 'users',
-'iconBg' => 'bg-cyan-100 text-cyan-800 group-hover:bg-cyan-800 group-hover:text-white',
-'badgeBg' => 'bg-cyan-100 text-cyan-800',
-'ringActive' => 'ring-2 ring-cyan-700 bg-cyan-50',
-],
-];
-
-$ongoingItems = $ongoingProjects ?? collect([
-(object) [
-'title' => 'Student Education Assistance 2026',
-'category' => 'Education',
-'category_slug' => 'education',
-'summary' => 'Monetary tuition and study grants helping secondary and university students stay enrolled.',
-'raised_percent' => 78,
-'window' => 'Applications open',
-'url' => route('register'),
-],
-(object) [
-'title' => 'Medical Assistance Program 2026',
-'category' => 'Health',
-'category_slug' => 'health',
-'summary' => 'Direct financial support for hospital bills, prescriptions, and essential diagnostic care.',
-'raised_percent' => 64,
-'window' => 'Priority review',
-'url' => route('register'),
-],
-(object) [
-'title' => 'Living Expenses Support 2026',
-'category' => 'Living Expenses',
-'category_slug' => 'living-expenses',
-'summary' => 'Structured monthly assistance covering core household rent and basic living necessities.',
-'raised_percent' => 86,
-'window' => 'Limited slots',
-'url' => route('register'),
-],
-]);
-
-$completedItems = $completedProjects ?? collect([
-(object) [
-'title' => 'Student Support Program',
-'category' => 'Education',
-'period' => 'Completed • 2025–2026 Cycle',
-'outcome' => '240 students supported through full term completion.',
-'note' => 'Applications are closed for this project.',
-],
-(object) [
-'title' => 'Winter Care & Relief Drive',
-'category' => 'Social Welfare',
-'period' => 'Completed • Early 2026',
-'outcome' => '310 households assisted with seasonal relief.',
-'note' => 'Applications are closed for this project.',
-],
-]);
+$categories = $publicCategories ?? collect();
+$ongoingItems = $publicProjects ?? collect();
+$completedItems = $completedProjects ?? collect();
 @endphp
 
 <div x-data="{ activeCategory: 'all' }" class="min-h-screen bg-[#F5F3ED] text-[#26332F]">
@@ -154,79 +57,12 @@ $completedItems = $completedProjects ?? collect([
                             <x-icon name="arrow-right" class="h-4 w-4" />
                         </a>
 
-                        @guest
                         <a href="{{ route('register') }}"
                             class="inline-flex items-center justify-center rounded-xl border border-emerald-300/40 bg-emerald-800/60 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
                             Apply or Donate
                         </a>
-
-                        {{-- <a href="{{ route('login') }}"
-                            class="inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:text-white">
-                            Sign in
-                        </a> --}}
-                        @else
-                        <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-800/60 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
-                            <span>View profile</span>
-                        </a>
-
-                        @endguest
                     </div>
                 </div>
-
-                {{-- Hero Spotlight Card --}}
-                {{-- <div class="lg:col-span-5">
-                    <div
-                        class="rounded-3xl border border-emerald-700/60 bg-emerald-900/75 p-6 shadow-2xl backdrop-blur-sm sm:p-7">
-                        <div class="flex items-center justify-between border-b border-emerald-700/60 pb-4">
-                            <div>
-                                <p class="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                                    2026 Focus
-                                </p>
-                                <h2 class="mt-0.5 text-lg font-bold text-white">
-                                    Foundation Snapshot
-                                </h2>
-                            </div>
-                            <span
-                                class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/30">
-                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-300"></span>
-                                Active Cycle
-                            </span>
-                        </div>
-
-                        <div class="mt-5 grid grid-cols-2 gap-3.5">
-                            @foreach ($impactStats as $stat)
-                            <div class="rounded-2xl border border-emerald-700/50 bg-emerald-950/60 p-4">
-                                <p class="text-2xl font-bold tracking-tight text-emerald-300">
-                                    {{ $stat['value'] }}
-                                </p>
-                                <p class="mt-1 text-xs font-semibold text-white">
-                                    {{ $stat['label'] }}
-                                </p>
-                                <p class="mt-0.5 text-[11px] text-emerald-200/75">
-                                    {{ $stat['meta'] }}
-                                </p>
-                            </div>
-                            @endforeach
-                        </div>
-
-                        <div
-                            class="mt-5 flex items-center justify-between rounded-2xl bg-emerald-800/90 px-4 py-3.5 text-white ring-1 ring-emerald-500/30">
-                            <div>
-                                <p class="text-xs font-medium text-emerald-200">
-                                    Need assistance or want to contribute?
-                                </p>
-                                <p class="text-sm font-semibold">
-                                    Open support tracks available
-                                </p>
-                            </div>
-                            <a href="#cta-banner"
-                                class="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-50">
-                                Get Started
-                            </a>
-                        </div>
-                    </div>
-                </div> --}}
 
             </div>
         </div>
@@ -271,29 +107,29 @@ $completedItems = $completedProjects ?? collect([
         </div>
 
         <div class="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            @foreach ($categories as $cat)
-            <div @click="activeCategory = '{{ $cat['slug'] }}'"
-                :class="activeCategory === '{{ $cat['slug'] }}' ? '{{ $cat['ringActive'] }}' : 'ring-1 ring-emerald-900/15 bg-white'"
+            @forelse ($categories as $cat)
+            @php($categorySlug = \Illuminate\Support\Str::slug($cat->name))
+            <div @click="activeCategory = '{{ $categorySlug }}'"
+                :class="activeCategory === '{{ $categorySlug }}' ? 'ring-2 ring-emerald-700 bg-emerald-50' : 'ring-1 ring-emerald-900/15 bg-white'"
                 class="group flex cursor-pointer flex-col justify-between rounded-2xl p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
                 <div>
                     <div class="flex items-center justify-between gap-2">
                         <div
-                            class="flex h-11 w-11 items-center justify-center rounded-xl transition {{ $cat['iconBg'] }}">
-                            <x-icon name="{{ $cat['icon'] }}" class="h-5 w-5" />
+                            class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 transition group-hover:bg-emerald-800 group-hover:text-white">
+                            <x-icon name="layers" class="h-5 w-5" />
                         </div>
-                        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ $cat['badgeBg'] }}">
-                            {{ $cat['count'] }}
+                        <span
+                            class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                            {{ $cat->active_projects_count }} {{ \Illuminate\Support\Str::plural('active project',
+                            $cat->active_projects_count) }}
                         </span>
                     </div>
 
                     <h3 class="mt-4 text-base font-bold text-slate-900">
-                        {{ $cat['name'] }}
+                        {{ $cat->name }}
                     </h3>
-                    <p class="text-xs font-semibold text-emerald-800">
-                        {{ $cat['tag'] }}
-                    </p>
                     <p class="mt-2 text-xs leading-5 text-slate-600">
-                        {{ $cat['description'] }}
+                        {{ $cat->description ?: 'Explore active projects in this support category.' }}
                     </p>
                 </div>
 
@@ -303,7 +139,12 @@ $completedItems = $completedProjects ?? collect([
                     <x-icon name="arrow-right" class="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
                 </a>
             </div>
-            @endforeach
+            @empty
+            <p
+                class="col-span-full rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center text-sm text-slate-600">
+                No active categories are currently available.
+            </p>
+            @endforelse
         </div>
     </section>
 
@@ -323,63 +164,67 @@ $completedItems = $completedProjects ?? collect([
                         Ongoing Projects
                     </h2>
                     <p class="mt-1 text-sm text-emerald-900/80">
-                        Projects currently accepting applications and donations.
+                        Public projects and their current dates and availability.
                     </p>
                 </div>
             </div>
 
             <div class="mt-7 grid grid-cols-1 gap-6 md:grid-cols-3">
-                @foreach ($ongoingItems as $project)
-                <article x-show="activeCategory === 'all' || activeCategory === '{{ $project->category_slug }}'"
+                @forelse ($ongoingItems as $project)
+                @php($projectCategorySlug = \Illuminate\Support\Str::slug($project->category?->name ?? ''))
+                <article x-show="activeCategory === 'all' || activeCategory === '{{ $projectCategorySlug }}'"
                     x-transition.opacity
                     class="flex flex-col justify-between rounded-2xl border border-emerald-900/15 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
                     <div>
                         <div class="flex items-center justify-between gap-3">
                             <span class="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">
-                                {{ $project->category }}
+                                {{ $project->category?->name }}
                             </span>
 
                             <span
                                 class="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white">
                                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-200"></span>
-                                Ongoing
+                                {{ $project->status?->label ?? $project->status?->value ?? 'Active' }}
                             </span>
                         </div>
 
                         <h3 class="mt-4 text-lg font-bold leading-snug text-slate-900">
-                            {{ $project->title }}
+                            {{ $project->name }}
                         </h3>
 
                         <p class="mt-2 text-sm leading-6 text-slate-600">
-                            {{ $project->summary }}
+                            {{ $project->description ?: 'More information about this active project will be available
+                            soon.' }}
                         </p>
 
-                        {{-- Funding Progress Indicator --}}
                         <div class="mt-5 rounded-xl bg-emerald-50 p-3.5">
-                            <div class="flex items-center justify-between text-xs">
-                                <span class="font-medium text-emerald-900">{{ $project->window }}</span>
-                                <span class="font-bold text-emerald-950">{{ $project->raised_percent }}% funded</span>
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span class="font-medium text-emerald-900">
+                                    {{ $project->start_date?->format('M j, Y') ?? 'Start date not set' }}
+                                    <span class="text-emerald-700">to</span>
+                                    {{ $project->end_date?->format('M j, Y') ?? 'End date not set' }}
+                                </span>
                             </div>
-                            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-emerald-200">
-                                <div class="h-full rounded-full bg-emerald-800"
-                                    style="width: {{ $project->raised_percent }}%"></div>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <span class="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                                    Donations: {{ $project->donationAvailability?->label ??
+                                    $project->donationAvailability?->value ?? 'Unavailable' }}
+                                </span>
+                                <span class="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                                    Applications: {{ $project->applicationAvailability?->label ??
+                                    $project->applicationAvailability?->value ?? 'Unavailable' }}
+                                </span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
-                        <a href="{{ $project->url ?? route('register') }}"
-                            class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800">
-                            <span>View Details</span>
-                            <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                        </a>
-
-                        <span class="text-[11px] font-semibold text-emerald-800">
-                            Verified program
-                        </span>
-                    </div>
                 </article>
-                @endforeach
+                @empty
+                <p
+                    class="col-span-full rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center text-sm text-slate-600">
+                    No active projects are currently available.
+                </p>
+                @endforelse
             </div>
         </div>
     </section>
@@ -388,6 +233,7 @@ $completedItems = $completedProjects ?? collect([
     {{-- =========================================================
     COMPLETED PROJECTS SECTION
     ========================================================= --}}
+    @if ($completedItems->isNotEmpty())
     <section id="completed-projects"
         class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 border-emerald-900/15 bg-emerald-200/55">
         <div>
@@ -449,6 +295,7 @@ $completedItems = $completedProjects ?? collect([
             @endforeach
         </div>
     </section>
+    @endif
     {{-- =========================================================
     ABOUT US SECTION
     ========================================================= --}}
@@ -551,7 +398,6 @@ $completedItems = $completedProjects ?? collect([
     ========================================================= --}}
     <section id="cta-banner" class="mx-auto max-w-7xl px-4 pt-2 pb-16 sm:px-6 lg:px-8 bg-emerald-200/55">
         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-            @guest
             <a href="{{ route('register') }}"
                 class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
                 <x-icon name="heart-pulse" class="h-4 w-4 text-emerald-800" />
@@ -563,19 +409,6 @@ $completedItems = $completedProjects ?? collect([
                 <span>Apply for Assistance</span>
                 <x-icon name="arrow-right" class="h-4 w-4" />
             </a>
-            @else
-            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
-                class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
-                <x-icon name="heart-pulse" class="h-4 w-4 text-emerald-800" />
-                <span>Donate Now</span>
-            </a>
-
-            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
-                class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/45 bg-emerald-800/70 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
-                <span>Apply for Assistance</span>
-                <x-icon name="arrow-right" class="h-4 w-4" />
-            </a>
-            @endguest
         </div>
     </section>
 

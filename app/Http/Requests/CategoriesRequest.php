@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Requests;
 
+use App\Rules\MasterDataItemRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,11 +24,8 @@ class CategoriesRequest extends FormRequest
                 Rule::unique('categories', 'name')->ignore($categoryId),
             ],
             'description' => ['nullable', 'string', 'max:2000'],
-            'status_id'   => [
-                'required',
-                'integer',
-                Rule::exists('master_data_items', 'id'),
-            ],
+            'image'       => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'status_id'   => ['required', 'integer', MasterDataItemRule::inCategory('status', ['active', 'inactive'])],
         ];
     }
 }

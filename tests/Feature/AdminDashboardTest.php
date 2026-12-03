@@ -22,12 +22,17 @@ class AdminDashboardTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Welcome to Foundation')
+            ->assertSee('Meaningful financial support where it matters most.')
             ->assertSee('Ongoing Projects')
             ->assertSee('Login');
 
         $user = User::factory()->create();
-        $this->actingAs($user)->get('/')->assertOk()->assertSee('Profile');
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('History')
+            ->assertSee('aria-label="Notifications"', false)
+            ->assertSee($user->name);
         $this->get(route('dashboard'))->assertForbidden();
     }
 

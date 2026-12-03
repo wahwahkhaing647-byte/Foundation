@@ -5,9 +5,12 @@
     'value' => null,
     'placeholder' => null,
     'isRequired' => false,
+    'required' => false,
     'hint' => null,
     'rows' => 4,
 ])
+
+@php($isRequired = $isRequired || $required)
 
 <div {{ $attributes->class(['space-y-1.5']) }}>
     <label for="{{ $name }}" class="field-label">
@@ -24,6 +27,7 @@
             name="{{ $name }}"
             rows="{{ $rows }}"
             class="input-control"
+            @if ($isRequired) required @endif
             @if ($placeholder) placeholder="{{ $placeholder }}" @endif
             {{ $attributes->except(['class', 'required']) }}
         >{{ old($name, $value) }}</textarea>
@@ -34,6 +38,7 @@
             type="{{ $type }}"
             class="input-control"
             value="{{ old($name, $value) }}"
+            @if ($isRequired) required @endif
             @if ($placeholder) placeholder="{{ $placeholder }}" @endif
             {{ $attributes->except(['class', 'required']) }}
         >

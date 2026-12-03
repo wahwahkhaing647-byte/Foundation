@@ -10,17 +10,25 @@ use Illuminate\Support\Str;
 
 final class AdminDashboardAccess
 {
+    private const DASHBOARD_PERMISSIONS = [
+        'access-admin-dashboard',
+        'manage users',
+        'manage roles',
+        'manage permissions',
+        'manage system permissions',
+        'manage master data',
+        'review role applications',
+        'review assistance applications',
+    ];
+
     /**
-     * Dashboard entry is permission-driven.
-     *
-     * Any web-guard permission granted directly or through one of the
-     * user's roles can make the dashboard available. Individual dashboard
-     * sections and routes must still authorize their own permissions.
+     * Only administrative capabilities grant access to the admin workspace.
      */
     public static function allows(User $user): bool
     {
         return $user->getAllPermissions()
-            ->contains(fn ($permission): bool => $permission->guard_name === 'web');
+            ->contains(fn ($permission): bool => $permission->guard_name === 'web'
+                && in_array($permission->name, self::DASHBOARD_PERMISSIONS, true));
     }
 
     /**
@@ -63,6 +71,10 @@ final class AdminDashboardAccess
 
     public static function dashboardUrlFor(User $user): string
     {
+        if (! self::allows($user)) {
+            return route('home');
+        }
+
         $role = self::activeRole($user);
 
         return $role
@@ -70,8 +82,17 @@ final class AdminDashboardAccess
             : route('home');
     }
 
+    public static function postLoginUrlFor(User $user): string
+    {
+        return self::dashboardUrlFor($user);
+    }
+
     public static function profileUrlFor(User $user): string
     {
+        if (! self::allows($user)) {
+            return route('profile.edit');
+        }
+
         $role = self::activeRole($user);
 
         return $role

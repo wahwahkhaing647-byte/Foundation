@@ -22,6 +22,10 @@ class DashboardController
             return redirect()->to(AdminDashboardAccess::dashboardUrlFor($user));
         }
 
+        if (! AdminDashboardAccess::allows($user)) {
+            return redirect()->route('home');
+        }
+
         return view('dashboard', [
              ...$this->reportService->for($user),
             'activeRole' => $activeRole,

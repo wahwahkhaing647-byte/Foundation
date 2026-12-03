@@ -58,10 +58,19 @@
                 <span>Login</span>
             </a>
             @else
-            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
-                class="inline-flex items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-[#1F4730]">
-                Profile
-            </a>
+            <button type="button" aria-label="History" title="History"
+                class="inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-[#1F4730]">
+                <x-icon name="clock-3" class="h-4 w-4" />
+                <span>History</span>
+            </button>
+
+            <button type="button" aria-label="Notifications" title="Notifications"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100 hover:text-[#1F4730]">
+                <x-icon name="bell" class="h-5 w-5" />
+            </button>
+            <span class="max-w-36 truncate text-sm font-semibold text-slate-700">
+                {{ auth()->user()->name ?: auth()->user()->email }}
+            </span>
 
             @if (\Illuminate\Support\Facades\Route::has('logout'))
             <form method="POST" action="{{ route('logout') }}" class="inline">
@@ -119,10 +128,20 @@
                 Create an Account
             </a>
             @else
-            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
-                class="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">
-                View Profile
-            </a>
+            <div class="flex items-center justify-center gap-2">
+                <button type="button" aria-label="History" title="History"
+                    class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">
+                    <x-icon name="clock-3" class="h-4 w-4" />
+                    <span>History</span>
+                </button>
+                <button type="button" aria-label="Notifications" title="Notifications"
+                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
+                    <x-icon name="bell" class="h-5 w-5" />
+                </button>
+                <span class="max-w-40 truncate text-sm font-semibold text-slate-700">
+                    {{ auth()->user()->name ?: auth()->user()->email }}
+                </span>
+            </div>
 
             @endguest
         </div>

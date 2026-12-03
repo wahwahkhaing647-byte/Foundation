@@ -10,7 +10,6 @@ return new class extends Migration
     {
         Schema::create('projects', function (Blueprint $table) {
             $table->id();
-
             $table->foreignId('category_id')
                 ->constrained('categories')
                 ->restrictOnDelete();
