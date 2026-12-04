@@ -13,8 +13,8 @@ use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
 use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\PublicCategoryController;
-use App\Http\Controllers\Web\PublicProjectController;
 use App\Http\Controllers\Web\PublicHomeController;
+use App\Http\Controllers\Web\PublicProjectController;
 use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
@@ -144,7 +144,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('projects.')
             ->controller(ProjectController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
+                Route::get('/', 'projectIndex')->name('index');
                 Route::get('/create', 'createPage')->name('create');
                 Route::post('/', 'store')->name('store');
                 Route::get('/{id}', 'show')->name('show');

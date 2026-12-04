@@ -16,8 +16,7 @@ class Projects extends Common
     public function __construct(
         private readonly ProjectInterface $projectRepository,
         private readonly MasterDataItems $masterDataItems
-    )
-    {
+    ) {
         parent::__construct($projectRepository);
     }
 
@@ -66,7 +65,7 @@ class Projects extends Common
         return DB::transaction(function () use ($data): Model {
             $this->ensureCategorySelectable((int) ($data['category_id'] ?? 0));
             $data['project_code'] = (string) Str::ulid();
-            $data['created_by'] = Auth::id();
+            $data['created_by']   = Auth::id();
 
             return parent::create($data);
         });
@@ -75,7 +74,7 @@ class Projects extends Common
     public function update(int $id, array $data): Model
     {
         return DB::transaction(function () use ($id, $data): Model {
-            $project = $this->findById($id);
+            $project    = $this->findById($id);
             $categoryId = (int) ($data['category_id'] ?? $project->category_id);
             unset($data['project_code']);
 

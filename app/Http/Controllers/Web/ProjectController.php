@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
@@ -9,7 +8,6 @@ use App\Services\CurrencyService;
 use App\Services\Projects;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProjectController extends Controller
@@ -17,41 +15,26 @@ class ProjectController extends Controller
     public function __construct(
         private readonly Projects $projects,
         private readonly CurrencyService $currency
-    )
-    {
+    ) {
         parent::__construct($projects);
     }
 
-    public function index(?Request $request = null): View
+    public function projectIndex(ProjectsRequest $request): View
     {
-        $request ??= request();
         $this->authorize('viewAny', Project::class);
 
-        $categories = $this->projects->categoriesForFilter();
-        $statuses = $this->projects->statusOptions();
+        $filters = $request->validated();
+
+        $categories          = $this->projects->categoriesForFilter();
+        $statuses            = $this->projects->statusOptions();
         $availabilityOptions = $this->projects->availabilityOptions();
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:120'],
-            'category_id' => ['nullable', 'integer', Rule::in($categories->modelKeys())],
-            'status_id' => ['nullable', 'integer', Rule::in($statuses->modelKeys())],
-            'donation_availability_id' => [
-                'nullable',
-                'integer',
-                Rule::in($availabilityOptions->modelKeys()),
-            ],
-            'application_availability_id' => [
-                'nullable',
-                'integer',
-                Rule::in($availabilityOptions->modelKeys()),
-            ],
-        ]);
 
         return view('role.projects.index', [
-            'projects' => $this->projects->search($filters),
-            'categories' => $categories,
-            'statuses' => $statuses,
+            'projects'            => $this->projects->search($filters),
+            'categories'          => $categories,
+            'statuses'            => $statuses,
             'availabilityOptions' => $availabilityOptions,
-            'filters' => $filters,
+            'filters'             => $filters,
         ]);
     }
 
@@ -60,10 +43,10 @@ class ProjectController extends Controller
         $this->authorize('create', Project::class);
 
         return view('role.projects.create', [
-            'categories' => $this->projects->categoriesForForm(),
-            'statuses' => $this->projects->statusOptions(),
+            'categories'          => $this->projects->categoriesForForm(),
+            'statuses'            => $this->projects->statusOptions(),
             'availabilityOptions' => $this->projects->availabilityOptions(),
-            'currency' => $this->currency,
+            'currency'            => $this->currency,
         ]);
     }
 
@@ -75,11 +58,11 @@ class ProjectController extends Controller
         $this->authorize('update', $project);
 
         return view('role.projects.edit', [
-            'project' => $project,
-            'categories' => $this->projects->categoriesForForm((int) $id),
-            'statuses' => $this->projects->statusOptions(),
+            'project'             => $project,
+            'categories'          => $this->projects->categoriesForForm((int) $id),
+            'statuses'            => $this->projects->statusOptions(),
             'availabilityOptions' => $this->projects->availabilityOptions(),
-            'currency' => $this->currency,
+            'currency'            => $this->currency,
         ]);
     }
 
@@ -91,7 +74,7 @@ class ProjectController extends Controller
         $this->authorize('view', $project);
 
         return view('role.projects.show', [
-            'project' => $project,
+            'project'  => $project,
             'currency' => $this->currency,
         ]);
     }
@@ -122,7 +105,7 @@ class ProjectController extends Controller
     public function destroy($id = null): RedirectResponse
     {
         $request = request();
-        $id = $request->route('id');
+        $id      = $request->route('id');
         abort_unless(is_numeric($id), 404);
 
         $project = $this->projects->findById((int) $id);
