@@ -4,34 +4,22 @@
 
 @section('content')
 <section
-    class="relative isolate flex min-h-[620px] items-center justify-center overflow-hidden bg-slate-950 bg-cover bg-center px-4 py-12 sm:min-h-[680px] sm:py-16"
+    class="relative isolate flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-slate-950 bg-cover bg-center px-4 py-1 sm:py-2"
     style="background-image: linear-gradient(90deg, rgba(126, 157, 148, 0.04), rgba(122, 171, 157, 0.14)), url('{{ asset('images/login.jpg') }}');">
 
     <div class="relative w-full max-w-md">
-        <div class="mb-3 flex justify-end">
-            <button type="button"
-                class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/40 bg-white/90 text-emerald-900 shadow-sm backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 dark:border-slate-600 dark:bg-slate-900/90 dark:text-emerald-300 dark:hover:bg-slate-800"
-                x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
-                @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
-                :aria-label="dark ? 'Switch to light mode' : 'Switch to dark mode'"
-                :title="dark ? 'Switch to light mode' : 'Switch to dark mode'">
-                <x-icon name="sun" class="h-5 w-5" x-show="dark" />
-                <x-icon name="moon" class="h-5 w-5" x-show="!dark" />
-            </button>
-        </div>
-
         <div
-            class="rounded-3xl border border-white/50 bg-white/95 p-6 shadow-2xl shadow-emerald-950/30 backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 sm:p-8">
-            <div class="mb-6 text-center">
+            class="rounded-3xl border border-white/50 bg-white/95 p-3 shadow-2xl shadow-emerald-950/30 backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 sm:p-4">
+            <div class="mb-2 text-center">
                 <span
-                    class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-800 text-white shadow-md shadow-emerald-900/20">
+                    class="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-emerald-800 text-white shadow-md shadow-emerald-900/20">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="4" y="10" width="16" height="11" rx="2" stroke-width="1.8" />
                         <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke-width="1.8" stroke-linecap="round" />
                         <path d="M12 14v3" stroke-width="1.8" stroke-linecap="round" />
                     </svg>
                 </span>
-                <h1 class="mt-4 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
                     Welcome Back!
                 </h1>
                 <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -39,15 +27,15 @@
                 </p>
             </div>
 
-            <x-auth-session-status class="mb-5" :status="session('status')" />
+            <x-auth-session-status class="mb-2" :status="session('status')" />
 
             @if ($errors->has('oauth'))
-            <div role="alert" class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <div role="alert" class="mb-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                 {{ $errors->first('oauth') }}
             </div>
             @endif
 
-            <form method="POST" action="{{ route('login') }}" data-recaptcha-action="login" class="space-y-4">
+            <form method="POST" action="{{ route('login') }}" data-recaptcha-action="login" class="space-y-1.5">
                 @csrf
                 <input type="hidden" name="recaptcha_token" value="">
 
@@ -56,21 +44,21 @@
                         class="dark:text-slate-200" />
 
                     <x-text-input id="email"
-                        class="mt-1.5 w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
-                        type="email" name="email" :value="old('email')" required autofocus autocomplete="username"
+                        class="mt-0.5 w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                        type="email" name="email" :value="old('email')" required autocomplete="username"
                         placeholder="you@example.com" />
 
-                    <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                    <x-input-error :messages="$errors->get('email')" class="mt-1" />
                 </div>
 
                 <div x-data="{ showPassword: false }">
                     <x-input-label for="password" :value="__('Password')" :required="true"
                         class="dark:text-slate-200" />
 
-                    <div class="relative mt-1.5">
+                    <div class="relative mt-0.5">
                         <input id="password" :type="showPassword ? 'text' : 'password'" name="password" required
                             autocomplete="current-password" placeholder="Enter your password"
-                            class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-12 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-4 focus:ring-emerald-600/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500">
+                            class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 pr-12 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-4 focus:ring-emerald-600/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500">
 
                         <button type="button" @click="showPassword = !showPassword"
                             class="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 hover:text-emerald-700"
@@ -80,7 +68,7 @@
                         </button>
                     </div>
 
-                    <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                    <x-input-error :messages="$errors->get('password')" class="mt-1" />
                 </div>
 
                 <div class="flex items-center justify-between gap-3">
@@ -100,17 +88,17 @@
                 </div>
 
                 <x-primary-button
-                    class="w-full !justify-center !rounded-xl !bg-emerald-700 !py-3 !text-sm !font-semibold hover:!bg-emerald-800 focus:!ring-emerald-600">
+                    class="w-full !justify-center !rounded-xl !bg-emerald-700 !py-2.5 !text-sm !font-semibold hover:!bg-emerald-800 focus:!ring-emerald-600">
                     <x-icon name="log-out" class="mr-2 h-4 w-4 rotate-180" />
                     Login
                     <x-icon name="arrow-right" class="ml-2 h-4 w-4" />
                 </x-primary-button>
 
-                <x-input-error :messages="$errors->get('recaptcha_token')" class="mt-3" />
+                <x-input-error :messages="$errors->get('recaptcha_token')" class="mt-1" />
             </form>
 
             @if (Route::has('google') || Route::has('github'))
-            <div class="my-6 flex items-center gap-3">
+            <div class="my-2 flex items-center gap-2">
                 <span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Or continue with
@@ -121,7 +109,7 @@
             <div class="grid grid-cols-2 gap-3">
                 @if (Route::has('google'))
                 <a href="{{ route('google') }}"
-                    class="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+                    class="flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                     <span class="font-bold">G</span>
                     Google
                 </a>
@@ -129,7 +117,7 @@
 
                 @if (Route::has('github'))
                 <a href="{{ route('github') }}"
-                    class="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+                    class="flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                     <span class="font-bold">GH</span>
                     GitHub
                 </a>
@@ -138,7 +126,7 @@
             @endif
 
             @if (Route::has('register'))
-            <div class="mt-6 border-t border-slate-100 pt-5 text-center dark:border-slate-700">
+            <div class="mt-2 border-t border-slate-100 pt-2 text-center dark:border-slate-700">
                 <p class="text-sm text-slate-500 dark:text-slate-400">
                     Don't have an account?
                     <a href="{{ route('register') }}"

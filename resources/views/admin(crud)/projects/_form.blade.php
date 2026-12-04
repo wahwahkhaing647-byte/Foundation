@@ -1,7 +1,7 @@
 @php
     $initialStep = 1;
     if ($errors->any()) {
-        $initialStep = $errors->hasAny(['category_id', 'project_code', 'name', 'target_fund_amount', 'image'])
+        $initialStep = $errors->hasAny(['category_id', 'name', 'target_fund_amount', 'image'])
             ? 1
             : ($errors->hasAny(['start_date', 'end_date', 'application_start_date', 'application_deadline']) ? 2 : 3);
     }
@@ -59,16 +59,12 @@
                         <x-input-error :messages="$errors->get('category_id')" />
                         <p class="text-xs text-slate-500">Inactive categories are available only to preserve this project’s existing assignment.</p>
                     </div>
-                    <x-crud.field
-                        name="project_code"
-                        label="Project code"
-                        :value="$project->project_code ?? ''"
-                        placeholder="e.g. EDU-2026-001"
-                        :is-required="true"
-                        x-bind:required="step === 1"
-                        maxlength="50"
-                        autocomplete="off"
-                    />
+                    <div class="space-y-1.5">
+                        <span class="field-label">Project code</span>
+                        <p class="input-control flex min-h-11 items-center bg-slate-50 text-sm text-slate-600">
+                            {{ isset($project) ? $project->project_code : 'Generated automatically when the project is saved' }}
+                        </p>
+                    </div>
                     <x-crud.field
                         name="name"
                         label="Project name"
@@ -80,7 +76,7 @@
                     />
                     <x-crud.field
                         name="target_fund_amount"
-                        label="Target fund amount"
+                        label="Target fund amount ({{ $currency->code() }})"
                         type="number"
                         :value="$project->target_fund_amount ?? '0.00'"
                         placeholder="0.00"

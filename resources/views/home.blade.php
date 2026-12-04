@@ -5,8 +5,8 @@
 @section('content')
 
 @php
-$categories = $publicCategories ?? collect();
-$ongoingItems = $publicProjects ?? collect();
+$categories = ($publicCategories ?? collect());
+$ongoingItems = ($publicProjects ?? collect())->take(3);
 $completedItems = $completedProjects ?? collect();
 @endphp
 
@@ -83,62 +83,104 @@ $completedItems = $completedProjects ?? collect();
                     Categories
                 </h2>
                 <p class="mt-1 text-sm text-emerald-900/80">
-                    Choose a category to filter active projects below.
+                    Explore support areas and the projects within each one.
                 </p>
             </div>
 
-            {{-- <div class="flex flex-wrap items-center gap-2">
-                <button type="button" @click="activeCategory = 'all'" :class="activeCategory === 'all'
-                        ? 'bg-emerald-900 text-white shadow-sm'
-                        : 'bg-white text-emerald-950 ring-1 ring-emerald-900/20 hover:bg-emerald-50'"
-                    class="rounded-full px-4 py-1.5 text-xs font-semibold transition">
-                    All Categories
-                </button>
-
-                @foreach ($categories as $cat)
-                <button type="button" @click="activeCategory = '{{ $cat['slug'] }}'" :class="activeCategory === '{{ $cat['slug'] }}'
-                            ? 'bg-emerald-900 text-white shadow-sm'
-                            : 'bg-white text-emerald-950 ring-1 ring-emerald-900/20 hover:bg-emerald-50'"
-                    class="rounded-full px-4 py-1.5 text-xs font-semibold transition">
-                    {{ $cat['name'] }}
-                </button>
-                @endforeach
-            </div> --}}
         </div>
 
-        <div class="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="mt-7 grid grid-cols-1 items-stretch gap-6 md:grid-cols-3">
             @forelse ($categories as $cat)
             @php($categorySlug = \Illuminate\Support\Str::slug($cat->name))
-            <div @click="activeCategory = '{{ $categorySlug }}'"
-                :class="activeCategory === '{{ $categorySlug }}' ? 'ring-2 ring-emerald-700 bg-emerald-50' : 'ring-1 ring-emerald-900/15 bg-white'"
-                class="group flex cursor-pointer flex-col justify-between rounded-2xl p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
-                <div>
+            @php($categoryDescription = $cat->description ?: 'Explore active projects in this support category.')
+
+            <article x-data="{ descriptionOpen: false }" @click="activeCategory = '{{ $categorySlug }}'" :class="activeCategory === '{{ $categorySlug }}'
+                ? 'ring-2 ring-emerald-700 bg-emerald-50'
+                : 'ring-1 ring-emerald-900/15 bg-white'"
+                class="group flex h-[380px] w-full cursor-pointer flex-col overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
+                {{-- Category Image --}}
+                @if ($cat->media->isNotEmpty())
+                <img src="{{ route('public.categories.cover', ['id' => $cat->id]) }}"
+                    alt="Cover image for {{ $cat->name }}" loading="lazy"
+                    class="h-40 w-full shrink-0 bg-emerald-50 object-cover">
+                @else
+                <div
+                    class="flex h-40 w-full shrink-0 items-center justify-center bg-gradient-to-br from-emerald-100 via-emerald-50 to-teal-100 text-emerald-800">
+                    <x-icon name="layers" class="h-10 w-10 opacity-60" />
+                </div>
+                @endif
+
+                {{-- Card Content --}}
+                <div class="flex min-h-0 flex-1 flex-col p-4">
+
+                    {{-- Icon and Project Count --}}
                     <div class="flex items-center justify-between gap-2">
                         <div
-                            class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 transition group-hover:bg-emerald-800 group-hover:text-white">
+                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 transition group-hover:bg-emerald-800 group-hover:text-white">
                             <x-icon name="layers" class="h-5 w-5" />
                         </div>
+
                         <span
-                            class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                            {{ $cat->active_projects_count }} {{ \Illuminate\Support\Str::plural('active project',
-                            $cat->active_projects_count) }}
+                            class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                            {{ $cat->active_projects_count }}
+                            {{ \Illuminate\Support\Str::plural('project', $cat->active_projects_count) }}
                         </span>
                     </div>
 
-                    <h3 class="mt-4 text-base font-bold text-slate-900">
+                    {{-- Category Name --}}
+                    <h3 class="mt-3 line-clamp-1 min-h-6 text-base font-bold text-slate-900">
                         {{ $cat->name }}
                     </h3>
-                    <p class="mt-2 text-xs leading-5 text-slate-600">
-                        {{ $cat->description ?: 'Explore active projects in this support category.' }}
-                    </p>
-                </div>
 
-                <a href="#ongoing-projects"
-                    class="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900 group-hover:underline">
-                    <span>View Projects</span>
-                    <x-icon name="arrow-right" class="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                </a>
-            </div>
+                    <p class="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-slate-600">
+                        {{ $categoryDescription }}
+                    </p>
+
+                    @if (\Illuminate\Support\Str::length($categoryDescription) > 100)
+                    <button type="button" @click.stop="descriptionOpen = true"
+                        class="mt-1 inline-flex items-center gap-1 self-end text-xs font-bold text-emerald-800 transition hover:gap-2 hover:text-emerald-700">
+                        See more
+
+                    </button>
+                    @endif
+
+                    <div class="mt-auto justify-content self-end border-t border-emerald-900/10 pt-3">
+
+                        <a href="{{ route('public.projects.index', ['category' => $cat->id]) }}"
+                            class="inline-flex items-center gap-2  text-xs font-bold text-emerald-900 transition group-hover:gap-3 group-hover:underline">
+                            Explore Projects
+                            <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                        </a>
+
+                    </div>
+
+                </div>
+            </article>
+            @if (\Illuminate\Support\Str::length($categoryDescription) > 100)
+            <template x-teleport="body">
+                <div x-show="descriptionOpen" x-transition.opacity @click.self="descriptionOpen = false"
+                    @keydown.escape.window="descriptionOpen = false"
+                    class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" role="dialog"
+                    aria-modal="true" aria-labelledby="category-description-{{ $cat->id }}">
+                    <section class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
+                        <div class="flex items-start justify-between gap-4">
+                            <h2 id="category-description-{{ $cat->id }}" class="text-xl font-bold text-slate-900">
+                                {{ $cat->name }}
+                            </h2>
+                            <button type="button" @click="descriptionOpen = false"
+                                class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                                aria-label="Close description">
+                                <x-icon name="x" class="h-5 w-5" />
+                            </button>
+                        </div>
+                        <p
+                            class="mt-4 max-h-[60vh] overflow-y-auto whitespace-pre-line text-sm leading-6 text-slate-700">
+                            {{ $categoryDescription }}
+                        </p>
+                    </section>
+                </div>
+            </template>
+            @endif
             @empty
             <p
                 class="col-span-full rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center text-sm text-slate-600">
@@ -146,6 +188,7 @@ $completedItems = $completedProjects ?? collect();
             </p>
             @endforelse
         </div>
+
     </section>
 
 
@@ -154,7 +197,7 @@ $completedItems = $completedProjects ?? collect();
     ========================================================= --}}
     <section id="ongoing-projects" class="border-y border-emerald-900/15 bg-emerald-200/55 py-14">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
                     <span
                         class="inline-block rounded-full bg-emerald-900 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
@@ -167,58 +210,20 @@ $completedItems = $completedProjects ?? collect();
                         Public projects and their current dates and availability.
                     </p>
                 </div>
+                <a href="{{ route('public.projects.index') }}"
+                    class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 sm:self-auto">
+                    View all projects
+                    <x-icon name="arrow-right" class="h-4 w-4" />
+                </a>
             </div>
 
             <div class="mt-7 grid grid-cols-1 gap-6 md:grid-cols-3">
                 @forelse ($ongoingItems as $project)
                 @php($projectCategorySlug = \Illuminate\Support\Str::slug($project->category?->name ?? ''))
-                <article x-show="activeCategory === 'all' || activeCategory === '{{ $projectCategorySlug }}'"
-                    x-transition.opacity
-                    class="flex flex-col justify-between rounded-2xl border border-emerald-900/15 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-                    <div>
-                        <div class="flex items-center justify-between gap-3">
-                            <span class="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">
-                                {{ $project->category?->name }}
-                            </span>
-
-                            <span
-                                class="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white">
-                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-200"></span>
-                                {{ $project->status?->label ?? $project->status?->value ?? 'Active' }}
-                            </span>
-                        </div>
-
-                        <h3 class="mt-4 text-lg font-bold leading-snug text-slate-900">
-                            {{ $project->name }}
-                        </h3>
-
-                        <p class="mt-2 text-sm leading-6 text-slate-600">
-                            {{ $project->description ?: 'More information about this active project will be available
-                            soon.' }}
-                        </p>
-
-                        <div class="mt-5 rounded-xl bg-emerald-50 p-3.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span class="font-medium text-emerald-900">
-                                    {{ $project->start_date?->format('M j, Y') ?? 'Start date not set' }}
-                                    <span class="text-emerald-700">to</span>
-                                    {{ $project->end_date?->format('M j, Y') ?? 'End date not set' }}
-                                </span>
-                            </div>
-                            <div class="mt-3 flex flex-wrap gap-2">
-                                <span class="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                                    Donations: {{ $project->donationAvailability?->label ??
-                                    $project->donationAvailability?->value ?? 'Unavailable' }}
-                                </span>
-                                <span class="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                                    Applications: {{ $project->applicationAvailability?->label ??
-                                    $project->applicationAvailability?->value ?? 'Unavailable' }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                </article>
+                <div x-show="activeCategory === 'all' || activeCategory === '{{ $projectCategorySlug }}'"
+                    x-transition.opacity>
+                    @include('projects._public-card', ['project' => $project])
+                </div>
                 @empty
                 <p
                     class="col-span-full rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center text-sm text-slate-600">
@@ -271,14 +276,16 @@ $completedItems = $completedProjects ?? collect();
                     class="inline-flex rounded-full border border-emerald-900/15 bg-white/70 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-900">
                     Join Our Team
                 </span>
-                <h2 class="mt-3 text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">Help us build a stronger community</h2>
+                <h2 class="mt-3 text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">Help us build a stronger
+                    community</h2>
                 <p class="mt-3 text-sm leading-6 text-emerald-900/80 sm:text-base">
                     Bring your skills to our mission. Apply for a position and our team will review your request.
                 </p>
             </div>
 
             <div class="mx-auto mt-10 grid max-w-4xl gap-5 md:grid-cols-2">
-                <article class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
+                <article
+                    class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
                     <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
                         <x-icon name="activity" class="h-6 w-6" />
                     </span>
@@ -286,14 +293,18 @@ $completedItems = $completedProjects ?? collect();
                     <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">
                         Help steward donations, track fund activity, and support transparent project disbursements.
                     </p>
-                    <a href="{{ route('register', ['role' => 'fund-manager']) }}"
+                    <a href="{{ auth()->check()
+    ? route('role.role-applications.create', ['roleSlug' => 'user'])
+    : route('register', ['role' => 'fund-manager']) }}"
                         class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+
                         Apply for Fund Manager
                         <x-icon name="arrow-right" class="h-4 w-4" />
                     </a>
                 </article>
 
-                <article class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
+                <article
+                    class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
                     <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-800">
                         <x-icon name="users-round" class="h-6 w-6" />
                     </span>

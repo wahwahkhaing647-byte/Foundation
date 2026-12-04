@@ -1,0 +1,168 @@
+@extends('layouts.public')
+
+@section('title', isset($application) ? 'Edit Financial Assistance Application' : 'Apply for Financial Assistance')
+
+@section('content')
+@php($isEditing = isset($application))
+<section class="bg-[#f5f8f6] py-10 sm:py-14">
+    <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <a href="{{ $isEditing
+            ? route('financial-assistance-applications.show', $application)
+            : route('public.projects.show', ['id' => $project->id]) }}"
+            class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-[#1F4730]">
+            <x-icon name="arrow-left" class="h-4 w-4" />
+            {{ $isEditing ? 'Back to application' : 'Back to project' }}
+        </a>
+
+        <div class="mt-7">
+            <span
+                class="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1F4730]">
+                Financial assistance
+            </span>
+            <h1 class="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+                {{ $isEditing ? 'Edit application for ' : 'Apply for ' }}{{ $project->name }}
+            </h1>
+            <p class="mt-3 max-w-2xl text-base leading-7 text-slate-600">
+                {{ $isEditing
+                ? 'Review and update your application while it is pending. Only you and authorized assistance reviewers
+                can see these details.'
+                : 'Share your household\'s situation and the support you need. Your information is private and will only
+                be available to authorized assistance reviewers.' }}
+            </p>
+        </div>
+
+        @if ($errors->any())
+        <div role="alert" class="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            Please review the highlighted information and try again.
+        </div>
+        @endif
+
+        <form action="{{ $isEditing
+                ? route('financial-assistance-applications.update', $application)
+                : route('financial-assistance-applications.store', ['project' => $project]) }}" method="POST"
+            enctype="multipart/form-data"
+            class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            @csrf
+            @if ($isEditing)
+            @method('PUT')
+            @endif
+            <div class="space-y-7 p-5 sm:p-8">
+                <section>
+                    <h2 class="text-lg font-bold text-slate-900">Support requested</h2>
+                    <p class="mt-1 text-sm leading-6 text-slate-500">Tell us how much assistance you are requesting and
+                        why.</p>
+                    <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="requested_amount"
+                                class="mb-2 block text-sm font-semibold text-slate-700">Requested amount ({{
+                                $currency->code() }}) <span class="text-rose-600">*</span></label>
+                            <input id="requested_amount" name="requested_amount" type="number" min="1000" step="1000"
+                                max="9999999999999.99" required
+                                value="{{ old('requested_amount', $application->requested_amount ?? '') }}"
+                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">
+                            @error('requested_amount')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="family_member_count"
+                                class="mb-2 block text-sm font-semibold text-slate-700">People in your household <span
+                                    class="text-rose-600">*</span></label>
+                            <input id="family_member_count" name="family_member_count" type="number" min="1" max="100"
+                                step="1" required
+                                value="{{ old('family_member_count', $application->family_member_count ?? 1) }}"
+                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">
+                            @error('family_member_count')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="reason" class="mb-2 block text-sm font-semibold text-slate-700">Reason for
+                                requesting assistance <span class="text-rose-600">*</span></label>
+                            <textarea id="reason" name="reason" rows="4" minlength="10" maxlength="5000" required
+                                class="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('reason', $application->reason ?? '') }}</textarea>
+                            @error('reason')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="current_situation" class="mb-2 block text-sm font-semibold text-slate-700">Your
+                                current situation <span class="text-rose-600">*</span></label>
+                            <textarea id="current_situation" name="current_situation" rows="4" minlength="10"
+                                maxlength="5000" required
+                                class="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('current_situation', $application->current_situation ?? '') }}</textarea>
+                            @error('current_situation')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+                </section>
+
+                <section class="border-t border-slate-200 pt-7">
+                    <h2 class="text-lg font-bold text-slate-900">Contact information</h2>
+                    <p class="mt-1 text-sm leading-6 text-slate-500">These details will be saved with this application
+                        for reviewer follow-up.</p>
+                    <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="contact_phone" class="mb-2 block text-sm font-semibold text-slate-700">Phone
+                                number <span class="text-rose-600">*</span></label>
+                            <input id="contact_phone" name="contact_phone" type="tel" maxlength="40" required
+                                value="{{ old('contact_phone', $application->contact_phone ?? '') }}"
+                                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">
+                            @error('contact_phone')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="home_address" class="mb-2 block text-sm font-semibold text-slate-700">Home
+                                address <span class="text-rose-600">*</span></label>
+                            <textarea id="home_address" name="home_address" rows="3" maxlength="2000" required
+                                class="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('home_address', $application->home_address ?? '') }}</textarea>
+                            @error('home_address')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+                </section>
+
+                <section class="border-t border-slate-200 pt-7">
+                    <h2 class="text-lg font-bold text-slate-900">Supporting documents <span
+                            class="text-sm font-normal text-slate-500">(optional)</span></h2>
+                    <p class="mt-1 text-sm leading-6 text-slate-500">
+                        {{ $isEditing ? 'Existing files will be kept. Add files if needed; five files total are
+                        allowed.' : 'You may attach up to five PDF, JPG, or PNG files.' }}
+                        Each file may be up to 5 MB.
+                    </p>
+                    @if ($isEditing && $application->documents->isNotEmpty())
+                    <ul class="mt-3 space-y-2">
+                        @foreach ($application->documents as $document)
+                        <li>
+                            <a href="{{ route('financial-assistance-applications.documents.download', ['application' => $application, 'document' => $document]) }}"
+                                class="text-sm font-semibold text-[#1F4730] underline underline-offset-4">
+                                {{ $document->original_filename }}
+                            </a>
+                        </li>
+                        @endforeach
+                    </ul>
+                    @endif
+                    <input id="supporting_documents" name="supporting_documents[]" type="file" multiple
+                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                        class="mt-4 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-[#1F4730] hover:file:bg-emerald-100">
+                    @error('supporting_documents')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                    @foreach ($errors->getMessages() as $key => $messages)
+                    @if (str_starts_with($key, 'supporting_documents.'))
+                    @foreach ($messages as $message)
+                    <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                    @endforeach
+                    @endif
+                    @endforeach
+                </section>
+            </div>
+
+            <div
+                class="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                <a href="{{ $isEditing
+                    ? route('financial-assistance-applications.show', $application)
+                    : route('public.projects.show', ['id' => $project->id]) }}"
+                    class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                    Cancel
+                </a>
+                <button type="submit"
+                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4730] focus-visible:ring-offset-2">
+                    {{ $isEditing ? 'Save changes' : 'Submit assistance application' }}
+                    <x-icon name="arrow-right" class="h-4 w-4" />
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
+@endsection

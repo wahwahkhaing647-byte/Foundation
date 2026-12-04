@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProjectsRequest;
 use App\Models\Project;
+use App\Services\CurrencyService;
 use App\Services\Projects;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,10 @@ use Illuminate\View\View;
 
 class ProjectController extends Controller
 {
-    public function __construct(private readonly Projects $projects)
+    public function __construct(
+        private readonly Projects $projects,
+        private readonly CurrencyService $currency
+    )
     {
         parent::__construct($projects);
     }
@@ -59,6 +63,7 @@ class ProjectController extends Controller
             'categories' => $this->projects->categoriesForForm(),
             'statuses' => $this->projects->statusOptions(),
             'availabilityOptions' => $this->projects->availabilityOptions(),
+            'currency' => $this->currency,
         ]);
     }
 
@@ -74,6 +79,7 @@ class ProjectController extends Controller
             'categories' => $this->projects->categoriesForForm((int) $id),
             'statuses' => $this->projects->statusOptions(),
             'availabilityOptions' => $this->projects->availabilityOptions(),
+            'currency' => $this->currency,
         ]);
     }
 
@@ -84,7 +90,10 @@ class ProjectController extends Controller
         $project = $this->projects->findById((int) $id);
         $this->authorize('view', $project);
 
-        return view('role.projects.show', compact('project'));
+        return view('role.projects.show', [
+            'project' => $project,
+            'currency' => $this->currency,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

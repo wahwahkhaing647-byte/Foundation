@@ -2,6 +2,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class RoleRequestApplication extends BaseModel
 {
@@ -26,7 +28,7 @@ class RoleRequestApplication extends BaseModel
     ];
 
     /**
-     * User who ted the role request.
+     * User who submitted the role request.
      */
     public function user(): BelongsTo
     {
@@ -55,5 +57,15 @@ class RoleRequestApplication extends BaseModel
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function detail(): HasOne
+    {
+        return $this->hasOne(RoleApplicationDetail::class);
+    }
+
+    public function documents(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable');
     }
 }

@@ -2,11 +2,13 @@
 namespace App\Services;
 
 use App\Contracts\ProjectInterface;
+use App\Models\Project;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class Projects extends Common
@@ -27,6 +29,11 @@ class Projects extends Common
     public function visibleOnPublicHome(): Collection
     {
         return $this->projectRepository->visibleOnPublicHome();
+    }
+
+    public function findPubliclyVisible(int $projectId): ?Project
+    {
+        return $this->projectRepository->findPubliclyVisible($projectId);
     }
 
     public function categoriesForFilter(): Collection
@@ -58,6 +65,7 @@ class Projects extends Common
     {
         return DB::transaction(function () use ($data): Model {
             $this->ensureCategorySelectable((int) ($data['category_id'] ?? 0));
+            $data['project_code'] = (string) Str::ulid();
             $data['created_by'] = Auth::id();
 
             return parent::create($data);
@@ -69,6 +77,7 @@ class Projects extends Common
         return DB::transaction(function () use ($id, $data): Model {
             $project = $this->findById($id);
             $categoryId = (int) ($data['category_id'] ?? $project->category_id);
+            unset($data['project_code']);
 
             if (! $this->projectRepository->canSelectCategory($categoryId, $id, true)) {
                 $this->throwInactiveCategoryError();

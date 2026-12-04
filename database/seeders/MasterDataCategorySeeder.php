@@ -58,6 +58,12 @@ class MasterDataCategorySeeder extends Seeder
                 'description' => 'Common boolean selection options.',
                 'sort_order' => 8,
             ],
+            [
+                'key' => 'currency',
+                'name' => 'Currency',
+                'description' => 'Currencies used when displaying project and assistance amounts.',
+                'sort_order' => 9,
+            ],
         ];
 
         foreach ($categories as $category) {

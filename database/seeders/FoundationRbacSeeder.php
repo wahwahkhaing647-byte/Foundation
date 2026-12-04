@@ -106,6 +106,7 @@ class FoundationRbacSeeder extends Seeder
                     'view projects',
 
                     'view assistance applications',
+                    'review assistance applications',
 
                     'view donations',
 

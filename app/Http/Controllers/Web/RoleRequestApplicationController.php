@@ -1,15 +1,19 @@
 <?php
 namespace App\Http\Controllers\Web;
 
-use App\Models\Role;
+use App\Http\Requests\StoreRoleRequestApplicationRequest;
+use App\Models\Document;
 use App\Models\RoleRequestApplication;
-// use App\Services\ApplicationService;
 use App\Services\RoleRequestApplicationService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RoleRequestApplicationController extends Controller
 {
@@ -26,11 +30,9 @@ class RoleRequestApplicationController extends Controller
     {
         $this->authorize('viewAny', RoleRequestApplication::class);
 
-        $applications = RoleRequestApplication::query()
-            ->with(['requestedRole', 'status', 'reviewer'])
-            ->where('user_id', $request->user()->id)
-            ->latest()
-            ->paginate(10);
+        $applications = $this->applicationService->myApplications(
+            $request->user()
+        );
 
         return view('role-applications.index', compact('applications'));
     }
@@ -38,42 +40,81 @@ class RoleRequestApplicationController extends Controller
     /**
      * Display the role request form.
      */
-    public function create(): View
+    public function create(): View | RedirectResponse
     {
         $this->authorize('create', RoleRequestApplication::class);
 
-        $allowedRoles = config('foundation.roles.approval_required', []);
+        // Check whether the user has already submitted an application
+        $hasApplication = RoleRequestApplication::where(
+            'user_id',
+            Auth::id()
+        )->exists();
 
-        $roles = Role::query()
-            ->where('guard_name', 'web')
-            ->whereIn('name', $allowedRoles)
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        if ($hasApplication) {
+            return redirect()
+                ->route('role.role-applications.index')
+                ->with('error', 'You have already submitted a role application.');
+        }
 
-        return view('role-applications.create', compact('roles'));
+        $roles         = $this->applicationService->availableRoles();
+        $documentTypes = $this->applicationService->availableDocumentTypes();
+
+        return view('role-applications.create', compact('roles', 'documentTypes'));
     }
 
     /**
      * Store a new role application.
      */
-    public function store(Request $request): RedirectResponse
-    {
+    public function store(
+        StoreRoleRequestApplicationRequest $request
+    ): RedirectResponse {
         $this->authorize('create', RoleRequestApplication::class);
 
-        $validated = $request->validate([
-            'role'           => ['required', 'string', 'max:100'],
-            'request_reason' => ['required', 'string', 'min:10', 'max:2000'],
+        $validated        = $request->validated();
+        $professionalInfo = Arr::only($validated, [
+            'organization_name',
+            'job_title',
+            'years_of_experience',
+            'education',
+            'experience_summary',
         ]);
 
         $this->applicationService->submit(
             $request->user(),
             $validated['role'],
-            $validated['request_reason']
+            $validated['request_reason'],
+            $professionalInfo,
+            $validated['documents'] ?? []
         );
 
         return redirect()
             ->route('role.role-applications.index')
             ->with('success', 'Role application submitted successfully.');
+    }
+
+    public function downloadDocument(
+        Request $request,
+        string $roleSlug,
+        RoleRequestApplication $roleRequestApplication,
+        Document $document
+    ): StreamedResponse {
+        $this->authorize('view', $roleRequestApplication);
+
+        if ((int) $request->user()->getKey() !== (int) $roleRequestApplication->user_id) {
+            $this->authorize('reviewAny', RoleRequestApplication::class);
+        }
+
+        abort_unless(
+            $document->documentable_type === RoleRequestApplication::class
+            && (int) $document->documentable_id === (int) $roleRequestApplication->getKey(),
+            404
+        );
+        abort_unless(Storage::disk('private')->exists($document->file_path), 404);
+
+        return Storage::disk('private')->download(
+            $document->file_path,
+            $document->original_filename
+        );
     }
 
     /**
@@ -84,7 +125,7 @@ class RoleRequestApplicationController extends Controller
         $this->authorize('reviewAny', RoleRequestApplication::class);
         $applications = $this->applicationService->pendingApplications();
 
-        return view('role-applications.review', compact('applications'));
+        return view('admin(crud).role-applications.review', compact('applications'));
     }
 
     /**
@@ -92,6 +133,7 @@ class RoleRequestApplicationController extends Controller
      */
     public function approve(
         Request $request,
+        string $roleSlug,
         RoleRequestApplication $roleRequestApplication
     ): RedirectResponse {
         $this->authorize('review', $roleRequestApplication);
@@ -114,6 +156,7 @@ class RoleRequestApplicationController extends Controller
      */
     public function reject(
         Request $request,
+        string $roleSlug,
         RoleRequestApplication $roleRequestApplication
     ): RedirectResponse {
         $this->authorize('review', $roleRequestApplication);

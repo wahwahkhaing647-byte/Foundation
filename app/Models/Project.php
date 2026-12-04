@@ -2,6 +2,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Project extends BaseModel
@@ -78,5 +79,10 @@ class Project extends BaseModel
     public function media(): MorphMany
     {
         return $this->morphMany(Media::class, 'mediable');
+    }
+
+    public function financialAssistanceApplications(): HasMany
+    {
+        return $this->hasMany(FinancialAssistanceApplication::class);
     }
 }

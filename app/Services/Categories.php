@@ -2,6 +2,7 @@
 namespace App\Services;
 
 use App\Contracts\CategoryInterface;
+use App\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,16 @@ class Categories extends Common
     public function visibleOnPublicHome(): Collection
     {
         return $this->categoryRepository->visibleOnPublicHome();
+    }
+
+    public function categoriesWithPublicProjects(): Collection
+    {
+        return $this->categoryRepository->categoriesWithPublicProjects();
+    }
+
+    public function findPubliclyVisible(int $categoryId): ?Category
+    {
+        return $this->categoryRepository->findPubliclyVisible($categoryId);
     }
 
     public function statusOptions(): Collection

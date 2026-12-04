@@ -6,6 +6,8 @@ use App\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class CategoryRepository extends BaseRepository implements CategoryInterface
 {
@@ -41,18 +43,68 @@ class CategoryRepository extends BaseRepository implements CategoryInterface
 
     public function visibleOnPublicHome(): Collection
     {
-        return Category::query()
-            ->with([
-                'status:id,key,value,label,master_data_category_id',
-                'status.category:id,key,is_active',
-            ])
+        return $this->publicCategoriesQuery()
             ->withCount([
                 'projects as active_projects_count' => fn (Builder $query): Builder => $query
                     ->whereHas('status', $this->activeStatusConstraint()),
             ])
-            ->whereHas('status', $this->activeStatusConstraint())
-            ->orderBy('name')
             ->get();
+    }
+
+    public function categoriesWithPublicProjects(): Collection
+    {
+        $activeStatusConstraint = $this->activeStatusConstraint();
+
+        return $this->publicCategoriesQuery()
+            ->with([
+                'projects' => static function (HasMany $projects) use ($activeStatusConstraint): void {
+                    $projects
+                        ->with([
+                            'category:id,name',
+                            'status:id,key,value,label,master_data_category_id',
+                            'donationAvailability:id,key,value,label',
+                            'applicationAvailability:id,key,value,label',
+                            'media' => static function (MorphMany $media): void {
+                                $media
+                                    ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
+                                    ->select(['id', 'mediable_id', 'mediable_type', 'url', 'original_filename', 'mime_type']);
+                            },
+                        ])
+                        ->whereHas('status', $activeStatusConstraint)
+                        ->orderByDesc('created_at')
+                        ->orderByDesc('id');
+                },
+            ])
+            ->withCount([
+                'projects as active_projects_count' => fn (Builder $query): Builder => $query
+                    ->whereHas('status', $activeStatusConstraint),
+            ])
+            ->get();
+    }
+
+    public function findPubliclyVisible(int $categoryId): ?Category
+    {
+        return $this->publicCategoriesQuery()
+            ->whereKey($categoryId)
+            ->first();
+    }
+
+    private function publicCategoriesQuery(): Builder
+    {
+        $activeStatusConstraint = $this->activeStatusConstraint();
+
+        return Category::query()
+            ->with([
+                'status:id,key,value,label,master_data_category_id',
+                'status.category:id,key,is_active',
+                'media' => static function (MorphMany $media): void {
+                    $media
+                        ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
+                        ->select(['id', 'mediable_id', 'mediable_type', 'url', 'original_filename', 'mime_type']);
+                },
+            ])
+            ->whereHas('status', $activeStatusConstraint)
+            ->orderBy('name');
     }
 
     private function activeStatusConstraint(): \Closure

@@ -35,7 +35,43 @@
                             </td>
                             <td class="px-4 py-4 text-sm text-slate-600">{{ \Illuminate\Support\Str::headline($application->requestedRole->name) }}</td>
                             <td class="whitespace-nowrap px-4 py-4 text-sm text-slate-500">{{ $application->created_at?->format('M j, Y') }}</td>
-                            <td class="max-w-xs px-4 py-4 text-sm leading-5 text-slate-600">{{ $application->request_reason }}</td>
+                            <td class="max-w-sm px-4 py-4 text-sm leading-5 text-slate-600">
+                                <p>{{ $application->request_reason }}</p>
+                                @if ($application->detail)
+                                    <dl class="mt-3 space-y-1 text-xs text-slate-500">
+                                        @if ($application->detail->organization_name)
+                                            <div><dt class="inline font-semibold">Organization:</dt> <dd class="inline">{{ $application->detail->organization_name }}</dd></div>
+                                        @endif
+                                        @if ($application->detail->job_title)
+                                            <div><dt class="inline font-semibold">Job title:</dt> <dd class="inline">{{ $application->detail->job_title }}</dd></div>
+                                        @endif
+                                        @if ($application->detail->years_of_experience !== null)
+                                            <div><dt class="inline font-semibold">Experience:</dt> <dd class="inline">{{ $application->detail->years_of_experience }} years</dd></div>
+                                        @endif
+                                        @if ($application->detail->education)
+                                            <div><dt class="inline font-semibold">Education:</dt> <dd class="inline">{{ $application->detail->education }}</dd></div>
+                                        @endif
+                                    </dl>
+                                    @if ($application->detail->experience_summary)
+                                        <p class="mt-2 whitespace-pre-line text-xs leading-5 text-slate-500">{{ $application->detail->experience_summary }}</p>
+                                    @endif
+                                @endif
+                                @if ($application->documents->isNotEmpty())
+                                    <ul class="mt-3 space-y-1">
+                                        @foreach ($application->documents as $document)
+                                            <li>
+                                                <a href="{{ route('role.role-applications.documents.download', [
+                                                    'roleSlug' => request()->route('roleSlug'),
+                                                    'roleRequestApplication' => $application,
+                                                    'document' => $document,
+                                                ]) }}" class="font-semibold text-emerald-700 hover:underline">
+                                                    {{ $document->documentType?->label ?? $document->original_filename }}
+                                                </a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </td>
                             <td class="px-5 py-4 text-right sm:px-6">
                                 <div class="flex flex-col items-end gap-2">
                                     <form method="POST" action="{{ route('role.role-applications.approve', ['roleSlug' => request()->route('roleSlug'), 'roleRequestApplication' => $application]) }}">

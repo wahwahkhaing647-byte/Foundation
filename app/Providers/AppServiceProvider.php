@@ -4,6 +4,7 @@ namespace App\Providers;
 use App\Contracts\CategoryInterface;
 use App\Contracts\ClientProfileInterface;
 use App\Contracts\CommonTableInterface;
+use App\Contracts\FinancialAssistanceApplicationInterface;
 use App\Contracts\MasterDataCategoryInterface;
 use App\Contracts\MasterDataItemInterface;
 use App\Contracts\MediaInterface;
@@ -13,10 +14,12 @@ use App\Contracts\permissionInterface;
 use App\Contracts\ProjectInterface;
 use App\Contracts\RoleAssignmentInterface;
 use App\Contracts\roleInterface;
+use App\Contracts\RoleRequestApplicationInterface;
 use App\Contracts\UserInterface;
 use App\Repositories\CategoryRepository;
 use App\Repositories\ClientProfileRepository;
 use App\Repositories\CommonTableRepository;
+use App\Repositories\FinancialAssistanceApplicationRepository;
 use App\Repositories\MasterDataCategoryRepository;
 use App\Repositories\MasterDataItemRepository;
 use App\Repositories\MediaRepository;
@@ -25,6 +28,7 @@ use App\Repositories\OrganizationRepository;
 use App\Repositories\permissionRepository;
 use App\Repositories\ProjectRepository;
 use App\Repositories\roleRepository;
+use App\Repositories\RoleRequestApplicationRepository;
 use App\Repositories\UserRepository;
 use App\Services\configFiles;
 use App\Services\RoleAssignmentService;
@@ -38,6 +42,14 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(
             RoleAssignmentInterface::class,
             RoleAssignmentService::class
+        );
+        $this->app->bind(
+            RoleRequestApplicationInterface::class,
+            RoleRequestApplicationRepository::class
+        );
+        $this->app->bind(
+            FinancialAssistanceApplicationInterface::class,
+            FinancialAssistanceApplicationRepository::class
         );
         $this->app->bind(CategoryInterface::class, CategoryRepository::class);
         $this->app->bind(ProjectInterface::class, ProjectRepository::class);

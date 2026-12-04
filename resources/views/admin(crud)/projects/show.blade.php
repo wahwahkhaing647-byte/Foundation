@@ -34,7 +34,7 @@
             </div>
             <div>
                 <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Target fund</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-900">{{ number_format((float) $project->target_fund_amount, 2) }}</dd>
+                <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $currency->format($project->target_fund_amount) }}</dd>
             </div>
             <div>
                 <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Project status</dt>

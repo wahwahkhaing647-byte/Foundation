@@ -4,6 +4,7 @@ namespace App\Providers;
 use App\Models\Category;
 use App\Models\ClientProfile;
 use App\Models\CommonTable;
+use App\Models\FinancialAssistanceApplication;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Organization;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Policies\CategoryPolicy;
 use App\Policies\ClientProfilePolicy;
 use App\Policies\CommonTablePolicy;
+use App\Policies\FinancialAssistanceApplicationPolicy;
 use App\Policies\MasterDataCategoryPolicy;
 use App\Policies\MasterDataItemPolicy;
 use App\Policies\OrganizationPolicy;
@@ -36,6 +38,7 @@ class AuthServiceProvider extends ServiceProvider
         Organization::class       => OrganizationPolicy::class,
         ClientProfile::class      => ClientProfilePolicy::class,
         CommonTable::class        => CommonTablePolicy::class,
+        FinancialAssistanceApplication::class => FinancialAssistanceApplicationPolicy::class,
         MasterDataCategory::class => MasterDataCategoryPolicy::class,
         MasterDataItem::class     => MasterDataItemPolicy::class,
     ];

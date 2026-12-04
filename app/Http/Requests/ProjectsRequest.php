@@ -31,12 +31,6 @@ class ProjectsRequest extends FormRequest
                 'integer',
                 Rule::exists('categories', 'id'),
             ],
-            'project_code'                => [
-                'required',
-                'string',
-                'max:50',
-                Rule::unique('projects', 'project_code')->ignore($projectId),
-            ],
             'name'                        => ['required', 'string', 'max:200'],
             'description'                 => ['nullable', 'string'],
             'image'                       => [

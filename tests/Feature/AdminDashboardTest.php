@@ -26,13 +26,12 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Ongoing Projects')
             ->assertSee('How It Works')
             ->assertSee('Join Our Team')
-            ->assertSee('href="'.url('/#how-it-works').'"', false)
-            ->assertSee('href="'.url('/#join-our-team').'"', false)
+            ->assertSee('href="'.route('join-our-team').'"', false)
             ->assertSee('Apply for Fund Manager')
             ->assertSee('Apply for Assistant Admin')
             ->assertSee(route('register', ['role' => 'fund-manager']), false)
             ->assertSee(route('register', ['role' => 'assistance-admin']), false)
-            ->assertSee('Login');
+            ->assertSee('Log in');
 
         $user = User::factory()->create();
         $this->actingAs($user)
@@ -43,6 +42,54 @@ class AdminDashboardTest extends TestCase
             ->assertSee($user->name)
             ->assertSee('href="'.route('profile.edit').'"', false);
         $this->get(route('dashboard'))->assertForbidden();
+    }
+
+    public function test_join_our_team_page_renders_without_a_remote_hero_image(): void
+    {
+        $this->get(route('join-our-team'))
+            ->assertOk()
+            ->assertSee('Bring your skills.')
+            ->assertSee('Available Roles')
+            ->assertSee('Fund Manager')
+            ->assertSee('Assistance Admin')
+            ->assertDontSee('images.unsplash.com');
+    }
+
+    public function test_role_application_form_includes_background_details_and_document_uploads(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::firstOrCreate([
+            'name' => 'user',
+            'guard_name' => 'web',
+        ]));
+
+        Role::firstOrCreate(['name' => 'fund-manager', 'guard_name' => 'web']);
+        $documentCategory = MasterDataCategory::create([
+            'key' => 'document_type',
+            'name' => 'Document type',
+            'is_active' => true,
+        ]);
+        $documentType = MasterDataItem::create([
+            'master_data_category_id' => $documentCategory->id,
+            'key' => 'resume',
+            'value' => 'Resume',
+            'label' => 'Resume',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('role.role-applications.create', ['roleSlug' => 'user']))
+            ->assertOk()
+            ->assertSee('Requested role')
+            ->assertSee('Reason for applying')
+            ->assertSee('name="role"', false)
+            ->assertSee('name="request_reason"', false)
+            ->assertSee('name="organization_name"', false)
+            ->assertSee('name="job_title"', false)
+            ->assertSee('name="years_of_experience"', false)
+            ->assertSee('name="education"', false)
+            ->assertSee('name="experience_summary"', false)
+            ->assertSee('name="documents['.$documentType->id.'][file]"', false);
     }
 
     public function test_admins_are_redirected_from_the_public_homepage_to_their_workspace(): void

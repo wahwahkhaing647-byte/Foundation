@@ -77,6 +77,10 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'yes', 'value' => 'Yes', 'label' => 'Yes'],
                 ['key' => 'no', 'value' => 'No', 'label' => 'No'],
             ],
+
+            'currency' => [
+                ['key' => 'mmk', 'value' => 'MMK', 'label' => 'Myanmar Kyat'],
+            ],
         ];
 
         foreach ($items as $categoryKey => $categoryItems) {

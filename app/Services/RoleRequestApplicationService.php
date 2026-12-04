@@ -1,70 +1,129 @@
 <?php
 namespace App\Services;
 
-use App\Models\MasterDataCategory;
-use App\Models\MasterDataItem;
-use App\Models\Role;
+use App\Contracts\RoleRequestApplicationInterface;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Http\UploadedFile;
+use Throwable;
 
 class RoleRequestApplicationService
 {
+    public function __construct(
+        protected RoleRequestApplicationInterface $repository
+    ) {}
+
     /**
-     * Submit a role application.
+     * Submit a role application using the existing application fields.
      */
     public function submit(
         User $user,
         string $roleName,
-        string $reason
+        string $reason,
+        array $professionalInfo = [],
+        array $documents = []
     ): RoleRequestApplication {
         $allowedRoles = config('foundation.roles.approval_required', []);
 
         if (! in_array($roleName, $allowedRoles, true)) {
             throw ValidationException::withMessages([
-                'requested_role' => 'This role cannot be requested.',
+                'role' => 'This role cannot be requested.',
             ]);
         }
 
-        return DB::transaction(function () use ($user, $roleName, $reason) {
-            $lockedUser = User::query()
-                ->whereKey($user->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+        $storedDocumentPaths = [];
 
-            $role = Role::query()
-                ->where('name', $roleName)
-                ->where('guard_name', 'web')
-                ->firstOrFail();
+        try {
+            return DB::transaction(function () use (
+                $user,
+                $roleName,
+                $reason,
+                $professionalInfo,
+                $documents,
+                &$storedDocumentPaths
+            ) {
+                $lockedUser = $this->repository->lockUser(
+                    $user->getKey()
+                );
 
-            if ($lockedUser->hasRole($role)) {
-                throw ValidationException::withMessages([
-                    'requested_role' => 'You already have this role.',
+                $role = $this->repository->findRoleByName($roleName);
+
+                if (! $role) {
+                    throw ValidationException::withMessages([
+                        'role' => 'The requested role is unavailable.',
+                    ]);
+                }
+
+                if ($this->repository->hasRole($lockedUser, $roleName)) {
+                    throw ValidationException::withMessages([
+                        'role' => 'You already have this role.',
+                    ]);
+                }
+
+                if ($this->repository->hasPendingApplication($lockedUser)) {
+                    throw ValidationException::withMessages([
+                        'role' => 'You already have a pending role application.',
+                    ]);
+                }
+
+                $application = $this->repository->create([
+                    'user_id'           => $lockedUser->getKey(),
+                    'requested_role_id' => $role->getKey(),
+                    'status_id'         => $this->repository->statusId('pending'),
+                    'request_reason'    => $reason,
                 ]);
-            }
 
-            $pendingStatusId = $this->statusId('pending');
+                if (array_filter($professionalInfo, static fn ($value): bool => $value !== null && $value !== '') !== []) {
+                    $this->repository->createDetail($application, $professionalInfo);
+                }
 
-            $hasPendingApplication = RoleRequestApplication::query()
-                ->where('user_id', $lockedUser->getKey())
-                ->where('status_id', $pendingStatusId)
-                ->exists();
+                foreach ($documents as $document) {
+                    $file = $document['file'] ?? null;
 
-            if ($hasPendingApplication) {
-                throw ValidationException::withMessages([
-                    'requested_role' => 'You already have a pending role application.',
+                    if (! $file instanceof UploadedFile) {
+                        continue;
+                    }
+
+                    $savedDocument = $this->repository->createDocument(
+                        $application,
+                        (int) $document['document_type_id'],
+                        $file,
+                        $lockedUser->getKey()
+                    );
+                    $storedDocumentPaths[] = $savedDocument->file_path;
+                }
+
+                return $application->load([
+                    'requestedRole',
+                    'status',
+                    'detail',
+                    'documents.documentType',
                 ]);
-            }
+            });
+        } catch (Throwable $exception) {
+            $this->repository->deleteDocumentFiles($storedDocumentPaths);
 
-            return RoleRequestApplication::query()->create([
-                'user_id'           => $lockedUser->getKey(),
-                'requested_role_id' => $role->getKey(),
-                'status_id'         => $pendingStatusId,
-                'request_reason'    => $reason,
-            ]);
-        });
+            throw $exception;
+        }
+    }
+
+    /**
+     * Get the roles currently open for application.
+     */
+    public function availableRoles(): Collection
+    {
+        return $this->repository->getAvailableRoles(
+            config('foundation.roles.approval_required', [])
+        );
+    }
+
+    public function availableDocumentTypes(): Collection
+    {
+        return $this->repository->getAvailableDocumentTypes();
     }
 
     /**
@@ -72,25 +131,15 @@ class RoleRequestApplicationService
      */
     public function myApplications(User $user): LengthAwarePaginator
     {
-        return RoleRequestApplication::query()
-            ->with(['requestedRole', 'status', 'reviewer'])
-            ->where('user_id', $user->getKey())
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
+        return $this->repository->getUserApplications($user);
     }
 
     /**
-     * Get all pending applications for Super Admin.
+     * Get pending applications for Super Admin.
      */
     public function pendingApplications(): LengthAwarePaginator
     {
-        return RoleRequestApplication::query()
-            ->with(['user', 'requestedRole', 'status'])
-            ->where('status_id', $this->statusId('pending'))
-            ->latest()
-            ->paginate(15)
-            ->withQueryString();
+        return $this->repository->getPendingApplications();
     }
 
     /**
@@ -101,19 +150,28 @@ class RoleRequestApplicationService
         User $reviewer,
         ?string $note = null
     ): RoleRequestApplication {
-        return DB::transaction(function () use ($applicationId, $reviewer, $note) {
-            $applicationSnapshot = RoleRequestApplication::query()
-                ->findOrFail($applicationId);
+        return DB::transaction(function () use (
+            $applicationId,
+            $reviewer,
+            $note
+        ) {
+            $applicationSnapshot = $this->repository->findById(
+                $applicationId
+            );
 
-            $user = User::query()
-                ->whereKey($applicationSnapshot->user_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            if (! $applicationSnapshot) {
+                throw ValidationException::withMessages([
+                    'application' => 'Application not found.',
+                ]);
+            }
 
-            $application = RoleRequestApplication::query()
-                ->whereKey($applicationId)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $user = $this->repository->lockUser(
+                $applicationSnapshot->user_id
+            );
+
+            $application = $this->repository->findForUpdate(
+                $applicationId
+            );
 
             $this->ensurePending($application);
 
@@ -125,22 +183,15 @@ class RoleRequestApplicationService
                 ]);
             }
 
-            if (! $user->hasRole($role)) {
+            if (! $this->repository->hasRole($user, $role->name)) {
                 $user->assignRole($role);
             }
 
-            $application->update([
-                'status_id'   => $this->statusId('approved'),
+            return $this->repository->updateApplication($application, [
+                'status_id'   => $this->repository->statusId('approved'),
                 'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => now(),
                 'review_note' => $note,
-            ]);
-
-            return $application->fresh([
-                'user',
-                'requestedRole',
-                'status',
-                'reviewer',
             ]);
         });
     }
@@ -153,64 +204,50 @@ class RoleRequestApplicationService
         User $reviewer,
         string $note
     ): RoleRequestApplication {
-        return DB::transaction(function () use ($applicationId, $reviewer, $note) {
-            $applicationSnapshot = RoleRequestApplication::query()
-                ->findOrFail($applicationId);
+        return DB::transaction(function () use (
+            $applicationId,
+            $reviewer,
+            $note
+        ) {
+            $applicationSnapshot = $this->repository->findById(
+                $applicationId
+            );
 
-            User::query()
-                ->whereKey($applicationSnapshot->user_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            if (! $applicationSnapshot) {
+                throw ValidationException::withMessages([
+                    'application' => 'Application not found.',
+                ]);
+            }
 
-            $application = RoleRequestApplication::query()
-                ->whereKey($applicationId)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $this->repository->lockUser(
+                $applicationSnapshot->user_id
+            );
+
+            $application = $this->repository->findForUpdate(
+                $applicationId
+            );
 
             $this->ensurePending($application);
 
-            $application->update([
-                'status_id'   => $this->statusId('rejected'),
+            return $this->repository->updateApplication($application, [
+                'status_id'   => $this->repository->statusId('rejected'),
                 'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => now(),
                 'review_note' => $note,
-            ]);
-
-            return $application->fresh([
-                'user',
-                'requestedRole',
-                'status',
-                'reviewer',
             ]);
         });
     }
 
     /**
-     * Resolve a status ID from centralized master data.
-     */
-    private function statusId(string $key): int
-    {
-        $category = MasterDataCategory::query()
-            ->where('key', 'status')
-            ->firstOrFail();
-
-        return (int) MasterDataItem::query()
-            ->where('master_data_category_id', $category->getKey())
-            ->where('key', $key)
-            ->where('is_active', true)
-            ->value('id')
-            ?: throw ValidationException::withMessages([
-            'status' => "The {$key} status is not configured.",
-        ]);
-    }
-
-    /**
-     * Prevent reviewing an application more than once.
+     * Ensure the application is still pending.
      */
     private function ensurePending(
         RoleRequestApplication $application
     ): void {
-        if ($application->status_id !== $this->statusId('pending')) {
+        if (
+            $application->status_id !==
+            $this->repository->statusId('pending')
+        ) {
             throw ValidationException::withMessages([
                 'application' => 'This application has already been reviewed.',
             ]);

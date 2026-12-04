@@ -49,6 +49,9 @@ services:
             context: ..
             dockerfile: docker/Dockerfile
             target: web
+        volumes:
+            - ../public:/var/www/html/backend/public:ro
+
         ports:
             - "${APP_HTTP_PORT:?APP_HTTP_PORT must be set in project-root .env}:80"
         depends_on:

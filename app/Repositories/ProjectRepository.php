@@ -7,6 +7,7 @@ use App\Models\Project;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class ProjectRepository extends BaseRepository implements ProjectInterface
 {
@@ -52,21 +53,39 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
 
     public function visibleOnPublicHome(): Collection
     {
-        return Project::query()
-            ->with([
-                'category:id,name,status_id',
-                'category.status:id,key,master_data_category_id',
-                'category.status.category:id,key,is_active',
-                'status:id,key,value,label,master_data_category_id',
-                'status.category:id,key,is_active',
-                'donationAvailability:id,key,value,label',
-                'applicationAvailability:id,key,value,label',
-            ])
-            ->whereHas('status', $this->activeStatusConstraint())
-            ->whereHas('category.status', $this->activeStatusConstraint())
+        return $this->publicProjectsQuery()
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
+    }
+
+    public function findPubliclyVisible(int $projectId): ?Project
+    {
+        return $this->publicProjectsQuery()
+            ->whereKey($projectId)
+            ->first();
+    }
+
+    private function publicProjectsQuery(): Builder
+    {
+        return Project::query()
+            ->with([
+                'category:id,name,status_id',
+                'category.status:id,key,is_active,master_data_category_id',
+                'category.status.category:id,key,is_active',
+                'status:id,key,value,label,is_active,master_data_category_id',
+                'status.category:id,key,is_active',
+                'donationAvailability:id,key,value,label',
+                'applicationAvailability:id,key,value,label,is_active,master_data_category_id',
+                'applicationAvailability.category:id,key,is_active',
+                'media' => static function (MorphMany $relation): void {
+                    $relation
+                        ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
+                        ->select(['id', 'mediable_id', 'mediable_type', 'url', 'original_filename', 'mime_type']);
+                },
+            ])
+            ->whereHas('status', $this->activeStatusConstraint())
+            ->whereHas('category.status', $this->activeStatusConstraint());
     }
 
     public function categoriesForFilter(): Collection
