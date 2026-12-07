@@ -6,7 +6,7 @@
 
 @php
 $categories = ($publicCategories ?? collect());
-$ongoingItems = ($publicProjects ?? collect())->take(3);
+$ongoingItems = ($publicProjects ?? collect());
 $completedItems = $completedProjects ?? collect();
 @endphp
 
@@ -89,7 +89,7 @@ $completedItems = $completedProjects ?? collect();
 
         </div>
 
-        <div class="mt-7 grid grid-cols-1 items-stretch gap-6 md:grid-cols-3">
+        <div class="mt-7 grid auto-rows-[380px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
             @forelse ($categories as $cat)
             @php($categorySlug = \Illuminate\Support\Str::slug($cat->name))
             @php($categoryDescription = $cat->description ?: 'Explore active projects in this support category.')
@@ -97,10 +97,9 @@ $completedItems = $completedProjects ?? collect();
             <article x-data="{ descriptionOpen: false }" @click="activeCategory = '{{ $categorySlug }}'" :class="activeCategory === '{{ $categorySlug }}'
                 ? 'ring-2 ring-emerald-700 bg-emerald-50'
                 : 'ring-1 ring-emerald-900/15 bg-white'"
-                class="group flex h-[380px] w-full cursor-pointer flex-col overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-                {{-- Category Image --}}
+                class="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
                 @if ($cat->media->isNotEmpty())
-                <img src="{{ route('public.categories.cover', ['id' => $cat->id]) }}"
+                <img src="{{ route('categories.image', ['id' => $cat->id]) }}"
                     alt="Cover image for {{ $cat->name }}" loading="lazy"
                     class="h-40 w-full shrink-0 bg-emerald-50 object-cover">
                 @else
@@ -116,8 +115,8 @@ $completedItems = $completedProjects ?? collect();
                     {{-- Icon and Project Count --}}
                     <div class="flex items-center justify-between gap-2">
                         <div
-                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 transition group-hover:bg-emerald-800 group-hover:text-white">
-                            <x-icon name="layers" class="h-5 w-5" />
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 transition group-hover:bg-emerald-800 group-hover:text-white">
+                            <x-icon name="layers" class="h-4 w-4" />
                         </div>
 
                         <span
@@ -128,23 +127,23 @@ $completedItems = $completedProjects ?? collect();
                     </div>
 
                     {{-- Category Name --}}
-                    <h3 class="mt-3 line-clamp-1 min-h-6 text-base font-bold text-slate-900">
+                    <h3 class="mt-1 h-12 line-clamp-2 text-lg font-bold leading-snug text-slate-900">
                         {{ $cat->name }}
                     </h3>
 
-                    <p class="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-slate-600">
+                    <p class="mt-1 h-10 line-clamp-2 text-sm leading-5 text-slate-600">
                         {{ $categoryDescription }}
                     </p>
 
                     @if (\Illuminate\Support\Str::length($categoryDescription) > 100)
                     <button type="button" @click.stop="descriptionOpen = true"
-                        class="mt-1 inline-flex items-center gap-1 self-end text-xs font-bold text-emerald-800 transition hover:gap-2 hover:text-emerald-700">
+                        class="mt-1 inline-flex h-4 items-center gap-1 self-end text-xs font-bold text-emerald-800 transition hover:gap-2 hover:text-emerald-700">
                         See more
 
                     </button>
                     @endif
 
-                    <div class="mt-auto justify-content self-end border-t border-emerald-900/10 pt-3">
+                    <div class="mt-auto flex w-full justify-end border-t border-emerald-900/10 pt-3">
 
                         <a href="{{ route('public.projects.index', ['category' => $cat->id]) }}"
                             class="inline-flex items-center gap-2  text-xs font-bold text-emerald-900 transition group-hover:gap-3 group-hover:underline">
@@ -217,12 +216,16 @@ $completedItems = $completedProjects ?? collect();
                 </a>
             </div>
 
-            <div class="mt-7 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div class="mt-7 grid auto-rows-[380px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
                 @forelse ($ongoingItems as $project)
                 @php($projectCategorySlug = \Illuminate\Support\Str::slug($project->category?->name ?? ''))
                 <div x-show="activeCategory === 'all' || activeCategory === '{{ $projectCategorySlug }}'"
-                    x-transition.opacity>
-                    @include('projects._public-card', ['project' => $project])
+                    x-transition.opacity class="flex h-full min-w-0">
+                    @include('projects._public-card', [
+                        'project' => $project,
+                        'currencyCode' => $currencyCode,
+                        'showAvailability' => false,
+                    ])
                 </div>
                 @empty
                 <p

@@ -167,7 +167,29 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Roles')
             ->assertDontSee('Total users')
+            ->assertDontSee('Total categories')
+            ->assertDontSee('Total projects')
             ->assertDontSee('Recent registrations');
+    }
+
+    public function test_project_management_roles_see_four_category_and_project_summary_cards(): void
+    {
+        $categoryPermission = Permission::create(['name' => 'view categories', 'guard_name' => 'web']);
+        $projectPermission = Permission::create(['name' => 'view projects', 'guard_name' => 'web']);
+        $dashboardPermission = Permission::create(['name' => 'access-admin-dashboard', 'guard_name' => 'web']);
+        $role = Role::create(['name' => 'project-manager', 'guard_name' => 'web']);
+        $role->givePermissionTo([$categoryPermission, $projectPermission, $dashboardPermission]);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+
+        $this->actingAs($user)
+            ->get(route('role.dashboard', ['roleSlug' => 'project-manager']))
+            ->assertOk()
+            ->assertSee('Total categories')
+            ->assertSee('Active categories')
+            ->assertSee('Total projects')
+            ->assertSee('Active projects')
+            ->assertSee('xl:grid-cols-4', false);
     }
 
     public function test_user_management_requires_its_permission_and_assigns_roles(): void

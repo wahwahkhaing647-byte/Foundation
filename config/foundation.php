@@ -8,5 +8,8 @@ return [
             'assistance-admin',
             'fund-manager',
         ],
+        'mutually_exclusive' => [
+            ['assistance-admin', 'fund-manager'],
+        ],
     ],
 ];

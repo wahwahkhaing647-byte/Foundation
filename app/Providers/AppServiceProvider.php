@@ -26,7 +26,7 @@ use App\Repositories\MediaRepository;
 use App\Repositories\messageRepository;
 use App\Repositories\OrganizationRepository;
 use App\Repositories\permissionRepository;
-use App\Repositories\ProjectRepository;
+use App\Repositories\projectRepository;
 use App\Repositories\roleRepository;
 use App\Repositories\RoleRequestApplicationRepository;
 use App\Repositories\UserRepository;
@@ -52,7 +52,7 @@ class AppServiceProvider extends ServiceProvider
             FinancialAssistanceApplicationRepository::class
         );
         $this->app->bind(CategoryInterface::class, CategoryRepository::class);
-        $this->app->bind(ProjectInterface::class, ProjectRepository::class);
+        $this->app->bind(ProjectInterface::class, projectRepository::class);
         $this->app->bind(permissionInterface::class, permissionRepository::class);
         $this->app->bind(UserInterface::class, UserRepository::class);
         $this->app->bind(messageInterface::class, messageRepository::class);

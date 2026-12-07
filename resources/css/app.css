@@ -81,11 +81,11 @@
     }
 
     .btn-primary {
-        @apply inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+        @apply inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-lg bg-[#1F4730] px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4730] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
     }
 
     .btn-secondary {
-        @apply inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2;
+        @apply inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4730] focus-visible:ring-offset-2;
     }
 
     .btn-danger {

@@ -11,7 +11,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 
-interface RoleRequestApplicationInterface
+interface RoleRequestApplicationInterface extends BaseInterface
 {
     public function create(array $data): RoleRequestApplication;
 

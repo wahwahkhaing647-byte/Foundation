@@ -84,7 +84,10 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->assertDatabaseCount('financial_assistance_applications', 1);
 
         $this->actingAs($otherUser)
-            ->post(route('financial-assistance-applications.store', $project), $this->validApplication())
+            ->post(route('financial-assistance-applications.store', $project), [
+                ...$this->validApplication(),
+                'requested_amount' => '2250.00',
+            ])
             ->assertRedirect();
         $this->assertDatabaseCount('financial_assistance_applications', 2);
         $this->assertDatabaseHas('financial_assistance_applications', [
@@ -92,6 +95,18 @@ class FinancialAssistanceApplicationTest extends TestCase
             'user_id' => $otherUser->id,
             'status_id' => $statuses['pending']->id,
         ]);
+
+        $this->actingAs($user)
+            ->get(route('financial-assistance-applications.index'))
+            ->assertOk()
+            ->assertSee('MMK 1,250.00')
+            ->assertDontSee('MMK 2,250.00');
+
+        $this->actingAs($otherUser)
+            ->get(route('financial-assistance-applications.index'))
+            ->assertOk()
+            ->assertSee('MMK 2,250.00')
+            ->assertDontSee('MMK 1,250.00');
     }
 
     public function test_applicants_can_only_view_their_own_application_and_authorized_reviewers_can_review_it(): void

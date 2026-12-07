@@ -4,7 +4,7 @@
 @section('description', 'System-wide overview and administrative control.')
 
 @section('content')
-<section class="space-y-6" aria-labelledby="dashboard-overview-heading">
+<section class="min-h-full space-y-6 rounded-xl bg-white p-4 sm:p-6" aria-labelledby="dashboard-overview-heading">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-sm text-slate-500">{{ now()->format('l, F j, Y') }}</p>
@@ -54,7 +54,7 @@
         </section>
     @endif
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($summaryCards as $card)
             <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]">
                 <div class="flex items-start justify-between gap-3">

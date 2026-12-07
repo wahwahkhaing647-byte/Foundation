@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 
-interface FinancialAssistanceApplicationInterface
+interface FinancialAssistanceApplicationInterface extends BaseInterface
 {
     public function createApplication(array $data): FinancialAssistanceApplication;
 

@@ -1,5 +1,8 @@
 @extends('layouts.app')
 
+@inject('currency', 'App\Services\CurrencyService')
+@php($project = $project ?? $data ?? null)
+
 @section('title', 'Project details')
 @section('description', 'Review project details and participation settings.')
 
@@ -47,31 +50,23 @@
                 </dd>
             </div>
             <div>
-                <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Donation availability</dt>
+                <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Donation window</dt>
                 <dd class="mt-2">
-                    @if ($project->donationAvailability)
-                        <x-crud.status-badge
-                            :active="$project->donationAvailability->key === 'active'"
-                            :active-label="$project->donationAvailability->label ?? $project->donationAvailability->value"
-                            :inactive-label="$project->donationAvailability->label ?? $project->donationAvailability->value"
-                        />
-                    @else
-                        —
-                    @endif
+                    <x-crud.status-badge
+                        :active="$project->isDonationOpen()"
+                        active-label="Open"
+                        inactive-label="Closed"
+                    />
                 </dd>
             </div>
             <div>
-                <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Application availability</dt>
+                <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Application window</dt>
                 <dd class="mt-2">
-                    @if ($project->applicationAvailability)
-                        <x-crud.status-badge
-                            :active="$project->applicationAvailability->key === 'active'"
-                            :active-label="$project->applicationAvailability->label ?? $project->applicationAvailability->value"
-                            :inactive-label="$project->applicationAvailability->label ?? $project->applicationAvailability->value"
-                        />
-                    @else
-                        —
-                    @endif
+                    <x-crud.status-badge
+                        :active="$project->isApplicationOpen()"
+                        active-label="Open"
+                        inactive-label="Closed"
+                    />
                 </dd>
             </div>
             <div>

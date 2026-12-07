@@ -23,12 +23,16 @@
         @required($required)
         @if ($requiredWhen) x-bind:required="{{ $requiredWhen }}" @endif>
         <option value="">{{ $placeholder }}</option>
-        @foreach ($options as $option)
+        @foreach ($options as $key => $option)
             @php
-                $optionValue = data_get($option, $valueField);
-                $optionLabel = data_get($option, $labelField)
-                    ?? data_get($option, 'value')
-                    ?? data_get($option, 'name');
+                $optionValue = is_scalar($option) ? $key : data_get($option, $valueField);
+                $optionLabel = is_scalar($option)
+                    ? $option
+                    : (
+                        data_get($option, $labelField)
+                        ?? data_get($option, 'value')
+                        ?? data_get($option, 'name')
+                    );
             @endphp
             <option value="{{ $optionValue }}" @selected((string) old($name, $value) === (string) $optionValue)>
                 {{ $optionLabel }}

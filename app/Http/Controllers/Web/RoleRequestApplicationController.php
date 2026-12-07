@@ -1,71 +1,58 @@
 <?php
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRoleRequestApplicationRequest;
 use App\Models\Document;
 use App\Models\RoleRequestApplication;
 use App\Services\RoleRequestApplicationService;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RoleRequestApplicationController extends Controller
 {
-    use AuthorizesRequests;
-
     public function __construct(
         protected RoleRequestApplicationService $applicationService
-    ) {}
+    ) {
+        parent::__construct($applicationService);
+    }
 
     /**
      * Display the authenticated user's role applications.
      */
-    public function index(Request $request): View
+    public function index(): View
     {
         $this->authorize('viewAny', RoleRequestApplication::class);
 
         $applications = $this->applicationService->myApplications(
-            $request->user()
+            request()->user()
         );
 
-        return view('role-applications.index', compact('applications'));
+        return view($this->getBladePath(), compact('applications'));
     }
 
     /**
      * Display the role request form.
      */
-    public function create(): View | RedirectResponse
+    public function createPage(): View | RedirectResponse
     {
-        $this->authorize('create', RoleRequestApplication::class);
-
-        // Check whether the user has already submitted an application
-        $hasApplication = RoleRequestApplication::where(
-            'user_id',
-            Auth::id()
-        )->exists();
-
-        if ($hasApplication) {
+        if ($this->applicationService->hasPendingApplication(request()->user())) {
             return redirect()
                 ->route('role.role-applications.index')
                 ->with('error', 'You have already submitted a role application.');
         }
 
-        $roles         = $this->applicationService->availableRoles();
-        $documentTypes = $this->applicationService->availableDocumentTypes();
-
-        return view('role-applications.create', compact('roles', 'documentTypes'));
+        return parent::createPage();
     }
 
     /**
      * Store a new role application.
      */
-    public function store(
+    public function submit(
         StoreRoleRequestApplicationRequest $request
     ): RedirectResponse {
         $this->authorize('create', RoleRequestApplication::class);
@@ -125,7 +112,27 @@ class RoleRequestApplicationController extends Controller
         $this->authorize('reviewAny', RoleRequestApplication::class);
         $applications = $this->applicationService->pendingApplications();
 
-        return view('admin(crud).role-applications.review', compact('applications'));
+        return view($this->getBladePath(), compact('applications'));
+    }
+
+    protected function buildDropdownData(): array
+    {
+        return [
+            'roles' => $this->applicationService->availableRoles(),
+            'documentTypes' => $this->applicationService->availableDocumentTypes(),
+        ];
+    }
+
+    protected function getBladePath(?string $override = null): string
+    {
+        $path = parent::getBladePath($override);
+
+        return match ($path) {
+            'role.role-applications.index' => 'role-applications.index',
+            'role.role-applications.create' => 'role-applications.create',
+            'role.role-applications.review' => 'admin(crud).role-applications.review',
+            default => $path,
+        };
     }
 
     /**

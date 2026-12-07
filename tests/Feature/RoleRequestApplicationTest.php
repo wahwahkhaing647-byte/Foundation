@@ -21,7 +21,10 @@ class RoleRequestApplicationTest extends TestCase
         Storage::fake('private');
 
         $userRole = Role::query()->create(['name' => 'user', 'guard_name' => 'web']);
-        Role::query()->create(['name' => 'fund-manager', 'guard_name' => 'web']);
+        $fundManagerRole = Role::query()->create([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
 
         $user = User::factory()->create();
         $user->assignRole($userRole);
@@ -81,6 +84,15 @@ class RoleRequestApplicationTest extends TestCase
         $this->assertSame('Bachelor degree in social work', $application->detail->education);
         $this->assertSame('Managed community support projects and volunteers.', $application->detail->experience_summary);
 
+        $secondApplicant = User::factory()->create();
+        $secondApplicant->assignRole($userRole);
+        RoleRequestApplication::query()->create([
+            'user_id' => $secondApplicant->getKey(),
+            'requested_role_id' => $fundManagerRole->getKey(),
+            'status_id' => $pendingStatus->getKey(),
+            'request_reason' => 'Another applicant private reason.',
+        ]);
+
         $document = $application->documents->firstOrFail();
         $this->assertSame($documentType->id, $document->document_type_id);
         Storage::disk('private')->assertExists($document->file_path);
@@ -91,9 +103,9 @@ class RoleRequestApplicationTest extends TestCase
             'document' => $document,
         ]))->assertOk();
 
-        $otherUser = User::factory()->create();
-        $otherUser->assignRole($userRole);
-        $this->actingAs($otherUser)
+        $documentViewer = User::factory()->create();
+        $documentViewer->assignRole($userRole);
+        $this->actingAs($documentViewer)
             ->get(route('role.role-applications.documents.download', [
                 'roleSlug' => 'user',
                 'roleRequestApplication' => $application,
@@ -106,6 +118,13 @@ class RoleRequestApplicationTest extends TestCase
             ->assertOk()
             ->assertSee('Community Foundation')
             ->assertSee('Program Coordinator')
-            ->assertSee('I have experience supporting community programs.');
+            ->assertSee('I have experience supporting community programs.')
+            ->assertDontSee('Another applicant private reason.');
+
+        $this->actingAs($secondApplicant)
+            ->get(route('role.role-applications.index', ['roleSlug' => 'user']))
+            ->assertOk()
+            ->assertSee('Another applicant private reason.')
+            ->assertDontSee('I have experience supporting community programs.');
     }
 }

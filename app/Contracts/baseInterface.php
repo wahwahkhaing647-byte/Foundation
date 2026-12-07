@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Contracts;
 
 use Illuminate\Database\Eloquent\Model;
@@ -21,9 +20,9 @@ interface BaseInterface
     public function update(int $id, array $data);
     public function delete(int $id);
     public function allByRole(string $role);
-    public function FindById(int $id);
-    public function FindByName(string $name);
+    public function findById(int $id);
+    public function findByName(string $name);
     public function getRelations();
-    public function getModelInstance():Model;
+    public function getModelInstance(): Model;
     public function query();
 }

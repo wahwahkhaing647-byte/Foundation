@@ -19,6 +19,17 @@ class Category extends BaseModel
         'status_id'  => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        static::creating(static function (Category $category): void {
+            if ($category->created_by === null) {
+                $category->created_by = auth()->id();
+            }
+        });
+    }
+
     public function defaultSelectColumns(): array
     {
         return array_values(array_unique([

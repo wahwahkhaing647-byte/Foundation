@@ -13,8 +13,8 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Throwable;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class RoleRequestApplicationRepository extends BaseRepository implements RoleRequestApplicationInterface
 {
@@ -125,6 +125,7 @@ class RoleRequestApplicationRepository extends BaseRepository implements RoleReq
     {
         $category = MasterDataCategory::query()
             ->where('key', 'status')
+            ->where('is_active', true)
             ->firstOrFail();
 
         $id = MasterDataItem::query()

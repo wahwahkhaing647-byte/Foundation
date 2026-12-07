@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Web;
 
 use App\Models\Media;
 use App\Models\Project;
-use App\Services\Categories;
 use App\Services\CurrencyService;
 use App\Services\Projects;
 use Illuminate\Http\Request;
@@ -19,10 +18,14 @@ class PublicProjectController
         private readonly CurrencyService $currency
     ) {}
 
-    public function index(Categories $categories, Request $request): View
+    public function index(Request $request): View
     {
-        $categories = $categories->visibleOnPublicHome()
-            ->where('active_projects_count', '>', 0)
+        $projects = $this->projects->visibleOnPublicHome();
+        $categories = $projects
+            ->pluck('category')
+            ->filter()
+            ->unique('id')
+            ->sortBy('name')
             ->values();
         $requestedCategoryId = $request->query('category');
         $selectedCategoryId = is_scalar($requestedCategoryId)
@@ -33,8 +36,6 @@ class PublicProjectController
         if ($selectedCategoryId !== null && ! $categories->contains('id', $selectedCategoryId)) {
             $selectedCategoryId = null;
         }
-
-        $projects = $this->projects->visibleOnPublicHome();
 
         if ($selectedCategoryId !== null) {
             $projects = $projects

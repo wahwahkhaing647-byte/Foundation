@@ -1,6 +1,6 @@
 <?php
 
-    return [
+return [
     'models' => [
 
         App\Models\User::class               => [
@@ -82,20 +82,19 @@
             'eager_load' => [
                 'createdBy:id,first_name,middle_name,last_name,email',
                 'status:id,key,value,label',
+                'media:id,mediable_id,mediable_type,url,original_filename,mime_type',
             ],
         ],
 
         App\Models\Project::class            => [
-            'category'                => ['label' => 'name'],
-            'status'                  => ['label' => 'value'],
-            'donationAvailability'    => ['label' => 'value'],
-            'applicationAvailability' => ['label' => 'value'],
-            'createdBy'               => ['label' => 'name'],
-            'eager_load'              => [
+            'category'   => ['label' => 'name'],
+            'status'     => ['label' => 'value'],
+
+            'createdBy'  => ['label' => 'name'],
+            'eager_load' => [
                 'category:id,name',
                 'status:id,key,value,label',
-                'donationAvailability:id,key,value,label',
-                'applicationAvailability:id,key,value,label',
+
                 'createdBy:id,first_name,middle_name,last_name,email',
             ],
         ],

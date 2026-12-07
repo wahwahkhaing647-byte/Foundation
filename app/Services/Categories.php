@@ -3,64 +3,44 @@ namespace App\Services;
 
 use App\Contracts\CategoryInterface;
 use App\Models\Category;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 
 class Categories extends Common
 {
     public function __construct(
-        private readonly CategoryInterface $categoryRepository,
-        private readonly MasterDataItems $masterDataItems
-    )
-    {
+        private readonly CategoryInterface $categoryRepository
+    ) {
         parent::__construct($categoryRepository);
     }
 
-    public function search(array $filters): LengthAwarePaginator
+    public function findById(int $categoryId): Category
     {
-        return $this->categoryRepository->search($filters);
+        return $this->categoryRepository->findByIdWithProjectCount($categoryId);
     }
 
-    public function visibleOnPublicHome(): Collection
+    public function getIndexData(): array
     {
-        return $this->categoryRepository->visibleOnPublicHome();
-    }
-
-    public function categoriesWithPublicProjects(): Collection
-    {
-        return $this->categoryRepository->categoriesWithPublicProjects();
-    }
-
-    public function findPubliclyVisible(int $categoryId): ?Category
-    {
-        return $this->categoryRepository->findPubliclyVisible($categoryId);
+        return [
+            'statuses' => $this->categoryRepository->statusesForFilter(),
+            'filters'  => [
+                'search'    => request()->query('search'),
+                'status_id' => request()->query('status_id'),
+            ],
+        ];
     }
 
     public function statusOptions(): Collection
     {
-        return $this->masterDataItems->optionsForCategory('status', ['active', 'inactive']);
+        return $this->categoryRepository->statusesForFilter();
     }
 
-    public function create(array $data): Model
+    public function activeForPublicHome(): Collection
     {
-        $data['created_by'] = Auth::id();
-
-        return parent::create($data);
+        return $this->categoryRepository->activeForPublicHome();
     }
 
-    public function delete(int $id): bool
+    public function findActiveForPublicHome(int $categoryId): ?Category
     {
-        $category = $this->findById($id);
-
-        if ($category->projects()->exists()) {
-            throw ValidationException::withMessages([
-                'category' => 'This category cannot be deleted because it has associated projects.',
-            ]);
-        }
-
-        return parent::delete($id);
+        return $this->categoryRepository->findActiveForPublicHome($categoryId);
     }
 }

@@ -425,31 +425,22 @@
             <div
                 class="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
 
-                <button type="button" x-show="step > 1" @click="previousStep()"
-                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-
+                <x-secondary-button type="button" x-show="step > 1" @click="previousStep()">
                     <x-icon name="arrow-left" class="h-4 w-4" />
                     Back
-
-                </button>
+                </x-secondary-button>
 
                 <span x-show="step === 1" class="hidden sm:block"></span>
 
-                <button type="button" x-show="step < 4" @click="nextStep()"
-                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4730] focus-visible:ring-offset-2">
-
+                <x-primary-button type="button" x-show="step < 4" @click="nextStep()">
                     Continue
                     <x-icon name="arrow-right" class="h-4 w-4" />
+                </x-primary-button>
 
-                </button>
-
-                <button type="submit" x-show="step === 4"
-                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4730] focus-visible:ring-offset-2">
-
+                <x-primary-button type="submit" x-show="step === 4">
                     Submit application
                     <x-icon name="arrow-right" class="h-4 w-4" />
-
-                </button>
+                </x-primary-button>
 
             </div>
 

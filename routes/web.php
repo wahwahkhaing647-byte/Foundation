@@ -12,7 +12,6 @@ use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
 use App\Http\Controllers\Web\ProjectController;
-use App\Http\Controllers\Web\PublicCategoryController;
 use App\Http\Controllers\Web\PublicHomeController;
 use App\Http\Controllers\Web\PublicProjectController;
 use App\Http\Controllers\Web\RoleController;
@@ -31,19 +30,17 @@ Route::get('/projects', [PublicProjectController::class, 'index'])
 Route::get('/projects/{id}/cover', [PublicProjectController::class, 'cover'])
     ->whereNumber('id')
     ->name('public.projects.cover');
+Route::get('/categories/{id}/image', [PublicHomeController::class, 'categoryImage'])
+    ->whereNumber('id')
+    ->name('categories.image');
 Route::get('/projects/{id}', [PublicProjectController::class, 'show'])
     ->whereNumber('id')
     ->name('public.projects.show');
-Route::get('/categories', [PublicCategoryController::class, 'index'])
-    ->name('public.categories.index');
-Route::get('/categories/{id}/cover', [PublicCategoryController::class, 'cover'])
-    ->whereNumber('id')
-    ->name('public.categories.cover');
 
 Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'create'])
         ->name('financial-assistance-applications.create');
-    Route::post('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'store'])
+    Route::post('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'submit'])
         ->name('financial-assistance-applications.store');
 
     Route::prefix('financial-assistance-applications')
@@ -53,12 +50,12 @@ Route::middleware('auth')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/review', 'reviewIndex')->name('review');
             Route::get('/{application}/edit', 'edit')->name('edit');
-            Route::put('/{application}', 'update')->name('update');
+            Route::put('/{application}', 'updateOwn')->name('update');
             Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                 ->name('documents.download');
             Route::patch('/{application}/approve', 'approve')->name('approve');
             Route::patch('/{application}/reject', 'reject')->name('reject');
-            Route::get('/{application}', 'show')->name('show');
+            Route::get('/{application}', 'applicationShow')->name('show');
         });
 });
 Route::get('/user', PublicHomeController::class)
@@ -144,7 +141,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('projects.')
             ->controller(ProjectController::class)
             ->group(function () {
-                Route::get('/', 'projectIndex')->name('index');
+                Route::get('/', 'index')->name('index');
                 Route::get('/create', 'createPage')->name('create');
                 Route::post('/', 'store')->name('store');
                 Route::get('/{id}', 'show')->name('show');
@@ -202,10 +199,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::get('/', [RoleRequestApplicationController::class, 'index'])
                     ->name('index');
 
-                Route::get('/create', [RoleRequestApplicationController::class, 'create'])
+                Route::get('/create', [RoleRequestApplicationController::class, 'createPage'])
                     ->name('create');
 
-                Route::post('/', [RoleRequestApplicationController::class, 'store'])
+                Route::post('/', [RoleRequestApplicationController::class, 'submit'])
                     ->name('store');
 
                 Route::get('/review', [RoleRequestApplicationController::class, 'reviewIndex'])

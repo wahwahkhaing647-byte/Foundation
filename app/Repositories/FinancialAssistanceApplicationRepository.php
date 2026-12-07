@@ -71,8 +71,6 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
     {
         return Project::query()
             ->with([
-                'applicationAvailability:id,key,is_active,master_data_category_id',
-                'applicationAvailability.category:id,key,is_active',
                 'status:id,key,is_active,master_data_category_id',
                 'status.category:id,key,is_active',
                 'category:id,name,status_id',
@@ -89,10 +87,7 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         return $this->model->newQuery()
             ->where('user_id', $userId)
             ->where('project_id', $projectId)
-            ->whereIn('status_id', [
-                $this->statusId('pending'),
-                $this->statusId('approved'),
-            ])
+            ->where('status_id', $this->statusId('pending'))
             ->exists();
     }
 

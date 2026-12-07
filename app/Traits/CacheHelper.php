@@ -42,6 +42,13 @@ trait CacheHelper
         string $role,
         int $minutes = 60
     ) {
+        $query = request()->query();
+        unset($query['page']);
+
+        if ($query !== []) {
+            return $callback();
+        }
+
         $tag = $this->getCacheTag($modelClass);
         $key = $this->getCacheKey($modelClass, $role);
 

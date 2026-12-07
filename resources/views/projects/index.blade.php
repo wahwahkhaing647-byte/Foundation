@@ -7,7 +7,7 @@
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
-                <a href="{{ route('home') }}#ongoing-projects"
+                <a href="{{ route('home') }}"
                     class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-900">
                     <x-icon name="arrow-left" class="h-4 w-4" />
                     Back to home
@@ -73,11 +73,15 @@
             </div>
 
             {{-- Project Grid --}}
-            <div class="mt-5 grid auto-rows-fr items-stretch gap-6 md:grid-cols-3">
+            <div class="mt-5 grid auto-rows-[420px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
                 @forelse ($projects as $project)
                 <div class="flex h-full min-w-0">
                     <div class="h-full w-full">
-                        @include('projects._public-card', ['project' => $project])
+                        @include('projects._public-card', [
+                            'project' => $project,
+                            'showAvailability' => false,
+                            'showProjectActions' => true,
+                        ])
                     </div>
                 </div>
                 @empty

@@ -1,7 +1,7 @@
 <?php
-
 namespace Database\Seeders;
 
+use App\Models\Category;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use Illuminate\Database\Seeder;
@@ -12,7 +12,7 @@ class MasterDataItemSeeder extends Seeder
     public function run(): void
     {
         $items = [
-            'status' => [
+            'project-status'  => [
                 ['key' => 'active', 'value' => 'Active', 'label' => 'Active'],
                 ['key' => 'inactive', 'value' => 'Inactive', 'label' => 'Inactive'],
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
@@ -21,7 +21,7 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'archived', 'value' => 'Archived', 'label' => 'Archived'],
             ],
 
-            'order-status' => [
+            'order-status'    => [
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
                 ['key' => 'confirmed', 'value' => 'Confirmed', 'label' => 'Confirmed'],
                 ['key' => 'processing', 'value' => 'Processing', 'label' => 'Processing'],
@@ -30,8 +30,26 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'cancelled', 'value' => 'Cancelled', 'label' => 'Cancelled'],
                 ['key' => 'refunded', 'value' => 'Refunded', 'label' => 'Refunded'],
             ],
+            'status'          => [
+                ['key' => 'active', 'value' => 'Active', 'label' => 'Active'],
+                ['key' => 'inactive', 'value' => 'Inactive', 'label' => 'Inactive'],
+                ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
+                ['key' => 'approved', 'value' => 'Approved', 'label' => 'Approved'],
+                ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
+            ],
+            'category-status' => [
+                ['key' => 'active', 'value' => 'Active', 'label' => 'Active'],
+                ['key' => 'inactive', 'value' => 'Inactive', 'label' => 'Inactive'],
+            ],
 
-            'payment-status' => [
+            'document_type' => [
+                ['key' => 'identity-document', 'value' => 'Identity Document', 'label' => 'Identity document'],
+                ['key' => 'resume', 'value' => 'Resume', 'label' => 'Resume / CV'],
+                ['key' => 'certificate', 'value' => 'Certificate', 'label' => 'Certificate'],
+                ['key' => 'supporting-document', 'value' => 'Supporting Document', 'label' => 'Supporting document'],
+            ],
+
+            'payment-status'  => [
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
                 ['key' => 'processing', 'value' => 'Processing', 'label' => 'Processing'],
                 ['key' => 'paid', 'value' => 'Paid', 'label' => 'Paid'],
@@ -40,7 +58,7 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'refunded', 'value' => 'Refunded', 'label' => 'Refunded'],
             ],
 
-            'payment-method' => [
+            'payment-method'  => [
                 ['key' => 'cash', 'value' => 'Cash', 'label' => 'Cash'],
                 ['key' => 'card', 'value' => 'Credit / Debit Card', 'label' => 'Card'],
                 ['key' => 'bank-transfer', 'value' => 'Bank Transfer', 'label' => 'Bank Transfer'],
@@ -59,26 +77,26 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'returned', 'value' => 'Returned', 'label' => 'Returned'],
             ],
 
-            'priority' => [
+            'priority'        => [
                 ['key' => 'low', 'value' => 'Low', 'label' => 'Low'],
                 ['key' => 'medium', 'value' => 'Medium', 'label' => 'Medium'],
                 ['key' => 'high', 'value' => 'High', 'label' => 'High'],
                 ['key' => 'urgent', 'value' => 'Urgent', 'label' => 'Urgent'],
             ],
 
-            'gender' => [
+            'gender'          => [
                 ['key' => 'male', 'value' => 'Male', 'label' => 'Male'],
                 ['key' => 'female', 'value' => 'Female', 'label' => 'Female'],
                 ['key' => 'other', 'value' => 'Other', 'label' => 'Other'],
                 ['key' => 'prefer-not-to-say', 'value' => 'Prefer not to say', 'label' => 'Prefer not to say'],
             ],
 
-            'yes-no' => [
+            'yes-no'          => [
                 ['key' => 'yes', 'value' => 'Yes', 'label' => 'Yes'],
                 ['key' => 'no', 'value' => 'No', 'label' => 'No'],
             ],
 
-            'currency' => [
+            'currency'        => [
                 ['key' => 'mmk', 'value' => 'MMK', 'label' => 'Myanmar Kyat'],
             ],
         ];
@@ -86,7 +104,7 @@ class MasterDataItemSeeder extends Seeder
         foreach ($items as $categoryKey => $categoryItems) {
             $category = MasterDataCategory::where('key', $categoryKey)->first();
 
-            if (!$category) {
+            if (! $category) {
                 throw new RuntimeException(
                     "Master Data Category '{$categoryKey}' does not exist. Run MasterDataCategorySeeder first."
                 );
@@ -96,17 +114,40 @@ class MasterDataItemSeeder extends Seeder
                 MasterDataItem::firstOrCreate(
                     [
                         'master_data_category_id' => $category->id,
-                        'key' => $item['key'],
+                        'key'                     => $item['key'],
                     ],
                     [
-                        'value' => $item['value'],
-                        'label' => $item['label'],
+                        'value'       => $item['value'],
+                        'label'       => $item['label'],
                         'description' => null,
-                        'sort_order' => $index + 1,
-                        'is_active' => true,
+                        'sort_order'  => $index + 1,
+                        'is_active'   => true,
                     ]
                 );
             }
+        }
+
+        $categoryStatusItems = MasterDataItem::query()
+            ->whereHas('category', static fn ($query) => $query->where('key', 'category-status'))
+            ->get()
+            ->keyBy('key');
+
+        $legacyStatuses = MasterDataItem::query()
+            ->whereHas('category', static fn ($query) => $query->where('key', 'status'))
+            ->get(['id', 'key']);
+
+        foreach ($legacyStatuses as $legacyStatus) {
+            $categoryStatus = $categoryStatusItems->get(
+                $legacyStatus->key === 'active' ? 'active' : 'inactive'
+            );
+
+            if (! $categoryStatus) {
+                throw new RuntimeException('Category status items were not seeded.');
+            }
+
+            Category::query()
+                ->where('status_id', $legacyStatus->id)
+                ->update(['status_id' => $categoryStatus->id]);
         }
     }
 }

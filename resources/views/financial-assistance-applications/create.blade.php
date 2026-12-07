@@ -1,9 +1,12 @@
 @extends('layouts.public')
 
-@section('title', isset($application) ? 'Edit Financial Assistance Application' : 'Apply for Financial Assistance')
+@php($application = $application ?? ($data ?? null))
+@php($project = $project ?? $application?->project)
+
+@section('title', $application ? 'Edit Financial Assistance Application' : 'Apply for Financial Assistance')
 
 @section('content')
-@php($isEditing = isset($application))
+@php($isEditing = $application !== null)
 <section class="bg-[#f5f8f6] py-10 sm:py-14">
     <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <a href="{{ $isEditing
@@ -153,14 +156,13 @@
                 <a href="{{ $isEditing
                     ? route('financial-assistance-applications.show', $application)
                     : route('public.projects.show', ['id' => $project->id]) }}"
-                    class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                    class="btn-secondary">
                     Cancel
                 </a>
-                <button type="submit"
-                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4730] focus-visible:ring-offset-2">
+                <x-primary-button type="submit">
                     {{ $isEditing ? 'Save changes' : 'Submit assistance application' }}
                     <x-icon name="arrow-right" class="h-4 w-4" />
-                </button>
+                </x-primary-button>
             </div>
         </form>
     </div>

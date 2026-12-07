@@ -37,10 +37,9 @@ if (! function_exists('is_backend')) {
      */
     function is_backend(): bool
     {
-        return request()->route('role') !== null;
+        return request()->route('roleSlug') !== null;
     }
 }
-
 
 if (! function_exists('dual_route')) {
     /**
@@ -64,7 +63,6 @@ if (! function_exists('dual_route')) {
                 $params['id'] = $params['role_id'];
                 unset($params['role_id']);
             }
-
 
             // ✅ role FIRST, then id
             $params = array_merge(

@@ -4,40 +4,33 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Requests\StoreFinancialAssistanceApplicationRequest;
 use App\Http\Requests\UpdateFinancialAssistanceApplicationRequest;
+use App\Http\Controllers\Controller;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\FinancialAssistanceApplicationDocument;
 use App\Models\Project;
 use App\Services\FinancialAssistanceApplicationService;
 use App\Services\CurrencyService;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinancialAssistanceApplicationController extends Controller
 {
-    use AuthorizesRequests;
-
     public function __construct(
         private readonly FinancialAssistanceApplicationService $applicationService,
         private readonly CurrencyService $currency
-    ) {}
+    ) {
+        parent::__construct($applicationService);
+    }
 
     public function create(Project $project): View
     {
-        $this->authorize('create', FinancialAssistanceApplication::class);
-        $project = $this->applicationService->projectForApplication($project->getKey());
-
-        return view('financial-assistance-applications.create', [
-            'project' => $project,
-            'currency' => $this->currency,
-        ]);
+        return parent::createPage();
     }
 
-    public function store(
+    public function submit(
         StoreFinancialAssistanceApplicationRequest $request,
         Project $project
     ): RedirectResponse {
@@ -58,47 +51,28 @@ class FinancialAssistanceApplicationController extends Controller
             ->with('success', 'Your financial assistance application was submitted.');
     }
 
-    public function index(Request $request): View
+    public function index(): View
     {
         $this->authorize('viewAny', FinancialAssistanceApplication::class);
-        $applications = $this->applicationService->userApplications($request->user());
+        $applications = $this->applicationService->userApplications(request()->user());
 
-        return view('financial-assistance-applications.index', [
+        return view($this->getBladePath(), [
             'applications' => $applications,
             'currency' => $this->currency,
         ]);
     }
 
-    public function show(FinancialAssistanceApplication $application): View
+    public function applicationShow(FinancialAssistanceApplication $application): View
     {
-        $this->authorize('view', $application);
-        $application = $this->applicationService->find($application->getKey())
-            ?? abort(404);
-        $canReview = request()->user()->can('review assistance applications');
-        $canEdit = request()->user()->can('update', $application);
-
-        return view('financial-assistance-applications.show', [
-            'application' => $application,
-            'canReview' => $canReview,
-            'canEdit' => $canEdit,
-            'currency' => $this->currency,
-        ]);
+        return parent::show($application->getKey());
     }
 
     public function edit(FinancialAssistanceApplication $application): View
     {
-        $this->authorize('update', $application);
-        $application = $this->applicationService->find($application->getKey())
-            ?? abort(404);
-
-        return view('financial-assistance-applications.create', [
-            'application' => $application,
-            'project' => $application->project,
-            'currency' => $this->currency,
-        ]);
+        return parent::editPage($application->getKey());
     }
 
-    public function update(
+    public function updateOwn(
         UpdateFinancialAssistanceApplicationRequest $request,
         FinancialAssistanceApplication $application
     ): RedirectResponse {
@@ -124,7 +98,7 @@ class FinancialAssistanceApplicationController extends Controller
         $this->authorize('reviewAny', FinancialAssistanceApplication::class);
         $applications = $this->applicationService->reviewApplications();
 
-        return view('financial-assistance-applications.review', [
+        return view($this->getBladePath(), [
             'applications' => $applications,
             'currency' => $this->currency,
         ]);
@@ -186,5 +160,26 @@ class FinancialAssistanceApplicationController extends Controller
         return redirect()
             ->route('financial-assistance-applications.show', $application)
             ->with('success', 'The financial assistance application was rejected.');
+    }
+
+    protected function buildDropdownData(): array
+    {
+        $routeProject = request()->route('project');
+
+        return [
+            ...(! $routeProject instanceof Project
+                ? []
+                : ['project' => $this->applicationService->projectForApplication($routeProject->getKey())]),
+            'currency' => $this->currency,
+        ];
+    }
+
+    protected function getBladePath(?string $override = null): string
+    {
+        if ($override === null && request()->routeIs('financial-assistance-applications.edit')) {
+            $override = 'financial-assistance-applications.create';
+        }
+
+        return parent::getBladePath($override);
     }
 }

@@ -2,34 +2,45 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Services\Categories;
-use App\Services\Projects;
-use App\Support\AdminDashboardAccess;
+use App\Http\Controllers\Controller;
+use App\Models\Media;
+use App\Services\PublicHomeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class PublicHomeController
+class PublicHomeController extends Controller
 {
     public function __invoke(
         Request $request,
-        Categories $categories,
-        Projects $projects
+        PublicHomeService $home
     ): RedirectResponse|View {
-        $user = $request->user();
+        $dashboardUrl = $home->adminDashboardUrlFor($request->user());
 
-        if (
-            $user
-            && AdminDashboardAccess::allows($user)
-            && AdminDashboardAccess::assignedRoles($user)->isNotEmpty()
-        ) {
-            return redirect()->to(AdminDashboardAccess::dashboardUrlFor($user));
+        if ($dashboardUrl !== null) {
+            return redirect()->to($dashboardUrl);
         }
 
-        return view('home', [
-            'publicCategories' => $categories->visibleOnPublicHome(),
-            'publicProjects' => $projects->visibleOnPublicHome(),
-            'completedProjects' => collect(),
-        ]);
+        return view('home', $home->pageData());
+    }
+
+    public function categoryImage(int $id, PublicHomeService $home): StreamedResponse
+    {
+        $media = $home->categoryImage($id);
+
+        abort_unless($media && Storage::disk('private')->exists($media->url), 404);
+
+        return Storage::disk('private')->response(
+            $media->url,
+            null,
+            [
+                'Content-Type' => $media->mime_type,
+                'Cache-Control' => 'public, max-age=3600',
+                'X-Content-Type-Options' => 'nosniff',
+            ],
+            'inline'
+        );
     }
 }

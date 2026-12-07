@@ -1,17 +1,19 @@
 <?php
 namespace App\Contracts;
 
+use App\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
-use App\Models\Category;
 
 interface CategoryInterface extends BaseInterface
 {
     public function search(array $filters): LengthAwarePaginator;
 
-    public function visibleOnPublicHome(): Collection;
+    public function findByIdWithProjectCount(int $categoryId): Category;
 
-    public function categoriesWithPublicProjects(): Collection;
+    public function statusesForFilter(): Collection;
 
-    public function findPubliclyVisible(int $categoryId): ?Category;
+    public function activeForPublicHome(): Collection;
+
+    public function findActiveForPublicHome(int $categoryId): ?Category;
 }

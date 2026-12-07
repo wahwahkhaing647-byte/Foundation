@@ -3,6 +3,7 @@ namespace App\Repositories;
 
 use App\Contracts\ProjectInterface;
 use App\Models\Category;
+use App\Models\MasterDataItem;
 use App\Models\Project;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,12 +34,7 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
             });
         }
 
-        foreach ([
-            'category_id',
-            'status_id',
-            'donation_availability_id',
-            'application_availability_id',
-        ] as $column) {
+        foreach (['category_id', 'status_id'] as $column) {
             if (filled($filters[$column] ?? null)) {
                 $query->where("projects.{$column}", $filters[$column]);
             }
@@ -66,33 +62,23 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
             ->first();
     }
 
-    private function publicProjectsQuery(): Builder
-    {
-        return Project::query()
-            ->with([
-                'category:id,name,status_id',
-                'category.status:id,key,is_active,master_data_category_id',
-                'category.status.category:id,key,is_active',
-                'status:id,key,value,label,is_active,master_data_category_id',
-                'status.category:id,key,is_active',
-                'donationAvailability:id,key,value,label',
-                'applicationAvailability:id,key,value,label,is_active,master_data_category_id',
-                'applicationAvailability.category:id,key,is_active',
-                'media' => static function (MorphMany $relation): void {
-                    $relation
-                        ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
-                        ->select(['id', 'mediable_id', 'mediable_type', 'url', 'original_filename', 'mime_type']);
-                },
-            ])
-            ->whereHas('status', $this->activeStatusConstraint())
-            ->whereHas('category.status', $this->activeStatusConstraint());
-    }
-
     public function categoriesForFilter(): Collection
     {
         return Category::query()
             ->orderBy('name')
             ->get(['id', 'name']);
+    }
+
+    public function statusesForFilter(): Collection
+    {
+        return MasterDataItem::query()
+            ->where('is_active', true)
+            ->whereHas('category', static fn(Builder $query): Builder => $query
+                    ->where('key', 'project-status')
+                    ->where('is_active', true))
+            ->orderBy('sort_order')
+            ->orderBy('value')
+            ->get(['id', 'key', 'value', 'label']);
     }
 
     public function categoriesForForm(?int $projectId = null): Collection
@@ -104,7 +90,7 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
         return Category::query()
             ->with('status:id,key,value,label')
             ->where(function (Builder $query) use ($currentCategoryId): void {
-                $query->whereHas('status', $this->activeStatusConstraint());
+                $query->whereHas('status', $this->activeCategoryStatusConstraint());
 
                 if ($currentCategoryId !== null) {
                     $query->orWhere('id', $currentCategoryId);
@@ -118,7 +104,7 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
     {
         if ($projectId !== null) {
             $projectQuery = Project::query()->whereKey($projectId);
-            $project = $lock
+            $project      = $lock
                 ? $projectQuery->lockForUpdate()->first(['id', 'category_id'])
                 : $projectQuery->first(['id', 'category_id']);
 
@@ -133,20 +119,49 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
 
         $categoryQuery = Category::query()
             ->whereKey($categoryId)
-            ->whereHas('status', $this->activeStatusConstraint());
+            ->whereHas('status', $this->activeCategoryStatusConstraint());
 
         return $lock
             ? (bool) $categoryQuery->lockForUpdate()->first(['id'])
             : $categoryQuery->exists();
     }
 
-    private function activeStatusConstraint(): \Closure
+    private function publicProjectsQuery(): Builder
     {
-        return static fn (Builder $query): Builder => $query
+        return Project::query()
+            ->with([
+                'category:id,name,status_id',
+                'category.status:id,key,is_active,master_data_category_id',
+                'category.status.category:id,key,is_active',
+                'status:id,key,value,label,is_active,master_data_category_id',
+                'status.category:id,key,is_active',
+                'media' => static function (MorphMany $relation): void {
+                    $relation
+                        ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
+                        ->select(['id', 'mediable_id', 'mediable_type', 'url', 'original_filename', 'mime_type']);
+                },
+            ])
+            ->whereHas('status', $this->activeProjectStatusConstraint())
+            ->whereHas('category.status', $this->activeCategoryStatusConstraint());
+    }
+
+    private function activeCategoryStatusConstraint(): \Closure
+    {
+        return static fn(Builder $query): Builder => $query
             ->where('key', 'active')
             ->where('is_active', true)
-            ->whereHas('category', static fn (Builder $categoryQuery): Builder => $categoryQuery
-                ->where('key', 'status')
-                ->where('is_active', true));
+            ->whereHas('category', static fn(Builder $categoryQuery): Builder => $categoryQuery
+                    ->where('key', 'category-status')
+                    ->where('is_active', true));
+    }
+
+    private function activeProjectStatusConstraint(): \Closure
+    {
+        return static fn(Builder $query): Builder => $query
+            ->where('key', 'active')
+            ->where('is_active', true)
+            ->whereHas('category', static fn(Builder $categoryQuery): Builder => $categoryQuery
+                    ->where('key', 'project-status')
+                    ->where('is_active', true));
     }
 }

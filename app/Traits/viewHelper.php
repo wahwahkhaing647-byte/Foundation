@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Traits;
 
 use App\Models\User;
@@ -25,12 +24,11 @@ trait viewHelper
         return $routeName;
     }
 
-
     protected function indexRouteName(): string
     {
         $routeName = request()->route()->getName();
 
-        if (!$routeName) {
+        if (! $routeName) {
             throw new \LogicException('The current route does not have a name.');
         }
 
@@ -66,12 +64,12 @@ trait viewHelper
     protected function resolveModelClass($key)
     {
         $modelNamespace = 'App\\Models\\';
-        $className = ucfirst($key);
+        $className      = ucfirst($key);
         return $modelNamespace . $className;
     }
     protected function buildDropdownData(): array
     {
-        if (!$this->service) {
+        if (! $this->service) {
             return [];
         }
 
@@ -82,7 +80,7 @@ trait viewHelper
 
         foreach ($relations as $relation => $meta) {
 
-            if (!method_exists($model, $relation)) {
+            if (! method_exists($model, $relation)) {
                 continue;
             }
 
@@ -95,11 +93,11 @@ trait viewHelper
             |----------------------------------*/
             $eagerLoads = [];
 
-            if (!empty($meta['label']) && str_contains($meta['label'], '.')) {
+            if (! empty($meta['label']) && str_contains($meta['label'], '.')) {
                 $eagerLoads[] = explode('.', $meta['label'])[0];
             }
 
-            if (!empty($meta['eager_load'])) {
+            if (! empty($meta['eager_load'])) {
                 $eagerLoads = array_merge($eagerLoads, $meta['eager_load']);
             }
 
@@ -112,7 +110,7 @@ trait viewHelper
             |----------------------------------*/
             $selects = [$relatedModel->getKeyName()]; // always select PK
 
-            if (!empty($meta['label'])) {
+            if (! empty($meta['label'])) {
                 $labelParts = explode('.', $meta['label']);
 
                 // label = single column (like 'name')
@@ -147,10 +145,8 @@ trait viewHelper
         return $dropdowns;
     }
 
-
-
     /**
      * Notify all admins after store
      */
-    
+
 }

@@ -18,28 +18,26 @@ class Project extends BaseModel
         'application_start_date',
         'application_deadline',
         'status_id',
-        'donation_availability_id',
-        'application_availability_id',
+
         'created_by',
     ];
 
     protected $casts = [
-        'category_id'                 => 'integer',
-        'target_fund_amount'          => 'decimal:2',
-        'start_date'                  => 'date',
-        'end_date'                    => 'date',
-        'application_start_date'      => 'date',
-        'application_deadline'        => 'date',
-        'status_id'                   => 'integer',
-        'donation_availability_id'    => 'integer',
-        'application_availability_id' => 'integer',
-        'created_by'                  => 'integer',
+        'category_id'            => 'integer',
+        'target_fund_amount'     => 'decimal:2',
+        'start_date'             => 'date',
+        'end_date'               => 'date',
+        'application_start_date' => 'date',
+        'application_deadline'   => 'date',
+        'status_id'              => 'integer',
+
+        'created_by'             => 'integer',
     ];
 
     public function defaultSelectColumns(): array
     {
         return array_values(array_unique([
-            ...parent::defaultSelectColumns(),
+             ...parent::defaultSelectColumns(),
             'created_at',
             'updated_at',
         ]));
@@ -55,22 +53,23 @@ class Project extends BaseModel
         return $this->belongsTo(MasterDataItem::class, 'status_id');
     }
 
-    public function donationAvailability(): BelongsTo
+    public function isDonationOpen(): bool
     {
-        return $this->belongsTo(
-            MasterDataItem::class,
-            'donation_availability_id'
-        );
+        $today = today();
+
+        return ($this->start_date === null || $today->gte($this->start_date))
+            && ($this->end_date === null || $today->lte($this->end_date));
     }
 
-    public function applicationAvailability(): BelongsTo
+    public function isApplicationOpen(): bool
     {
-        return $this->belongsTo(
-            MasterDataItem::class,
-            'application_availability_id'
-        );
-    }
+        $today = today();
 
+        return ($this->application_start_date === null
+            || $today->gte($this->application_start_date))
+            && ($this->application_deadline === null
+            || $today->lte($this->application_deadline));
+    }
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

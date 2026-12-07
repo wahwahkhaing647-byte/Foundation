@@ -1,4 +1,5 @@
-<header x-data="{ mobileMenuOpen: false }" class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+<header x-data="{ mobileMenuOpen: false }"
+    class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
     <div class="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2.5" aria-label="Foundation home">
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1F4730] text-white">
@@ -6,32 +7,34 @@
             </span>
             <span class="leading-tight">
                 <span class="block text-base font-bold tracking-tight text-slate-950">Foundation</span>
-                <span class="hidden text-[11px] font-medium text-slate-500 sm:block">Community &amp; Education Aid</span>
+                <span class="hidden text-[11px] font-medium text-slate-500 sm:block">Community &amp; Education
+                    Aid</span>
             </span>
         </a>
 
         <nav aria-label="Primary navigation" class="hidden items-center gap-1 lg:flex">
-            <a href="{{ route('home') }}"
-                @class([
-                    'rounded-lg px-3 py-2 text-sm transition',
-                    'font-semibold text-[#1F4730] bg-emerald-50' => request()->routeIs('home'),
-                    'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => ! request()->routeIs('home'),
+            <a href="{{ route('home') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
+                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('home'),
+                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => ! request()->routeIs('home'),
                 ])>
                 Home
             </a>
-            <a href="{{ route('home') }}#ongoing-projects"
-                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-950">
+            <a href="{{ route('public.projects.index') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
+                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.projects.index'),
+                'font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1F4730]' => !
+                request()->routeIs('public.projects.index'),
+                ])>
                 Projects
             </a>
-            <a href="{{ route('home') }}#about-us"
+            <a href="{{ route('home') }}#how-it-works"
                 class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-950">
                 About
             </a>
-            <a href="{{ route('join-our-team') }}"
-                @class([
-                    'rounded-lg px-3 py-2 text-sm transition',
-                    'font-semibold text-[#1F4730] bg-emerald-50' => request()->routeIs('join-our-team'),
-                    'font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1F4730]' => ! request()->routeIs('join-our-team'),
+
+            <a href="{{ route('join-our-team') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
+                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('join-our-team'),
+                'font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1F4730]' => !
+                request()->routeIs('join-our-team'),
                 ])>
                 Join Our Team
             </a>
@@ -85,13 +88,16 @@
             @endguest
         </div>
 
-        <button type="button" @click="mobileMenuOpen = !mobileMenuOpen"
-            :aria-expanded="mobileMenuOpen.toString()" aria-controls="mobile-navigation"
+        <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen.toString()"
+            aria-controls="mobile-navigation"
             :aria-label="mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'"
             class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 transition hover:bg-slate-50 lg:hidden">
-            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                <path x-show="mobileMenuOpen" x-cloak stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"
+                aria-hidden="true">
+                <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round"
+                    d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                <path x-show="mobileMenuOpen" x-cloak stroke-linecap="round" stroke-linejoin="round"
+                    d="M6 18L18 6M6 6l12 12" />
             </svg>
         </button>
     </div>
@@ -107,15 +113,14 @@
                 class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 Projects
             </a>
-            <a href="{{ route('home') }}#about-us" @click="mobileMenuOpen = false"
+            <a href="{{ route('home') }}#how-it-works" @click="mobileMenuOpen = false"
                 class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 About
             </a>
             <a href="{{ route('join-our-team') }}" @click="mobileMenuOpen = false"
-                @class([
-                    'rounded-lg px-3 py-2.5 text-sm transition hover:bg-slate-50',
-                    'font-semibold text-[#1F4730] bg-emerald-50' => request()->routeIs('join-our-team'),
-                    'font-semibold text-slate-700' => ! request()->routeIs('join-our-team'),
+                @class([ 'rounded-lg px-3 py-2.5 text-sm transition hover:bg-slate-50'
+                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('join-our-team'),
+                'font-semibold text-slate-700' => ! request()->routeIs('join-our-team'),
                 ])>
                 Join Our Team
             </a>

@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
+use App\Models\RoleRequestApplication;
 use App\Models\User;
 use App\Policies\CategoryPolicy;
 use App\Policies\ClientProfilePolicy;
@@ -22,6 +23,7 @@ use App\Policies\OrganizationPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\ProjectPolicy;
 use App\Policies\RolePolicy;
+use App\Policies\RoleRequestApplicationPolicy;
 use App\Policies\UserPolicy;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
@@ -32,6 +34,7 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
         User::class               => UserPolicy::class,
         Role::class               => RolePolicy::class,
+        RoleRequestApplication::class => RoleRequestApplicationPolicy::class,
         Category::class           => CategoryPolicy::class,
         Project::class            => ProjectPolicy::class,
         Permission::class         => PermissionPolicy::class,

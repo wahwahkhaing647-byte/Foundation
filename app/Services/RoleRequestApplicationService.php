@@ -11,11 +11,21 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Http\UploadedFile;
 use Throwable;
 
-class RoleRequestApplicationService
+class RoleRequestApplicationService extends Common
 {
+    protected RoleRequestApplicationInterface $applicationRepository;
+
     public function __construct(
-        protected RoleRequestApplicationInterface $repository
-    ) {}
+        RoleRequestApplicationInterface $repository
+    ) {
+        parent::__construct($repository);
+        $this->applicationRepository = $repository;
+    }
+
+    public function hasPendingApplication(User $user): bool
+    {
+        return $this->applicationRepository->hasPendingApplication($user);
+    }
 
     /**
      * Submit a role application using the existing application fields.
@@ -46,11 +56,11 @@ class RoleRequestApplicationService
                 $documents,
                 &$storedDocumentPaths
             ) {
-                $lockedUser = $this->repository->lockUser(
+                $lockedUser = $this->applicationRepository->lockUser(
                     $user->getKey()
                 );
 
-                $role = $this->repository->findRoleByName($roleName);
+                $role = $this->applicationRepository->findRoleByName($roleName);
 
                 if (! $role) {
                     throw ValidationException::withMessages([
@@ -58,27 +68,33 @@ class RoleRequestApplicationService
                     ]);
                 }
 
-                if ($this->repository->hasRole($lockedUser, $roleName)) {
+                if ($this->applicationRepository->hasRole($lockedUser, $roleName)) {
                     throw ValidationException::withMessages([
                         'role' => 'You already have this role.',
                     ]);
                 }
 
-                if ($this->repository->hasPendingApplication($lockedUser)) {
+                if ($this->hasMutuallyExclusiveRole($lockedUser, $roleName)) {
+                    throw ValidationException::withMessages([
+                        'role' => 'This role cannot be held together with your existing role.',
+                    ]);
+                }
+
+                if ($this->applicationRepository->hasPendingApplication($lockedUser)) {
                     throw ValidationException::withMessages([
                         'role' => 'You already have a pending role application.',
                     ]);
                 }
 
-                $application = $this->repository->create([
+                $application = $this->applicationRepository->create([
                     'user_id'           => $lockedUser->getKey(),
                     'requested_role_id' => $role->getKey(),
-                    'status_id'         => $this->repository->statusId('pending'),
+                    'status_id'         => $this->applicationRepository->statusId('pending'),
                     'request_reason'    => $reason,
                 ]);
 
                 if (array_filter($professionalInfo, static fn ($value): bool => $value !== null && $value !== '') !== []) {
-                    $this->repository->createDetail($application, $professionalInfo);
+                    $this->applicationRepository->createDetail($application, $professionalInfo);
                 }
 
                 foreach ($documents as $document) {
@@ -88,7 +104,7 @@ class RoleRequestApplicationService
                         continue;
                     }
 
-                    $savedDocument = $this->repository->createDocument(
+                    $savedDocument = $this->applicationRepository->createDocument(
                         $application,
                         (int) $document['document_type_id'],
                         $file,
@@ -105,7 +121,7 @@ class RoleRequestApplicationService
                 ]);
             });
         } catch (Throwable $exception) {
-            $this->repository->deleteDocumentFiles($storedDocumentPaths);
+            $this->applicationRepository->deleteDocumentFiles($storedDocumentPaths);
 
             throw $exception;
         }
@@ -116,14 +132,14 @@ class RoleRequestApplicationService
      */
     public function availableRoles(): Collection
     {
-        return $this->repository->getAvailableRoles(
+        return $this->applicationRepository->getAvailableRoles(
             config('foundation.roles.approval_required', [])
         );
     }
 
     public function availableDocumentTypes(): Collection
     {
-        return $this->repository->getAvailableDocumentTypes();
+        return $this->applicationRepository->getAvailableDocumentTypes();
     }
 
     /**
@@ -131,7 +147,7 @@ class RoleRequestApplicationService
      */
     public function myApplications(User $user): LengthAwarePaginator
     {
-        return $this->repository->getUserApplications($user);
+        return $this->applicationRepository->getUserApplications($user);
     }
 
     /**
@@ -139,7 +155,7 @@ class RoleRequestApplicationService
      */
     public function pendingApplications(): LengthAwarePaginator
     {
-        return $this->repository->getPendingApplications();
+        return $this->applicationRepository->getPendingApplications();
     }
 
     /**
@@ -155,25 +171,7 @@ class RoleRequestApplicationService
             $reviewer,
             $note
         ) {
-            $applicationSnapshot = $this->repository->findById(
-                $applicationId
-            );
-
-            if (! $applicationSnapshot) {
-                throw ValidationException::withMessages([
-                    'application' => 'Application not found.',
-                ]);
-            }
-
-            $user = $this->repository->lockUser(
-                $applicationSnapshot->user_id
-            );
-
-            $application = $this->repository->findForUpdate(
-                $applicationId
-            );
-
-            $this->ensurePending($application);
+            [$application, $user] = $this->lockPendingApplicationForReview($applicationId);
 
             $role = $application->requestedRole;
 
@@ -183,12 +181,18 @@ class RoleRequestApplicationService
                 ]);
             }
 
-            if (! $this->repository->hasRole($user, $role->name)) {
+            if ($this->hasMutuallyExclusiveRole($user, $role->name)) {
+                throw ValidationException::withMessages([
+                    'application' => 'This role cannot be held together with an existing role.',
+                ]);
+            }
+
+            if (! $this->applicationRepository->hasRole($user, $role->name)) {
                 $user->assignRole($role);
             }
 
-            return $this->repository->updateApplication($application, [
-                'status_id'   => $this->repository->statusId('approved'),
+            return $this->applicationRepository->updateApplication($application, [
+                'status_id'   => $this->applicationRepository->statusId('approved'),
                 'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => now(),
                 'review_note' => $note,
@@ -209,33 +213,35 @@ class RoleRequestApplicationService
             $reviewer,
             $note
         ) {
-            $applicationSnapshot = $this->repository->findById(
-                $applicationId
-            );
+            [$application] = $this->lockPendingApplicationForReview($applicationId);
 
-            if (! $applicationSnapshot) {
-                throw ValidationException::withMessages([
-                    'application' => 'Application not found.',
-                ]);
-            }
-
-            $this->repository->lockUser(
-                $applicationSnapshot->user_id
-            );
-
-            $application = $this->repository->findForUpdate(
-                $applicationId
-            );
-
-            $this->ensurePending($application);
-
-            return $this->repository->updateApplication($application, [
-                'status_id'   => $this->repository->statusId('rejected'),
+            return $this->applicationRepository->updateApplication($application, [
+                'status_id'   => $this->applicationRepository->statusId('rejected'),
                 'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => now(),
                 'review_note' => $note,
             ]);
         });
+    }
+
+    /**
+     * @return array{RoleRequestApplication, User}
+     */
+    private function lockPendingApplicationForReview(int $applicationId): array
+    {
+        $snapshot = $this->applicationRepository->findById($applicationId);
+
+        if (! $snapshot) {
+            throw ValidationException::withMessages([
+                'application' => 'Application not found.',
+            ]);
+        }
+
+        $user = $this->applicationRepository->lockUser($snapshot->user_id);
+        $application = $this->applicationRepository->findForUpdate($applicationId);
+        $this->ensurePending($application);
+
+        return [$application, $user];
     }
 
     /**
@@ -246,11 +252,30 @@ class RoleRequestApplicationService
     ): void {
         if (
             $application->status_id !==
-            $this->repository->statusId('pending')
+            $this->applicationRepository->statusId('pending')
         ) {
             throw ValidationException::withMessages([
                 'application' => 'This application has already been reviewed.',
             ]);
         }
+    }
+
+    private function hasMutuallyExclusiveRole(User $user, string $roleName): bool
+    {
+        $groups = config('foundation.roles.mutually_exclusive', []);
+
+        foreach ($groups as $group) {
+            if (! is_array($group) || ! in_array($roleName, $group, true)) {
+                continue;
+            }
+
+            foreach ($group as $existingRole) {
+                if ($existingRole !== $roleName && $this->applicationRepository->hasRole($user, $existingRole)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

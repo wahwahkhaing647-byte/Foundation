@@ -3,6 +3,10 @@
 @section('title', 'Financial Assistance Application')
 
 @section('content')
+@inject('currency', 'App\Services\CurrencyService')
+@php($application = $application ?? $data)
+@php($canReview = auth()->user()->can('review assistance applications'))
+@php($canEdit = auth()->user()->can('update', $application))
 <section class="bg-[#f5f8f6] py-10 sm:py-14">
     <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <a href="{{ $canReview ? route('financial-assistance-applications.review') : route('financial-assistance-applications.index') }}"
@@ -30,7 +34,7 @@
                     ])>{{ $application->status?->label ?? 'Unknown' }}</span>
                     @if ($canEdit)
                     <a href="{{ route('financial-assistance-applications.edit', $application) }}"
-                        class="inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-800 px-4 py-2 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-50">
+                        class="btn-secondary">
                         Edit application
                     </a>
                     @endif
@@ -100,7 +104,7 @@
                     <label for="approval_note" class="block text-sm font-semibold text-slate-700">Approval note <span class="font-normal text-slate-500">(optional)</span></label>
                     <textarea id="approval_note" name="review_note" rows="3" maxlength="2000" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('review_note') }}</textarea>
                     @error('review_note')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
-                    <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#1F4730] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#163923]">Approve application</button>
+                    <x-primary-button type="submit">Approve application</x-primary-button>
                 </form>
                 <form method="POST" action="{{ route('financial-assistance-applications.reject', $application) }}" class="space-y-3">
                     @csrf
@@ -108,7 +112,7 @@
                     <label for="rejection_note" class="block text-sm font-semibold text-slate-700">Reason for rejection <span class="text-rose-600">*</span></label>
                     <textarea id="rejection_note" name="review_note" rows="3" minlength="5" maxlength="2000" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-rose-600 focus:ring-4 focus:ring-rose-900/10">{{ old('review_note') }}</textarea>
                     @error('review_note')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
-                    <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50">Reject application</button>
+                    <x-danger-button type="submit">Reject application</x-danger-button>
                 </form>
             </div>
             @endif

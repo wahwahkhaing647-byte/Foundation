@@ -4,13 +4,8 @@
 
 @section('content')
 @php
-$donationsOpen = $project->donationAvailability?->key === 'active';
-$today = today();
-$applicationsOpen = $project->applicationAvailability?->key === 'active'
-&& $project->applicationAvailability?->is_active
-&& $project->applicationAvailability?->category?->is_active
-&& (! $project->application_start_date || ! $today->lt($project->application_start_date))
-&& (! $project->application_deadline || ! $today->gt($project->application_deadline));
+$donationsOpen = $project->isDonationOpen();
+$applicationsOpen = $project->isApplicationOpen();
 $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applications') ?? false;
 $applyUrl = auth()->guest()
 ? route('financial-assistance-applications.create', ['project' => $project])

@@ -12,12 +12,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-class FinancialAssistanceApplicationService
+class FinancialAssistanceApplicationService extends Common
 {
+    protected FinancialAssistanceApplicationInterface $applicationRepository;
+
     public function __construct(
-        private readonly FinancialAssistanceApplicationInterface $repository,
+        FinancialAssistanceApplicationInterface $repository,
         private readonly Projects $projects
-    ) {}
+    ) {
+        parent::__construct($repository);
+        $this->applicationRepository = $repository;
+    }
 
     public function projectForApplication(int $projectId): Project
     {
@@ -39,8 +44,8 @@ class FinancialAssistanceApplicationService
 
         try {
             return DB::transaction(function () use ($user, $projectId, $data, $documents, &$storedPaths): FinancialAssistanceApplication {
-                $this->repository->lockUser($user->getKey());
-                $project = $this->repository->lockProject($projectId);
+                $this->applicationRepository->lockUser($user->getKey());
+                $project = $this->applicationRepository->lockProject($projectId);
 
                 if (! $this->acceptsApplications($project)) {
                     throw ValidationException::withMessages([
@@ -48,16 +53,16 @@ class FinancialAssistanceApplicationService
                     ]);
                 }
 
-                if ($this->repository->hasUnresolvedApplication($user->getKey(), $projectId)) {
+                if ($this->applicationRepository->hasUnresolvedApplication($user->getKey(), $projectId)) {
                     throw ValidationException::withMessages([
                         'project' => 'You already have an active application for this project.',
                     ]);
                 }
 
-                $application = $this->repository->createApplication([
+                $application = $this->applicationRepository->createApplication([
                     'project_id'          => $projectId,
                     'user_id'             => $user->getKey(),
-                    'status_id'           => $this->repository->statusId('pending'),
+                    'status_id'           => $this->applicationRepository->statusId('pending'),
                     'requested_amount'    => $data['requested_amount'],
                     'contact_phone'       => $data['contact_phone'],
                     'home_address'        => $data['home_address'],
@@ -71,7 +76,7 @@ class FinancialAssistanceApplicationService
                         throw new \InvalidArgumentException('Each supporting document must be an uploaded file.');
                     }
 
-                    $document = $this->repository->createDocument(
+                    $document = $this->applicationRepository->createDocument(
                         $application,
                         $file,
                         $user->getKey()
@@ -79,10 +84,10 @@ class FinancialAssistanceApplicationService
                     $storedPaths[] = $document->file_path;
                 }
 
-                return $this->repository->findById($application->getKey()) ?? throw new \RuntimeException('The submitted assistance application could not be loaded.');
+                return $this->applicationRepository->findById($application->getKey()) ?? throw new \RuntimeException('The submitted assistance application could not be loaded.');
             });
         } catch (Throwable $exception) {
-            $this->repository->deleteDocumentFiles($storedPaths);
+            $this->applicationRepository->deleteDocumentFiles($storedPaths);
 
             throw $exception;
         }
@@ -98,7 +103,7 @@ class FinancialAssistanceApplicationService
 
         try {
             return DB::transaction(function () use ($user, $applicationId, $data, $documents, &$storedPaths): FinancialAssistanceApplication {
-                $application = $this->repository->findForUpdate($applicationId);
+                $application = $this->applicationRepository->findForUpdate($applicationId);
 
                 if ((int) $application->user_id !== (int) $user->getKey()) {
                     throw new AuthorizationException();
@@ -112,7 +117,7 @@ class FinancialAssistanceApplicationService
                     ]);
                 }
 
-                $application = $this->repository->updateApplication($application, [
+                $application = $this->applicationRepository->updateApplication($application, [
                     'requested_amount'    => $data['requested_amount'],
                     'contact_phone'       => $data['contact_phone'],
                     'home_address'        => $data['home_address'],
@@ -126,7 +131,7 @@ class FinancialAssistanceApplicationService
                         throw new \InvalidArgumentException('Each supporting document must be an uploaded file.');
                     }
 
-                    $document = $this->repository->createDocument(
+                    $document = $this->applicationRepository->createDocument(
                         $application,
                         $file,
                         $user->getKey()
@@ -134,10 +139,10 @@ class FinancialAssistanceApplicationService
                     $storedPaths[] = $document->file_path;
                 }
 
-                return $this->repository->findById($applicationId) ?? throw new \RuntimeException('The updated assistance application could not be loaded.');
+                return $this->applicationRepository->findById($applicationId) ?? throw new \RuntimeException('The updated assistance application could not be loaded.');
             });
         } catch (Throwable $exception) {
-            $this->repository->deleteDocumentFiles($storedPaths);
+            $this->applicationRepository->deleteDocumentFiles($storedPaths);
 
             throw $exception;
         }
@@ -145,17 +150,12 @@ class FinancialAssistanceApplicationService
 
     public function userApplications(User $user): LengthAwarePaginator
     {
-        return $this->repository->getUserApplications($user);
+        return $this->applicationRepository->getUserApplications($user);
     }
 
     public function reviewApplications(): LengthAwarePaginator
     {
-        return $this->repository->getReviewApplications();
-    }
-
-    public function find(int $applicationId): ?FinancialAssistanceApplication
-    {
-        return $this->repository->findById($applicationId);
+        return $this->applicationRepository->getReviewApplications();
     }
 
     public function approve(
@@ -163,19 +163,7 @@ class FinancialAssistanceApplicationService
         User $reviewer,
         ?string $reviewNote
     ): FinancialAssistanceApplication {
-        return DB::transaction(function () use ($applicationId, $reviewer, $reviewNote): FinancialAssistanceApplication {
-            $application = $this->repository->findForUpdate($applicationId);
-            $this->ensurePending($application);
-
-            $this->repository->updateApplication($application, [
-                'status_id'   => $this->repository->statusId('approved'),
-                'reviewed_by' => $reviewer->getKey(),
-                'reviewed_at' => now(),
-                'review_note' => $reviewNote,
-            ]);
-
-            return $this->repository->findById($applicationId) ?? throw new \RuntimeException('The reviewed assistance application could not be loaded.');
-        });
+        return $this->reviewApplication($applicationId, $reviewer, 'approved', $reviewNote);
     }
 
     public function reject(
@@ -183,27 +171,34 @@ class FinancialAssistanceApplicationService
         User $reviewer,
         string $reviewNote
     ): FinancialAssistanceApplication {
-        return DB::transaction(function () use ($applicationId, $reviewer, $reviewNote): FinancialAssistanceApplication {
-            $application = $this->repository->findForUpdate($applicationId);
+        return $this->reviewApplication($applicationId, $reviewer, 'rejected', $reviewNote);
+    }
+
+    private function reviewApplication(
+        int $applicationId,
+        User $reviewer,
+        string $status,
+        ?string $reviewNote
+    ): FinancialAssistanceApplication {
+        return DB::transaction(function () use ($applicationId, $reviewer, $status, $reviewNote): FinancialAssistanceApplication {
+            $application = $this->applicationRepository->findForUpdate($applicationId);
             $this->ensurePending($application);
 
-            $this->repository->updateApplication($application, [
-                'status_id'   => $this->repository->statusId('rejected'),
+            $this->applicationRepository->updateApplication($application, [
+                'status_id'   => $this->applicationRepository->statusId($status),
                 'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => now(),
                 'review_note' => $reviewNote,
             ]);
 
-            return $this->repository->findById($applicationId) ?? throw new \RuntimeException('The reviewed assistance application could not be loaded.');
+            return $this->applicationRepository->findById($applicationId) ?? throw new \RuntimeException('The reviewed assistance application could not be loaded.');
         });
     }
 
     private function acceptsApplications(Project $project): bool
     {
-        $today                   = today();
         $status                  = $project->status;
         $categoryStatus          = $project->category?->status;
-        $applicationAvailability = $project->applicationAvailability;
 
         return $status?->key === 'active'
         && $status?->is_active
@@ -211,16 +206,12 @@ class FinancialAssistanceApplicationService
         && $categoryStatus?->key === 'active'
         && $categoryStatus?->is_active
         && $categoryStatus?->category?->is_active
-        && $applicationAvailability?->key === 'active'
-        && $applicationAvailability?->is_active
-        && $applicationAvailability?->category?->is_active
-            && (! $project->application_start_date || ! $today->lt($project->application_start_date))
-            && (! $project->application_deadline || ! $today->gt($project->application_deadline));
+        && $project->isApplicationOpen();
     }
 
     private function ensurePending(FinancialAssistanceApplication $application): void
     {
-        if ($application->status_id !== $this->repository->statusId('pending')) {
+        if ($application->status_id !== $this->applicationRepository->statusId('pending')) {
             throw ValidationException::withMessages([
                 'application' => 'This application has already been reviewed.',
             ]);
