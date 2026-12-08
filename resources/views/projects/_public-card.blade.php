@@ -6,7 +6,6 @@ $cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['ima
 $coverDataUri = $cover?->inlineDataUri();
 $showAvailability = $showAvailability ?? true;
 $showProjectActions = $showProjectActions ?? false;
-$today = today();
 $applicationActionOpen = $project->isApplicationOpen();
 $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applications') ?? false;
 $applyUrl = $showProjectActions
@@ -17,23 +16,68 @@ $applyUrl = $showProjectActions
 @endphp
 
 <article x-data="{ descriptionOpen: false }"
-    class="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
+    @class([
+        'group flex h-full w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md',
+    ])>
     @if ($coverDataUri)
-    <img src="{{ $coverDataUri }}" alt="Cover image for {{ $project->name }}"
-        loading="lazy" class="h-40 w-full shrink-0 object-cover bg-emerald-50">
+    <div @class(['relative w-full shrink-0 overflow-hidden bg-emerald-50', 'h-28' => $showProjectActions, 'h-40' => ! $showProjectActions])>
+        <img src="{{ $coverDataUri }}" alt="Cover image for {{ $project->name }}" loading="lazy"
+            class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]">
+        @if ($showProjectActions)
+            <span @class([
+                'absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold shadow-sm ring-1 ring-black/5',
+                'bg-emerald-50/95 text-emerald-900' => $applicationsOpen,
+                'bg-white/95 text-slate-600' => ! $applicationsOpen,
+            ])>
+                <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $applicationsOpen, 'bg-slate-400' => ! $applicationsOpen])></span>
+                {{ $applicationsOpen ? 'Open' : 'Closed' }}
+            </span>
+        @endif
+    </div>
     @else
-    <div class="flex h-40 w-full shrink-0 items-center justify-center bg-emerald-50 text-emerald-800"
-        aria-hidden="true">
-        <x-icon name="layers" class="h-12 w-12 opacity-60" />
+    <div @class(['relative flex w-full shrink-0 items-center justify-center bg-emerald-50 text-emerald-800', 'h-28' => $showProjectActions, 'h-40' => ! $showProjectActions]) aria-hidden="true">
+        <x-icon name="layers" class="h-10 w-10 opacity-50" />
+        @if ($showProjectActions)
+            <span @class([
+                'absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold shadow-sm ring-1 ring-black/5',
+                'bg-emerald-50/95 text-emerald-900' => $applicationsOpen,
+                'bg-white/95 text-slate-600' => ! $applicationsOpen,
+            ])>
+                <span @class(['h-1.5 w-1.5 rounded-full', 'bg-emerald-500' => $applicationsOpen, 'bg-slate-400' => ! $applicationsOpen])></span>
+                {{ $applicationsOpen ? 'Open' : 'Closed' }}
+            </span>
+        @endif
     </div>
     @endif
 
-    <div class="flex min-h-0 flex-1 flex-col p-4">
-        <h3 class="h-12 line-clamp-2 text-lg font-bold leading-snug text-slate-900">
+    <div @class([
+        'flex min-h-0 min-w-0 flex-1 flex-col',
+        'p-2.5' => $showProjectActions,
+        'p-4' => ! $showProjectActions,
+    ])>
+        <div class="flex items-start justify-between gap-2">
+        <h3 @class([
+            'line-clamp-2 text-xs font-bold leading-4 text-slate-900 transition-colors group-hover:text-emerald-900',
+            'min-h-12' => ! $showProjectActions,
+        ])>
             {{ $project->name }}
         </h3>
+        @if ($showProjectActions)
+            <a href="{{ route('public.projects.show', ['id' => $project->id]) }}"
+                class="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[10px] font-semibold text-slate-700 transition hover:border-emerald-700 hover:text-emerald-800">
+                Details <x-icon name="arrow-right" class="h-3 w-3" />
+            </a>
+        @endif
+        </div>
 
-        <p class="mt-2 h-10 line-clamp-2 text-sm leading-5 text-slate-600">
+        @if ($showProjectActions && $project->category?->name)
+            <p class="mt-0.5 truncate text-[10px] font-medium text-slate-500">{{ $project->category->name }}</p>
+        @endif
+
+        <p @class([
+            'mt-1 line-clamp-3 text-[10px] leading-[1.35] text-slate-600',
+            'min-h-10' => ! $showProjectActions,
+        ])>
             {{ $projectDescription }}
         </p>
 
@@ -70,21 +114,25 @@ $applyUrl = $showProjectActions
         </div>
         @endif
 
-        <div class="mt-auto flex flex-col border-t border-emerald-100 pt-3">
+        <div @class([
+            'mt-auto flex flex-col border-t border-emerald-100',
+            'pt-1.5' => $showProjectActions,
+            'pt-3' => ! $showProjectActions,
+        ])>
             @if ($showProjectActions)
                 <div class="grid grid-cols-2 gap-2">
                     <button
                         type="button"
                         disabled
                         title="{{ $donationsOpen ? 'Donation checkout is not configured' : 'Donations are closed' }}"
-                        class="inline-flex min-h-10 items-center justify-center rounded-lg border border-emerald-800 px-3 py-2 text-sm font-semibold text-emerald-900 opacity-60"
+                        class="inline-flex min-h-8 items-center justify-center rounded-lg bg-emerald-900 px-2 py-1 text-[11px] font-semibold text-white opacity-70 transition hover:bg-emerald-800 sm:text-xs"
                     >
                         Donate
                     </button>
                     @if ($applyUrl)
                         <a
                             href="{{ $applyUrl }}"
-                            class="inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-900 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                            class="inline-flex min-h-8 items-center justify-center rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-900 transition hover:bg-emerald-200 sm:text-xs"
                         >
                             Apply
                         </a>
@@ -93,7 +141,7 @@ $applyUrl = $showProjectActions
                             type="button"
                             disabled
                             title="{{ $applicationActionOpen ? 'Your account cannot submit assistance applications' : 'Applications are closed' }}"
-                            class="inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-900 px-3 py-2 text-sm font-semibold text-white opacity-50"
+                            class="inline-flex min-h-8 items-center justify-center rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-900 opacity-60 sm:text-xs"
                         >
                             Apply
                         </button>
@@ -101,7 +149,7 @@ $applyUrl = $showProjectActions
                 </div>
             @endif
 
-            <div class="{{ $showProjectActions ? 'mt-2 flex justify-end' : 'flex justify-end' }}">
+            <div class="{{ $showProjectActions ? 'hidden' : 'flex justify-end' }}">
                 <a href="{{ route('public.projects.show', ['id' => $project->id]) }}"
                     class="inline-flex items-center gap-2 text-sm font-bold text-emerald-900 transition hover:gap-3 hover:text-emerald-700">
                     View Details

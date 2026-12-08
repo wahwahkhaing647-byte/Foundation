@@ -7,9 +7,9 @@
     'actionLabel' => null,
     'actionIcon' => 'plus',
 ])
-<section {{ $attributes->class(['mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center']) }}>
+<section {{ $attributes->class(['mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center']) }}>
     <div class="min-w-0">
-        <h2 class="text-lg font-semibold tracking-tight text-slate-900">{{ $title }}</h2>
+        <h2 class="text-xl font-bold tracking-tight text-[var(--brand-ink)]">{{ $title }}</h2>
         @if ($description)
             <p class="mt-1 text-sm text-slate-500">{{ $description }}</p>
         @endif

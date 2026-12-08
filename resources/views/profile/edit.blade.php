@@ -1,29 +1,55 @@
-@extends(($roleDashboard ?? false) ? 'layouts.app' : 'layouts.public')
+@extends(($roleDashboard ?? false) && ($activeRole?->name ?? null) !== 'user' ? 'layouts.app' : 'layouts.public')
 
 @section('title', 'My profile')
 
 @section('content')
-<section class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-    <div class="mb-7">
-        <p class="text-sm font-medium text-indigo-600">Account settings</p>
-        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">My profile</h1>
-        <p class="mt-2 text-sm text-slate-500">View and update your personal information and security settings.</p>
+<style>
+    @keyframes profile-rise-in {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes profile-avatar-in {
+        from { opacity: 0; transform: scale(.88); }
+        to { opacity: 1; transform: scale(1); }
+    }
+    .profile-rise-in { animation: profile-rise-in .45s cubic-bezier(.2,.7,.25,1) both; }
+    .profile-delay-1 { animation-delay: .06s; }
+    .profile-delay-2 { animation-delay: .12s; }
+    .profile-delay-3 { animation-delay: .18s; }
+    .profile-avatar-in { animation: profile-avatar-in .4s cubic-bezier(.2,.7,.25,1) both; }
+    .profile-settings-grid > * { animation: profile-rise-in .45s cubic-bezier(.2,.7,.25,1) both; }
+    .profile-settings-grid > :nth-child(2) { animation-delay: .06s; }
+    .profile-settings-grid > :nth-child(3) { animation-delay: .12s; }
+    .profile-settings-grid > :nth-child(4) { animation-delay: .18s; }
+    @media (prefers-reduced-motion: reduce) {
+        .profile-rise-in, .profile-avatar-in, .profile-settings-grid > * {
+            animation: none !important;
+        }
+    }
+</style>
+<section class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <div class="profile-rise-in mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Account settings</p>
+            <h1 class="mt-1 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">My profile</h1>
+        </div>
+        <p class="text-xs text-slate-500">Manage your personal information and account security.</p>
     </div>
 
     @if (session('status') === 'profile-image-updated')
-        <div role="status" class="mb-6 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div role="status" class="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
             <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />
             <p>Profile image updated successfully.</p>
         </div>
     @elseif (session('status') === 'profile-image-removed')
-        <div role="status" class="mb-6 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div role="status" class="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
             <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />
             <p>Profile image removed successfully.</p>
         </div>
     @endif
 
-    <div class="mb-6 surface-card p-5 sm:p-6">
-        <div class="flex flex-wrap items-center gap-4" x-data="{ preview: null }">
+    <div class="profile-rise-in profile-delay-1 mb-4 surface-card p-4 transition-shadow duration-300 hover:shadow-md sm:p-5">
+        <div class="flex flex-wrap items-center gap-3" x-data="{ preview: null }">
             @php
                 $profileMedia = $user->profileImage();
                 $imageVersion = $profileMedia ? sha1($profileMedia->url) : null;
@@ -33,17 +59,17 @@
                 <img
                     src="{{ route('profile.image', ['user' => $user]) }}?v={{ $imageVersion }}"
                     alt="{{ $user->name }}"
-                    class="h-16 w-16 rounded-full object-cover ring-4 ring-slate-100"
+                    class="profile-avatar-in h-12 w-12 rounded-full object-cover ring-2 ring-emerald-100"
                 >
             @else
-                <span class="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-50 text-xl font-semibold text-indigo-700">
+                <span class="profile-avatar-in flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-lg font-semibold text-emerald-800">
                     {{ strtoupper(substr($user->name ?: $user->email, 0, 1)) }}
                 </span>
             @endif
             <div class="min-w-0 flex-1">
                 <h2 class="truncate text-base font-semibold text-slate-900">{{ $user->name }}</h2>
                 <p class="truncate text-sm text-slate-500">{{ $user->email }}</p>
-                <form method="POST" action="{{ ($roleDashboard ?? false) ? route('role.profile.image.update', ['roleSlug' => $roleSlugs[$activeRole->id]]) : route('profile.image.update') }}" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-2">
+                <form method="POST" action="{{ ($roleDashboard ?? false) ? route('role.profile.image.update', ['roleSlug' => $roleSlugs[$activeRole->id]]) : route('profile.image.update') }}" enctype="multipart/form-data" class="mt-2 flex flex-wrap items-center gap-2">
                     @csrf
                     <label class="btn-secondary cursor-pointer px-3">
                         <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="preview = URL.createObjectURL($event.target.files[0]); $el.closest('form').submit()">
@@ -68,7 +94,7 @@
             </span>
         </div>
         @if ($user->roles->isNotEmpty())
-            <div class="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
                 @foreach ($user->roles as $role)
                     <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{{ \Illuminate\Support\Str::headline($role->name) }}</span>
                 @endforeach
@@ -78,7 +104,7 @@
 
 
     {{-- Saved addresses --}}
-    <section class="surface-card mb-6 p-5 sm:p-6"
+    <section class="profile-rise-in profile-delay-2 surface-card mb-4 p-4 transition-shadow duration-300 hover:shadow-md sm:p-5"
              x-data="{ addressFormOpen: {{ (old('_address_form') || request()->filled('edit_address')) ? 'true' : 'false' }} }">
 
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -96,9 +122,9 @@
             </button>
         </div>
 
-        <div class="mt-5 space-y-3">
+        <div class="mt-3 space-y-2">
             @forelse ($addresses as $savedAddress)
-                <div class="rounded-lg border border-slate-200 p-4">
+                <div class="rounded-lg border border-slate-200 p-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="font-medium text-slate-900">
                             {{ $savedAddress->building_name ?: 'Saved address' }}
@@ -120,7 +146,7 @@
                         </div>
                     </div>
 
-                    <p class="mt-2 text-sm leading-6 text-slate-600">
+                    <p class="mt-1.5 text-sm leading-5 text-slate-600">
                         {{ collect([
                             $savedAddress->address_line_1,
                             $savedAddress->address_line_2,
@@ -141,7 +167,7 @@
                     @endif
                 </div>
             @empty
-                <div class="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center">
+                <div class="rounded-lg border border-dashed border-slate-300 px-4 py-4 text-center">
                     <p class="text-sm font-medium text-slate-700">
                         No saved addresses yet.
                     </p>
@@ -153,8 +179,8 @@
         </div>
 
         {{-- Inline address creation / editing form --}}
-        <div id="address-form" x-cloak x-show="addressFormOpen" x-transition class="mt-5">
-            <div class="mb-4">
+        <div id="address-form" x-cloak x-show="addressFormOpen" x-transition class="mt-4">
+            <div class="mb-3">
                 <h3 class="text-sm font-semibold text-slate-900">
                     {{ $address->exists ? 'Edit your address' : 'Create your address' }}
                 </h3>
@@ -181,7 +207,7 @@
                     'locationOptions' => $locationOptions,
                 ])
 
-                <div class="mt-4 flex justify-end gap-3">
+                <div class="mt-3 flex justify-end gap-2">
                     <a href="{{ request()->url() }}" class="btn-secondary">
                         Cancel
                     </a>
@@ -195,12 +221,12 @@
 
     </section>
 
-    <div class="space-y-5">
-        <section class="surface-card p-5 sm:p-6">
+    <div class="profile-settings-grid grid gap-4 lg:grid-cols-2">
+        <section class="surface-card p-4 sm:p-5">
             @include('profile.partials.update-profile-information-form', ['user' => $user])
         </section>
-        <section class="surface-card p-5 sm:p-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
+        <section class="surface-card p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="text-sm font-semibold text-slate-900">Two-factor authentication</p>
                     <p class="mt-1 text-sm leading-6 text-slate-500">
@@ -212,10 +238,10 @@
                 </a>
             </div>
         </section>
-        <section class="surface-card p-5 sm:p-6">
+        <section class="surface-card p-4 sm:p-5">
             @include('profile.partials.update-password-form')
         </section>
-        <section class="surface-card border-rose-200 p-5 sm:p-6">
+        <section class="surface-card border-rose-200 p-4 sm:p-5 lg:col-span-2">
             @include('profile.partials.delete-user-form')
         </section>
     </div>

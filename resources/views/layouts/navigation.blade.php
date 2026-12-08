@@ -26,8 +26,10 @@
                 ])>
                 Projects
             </a>
-            <a href="{{ route('home') }}#how-it-works"
-                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-950">
+            <a href="{{ route('public.about') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
+                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.about'),
+                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => ! request()->routeIs('public.about'),
+                ])>
                 About
             </a>
 
@@ -113,7 +115,7 @@
                 class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 Projects
             </a>
-            <a href="{{ route('home') }}#how-it-works" @click="mobileMenuOpen = false"
+            <a href="{{ route('public.about') }}" @click="mobileMenuOpen = false"
                 class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 About
             </a>

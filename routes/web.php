@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', PublicHomeController::class)->name('home');
+Route::view('/about', 'pages.about')->name('public.about');
 // Join Our Team
 Route::view('/join-our-team', 'pages.join-our-team')
     ->name('join-our-team');

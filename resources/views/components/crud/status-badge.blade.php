@@ -1,6 +1,6 @@
 @props(['active' => false, 'activeLabel' => 'Active', 'inactiveLabel' => 'Inactive'])
 @if ($active)
-    <span {{ $attributes->class(['inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700']) }}>
+    <span {{ $attributes->class(['inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#166534]']) }}>
         <span class="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>{{ $activeLabel }}
     </span>
 @else
