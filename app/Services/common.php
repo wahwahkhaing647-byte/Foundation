@@ -79,15 +79,15 @@ abstract class Common
 
     public function delete(int $id): bool
     {
-
         $model = $this->repository->findById($id);
-        // dd($model);
 
-        if (method_exists($model, 'media')) {
+        $deleted = $this->repository->delete($id);
+
+        if ($deleted && method_exists($model, 'media')) {
             $this->deleteMedia($model);
         }
 
-        return $this->repository->delete($id);
+        return $deleted;
     }
 
     public function getRelations(): array

@@ -28,6 +28,7 @@ class ProjectPolicy
 
     public function delete(User $user, Project $project): bool
     {
-        return $user->can('manage projects');
+        return $user->can('manage projects')
+            && ! $project->financialAssistanceApplications()->exists();
     }
 }

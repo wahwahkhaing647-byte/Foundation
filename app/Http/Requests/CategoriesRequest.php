@@ -62,10 +62,7 @@ class CategoriesRequest extends FormRequest
             'status_id'   => [
                 'required',
                 'integer',
-                MasterDataItemRule::inCategory(
-                    'category-status',
-                    ['active', 'inactive']
-                ),
+                MasterDataItemRule::inCategory('category-status'),
             ],
         ];
     }

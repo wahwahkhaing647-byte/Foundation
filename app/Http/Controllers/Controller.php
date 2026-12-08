@@ -38,14 +38,14 @@ abstract class Controller
 
         $this->authorize('create', $model::class);
 
-        $dropdowns = $this->buildDropdownData();
+        $dropdowns = $this->buildFormData();
 
         return view($this->getBladePath(), $dropdowns);
     }
 
     public function editPage($id = null)
     {
-        $id = $id ?? request()->route('id');
+        $id = request()->route('id') ?? $id;
 
         abort_if($id === null, 404);
 
@@ -55,12 +55,19 @@ abstract class Controller
 
         $this->authorize('update', $model);
 
-        $dropdowns = $this->buildDropdownData();
+        $dropdowns = $this->buildFormData($model);
 
         return view(
             $this->getBladePath(),
             array_merge(['data' => $model], $dropdowns)
         );
+    }
+
+    protected function buildFormData(?Model $model = null): array
+    {
+        return method_exists($this->service, 'getFormData')
+            ? $this->service->getFormData($model)
+            : $this->buildDropdownData();
     }
 
     public function index()
@@ -71,13 +78,17 @@ abstract class Controller
 
         $role = current_role() ?? 'guest';
         $page = request()->get('page', 1);
+        $filters = request()->query();
+        unset($filters['page']);
 
-        $items = $this->rememberCache(
-            $modelClass,
-            fn() => $this->service->allByRole($role),
-            $role . '_page_' . $page,
-            60
-        );
+        $items = method_exists($this->service, 'search') && $filters !== []
+            ? $this->service->search($filters)
+            : $this->rememberCache(
+                $modelClass,
+                fn() => $this->service->allByRole($role),
+                $role . '_page_' . $page,
+                60
+            );
 
         $extraData = method_exists($this->service, 'getIndexData')
             ? $this->service->getIndexData()
@@ -90,13 +101,26 @@ abstract class Controller
             $extraData
         );
 
-        return $this->isApiRequest()
-            ? $this->apiResponse($viewData)
-            : view($this->getBladePath(), $viewData);
+        if ($this->isApiRequest()) {
+            return $this->apiResponse($viewData);
+        }
+
+        $view = $this->getBladePath();
+
+        if (request()->ajax()) {
+            $resultsView = preg_replace('/\.index$/', '.partials.results', $view);
+
+            if ($resultsView !== $view && view()->exists($resultsView)) {
+                return response()->view($resultsView, $viewData);
+            }
+        }
+
+        return view($view, $viewData);
     }
 
     public function show($id)
     {
+        $id = request()->route('id') ?? $id;
         $model = $this->fetchResource($id);
 
         $this->authorize('view', $model);
@@ -175,7 +199,8 @@ abstract class Controller
     }
 
     public function destroy($id = null)
-    {$id = $id ?? request()->route('id');
+    {
+        $id = request()->route('id') ?? $id;
 
         abort_if($id === null || ! is_numeric($id), 404);
 
@@ -197,7 +222,8 @@ abstract class Controller
 
         return $this->isApiRequest()
             ? $this->apiResponse([], 200, $successMessage)
-            : $this->generateResponse([], $successMessage);}
+            : $this->generateResponse([], $successMessage);
+    }
 
     protected function formatModelData($items)
     {

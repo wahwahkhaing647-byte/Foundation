@@ -21,7 +21,6 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
     {
         $query = $this->model->newQuery();
         $this->applyDefaultSelects($query);
-        $query->addSelect('projects.created_at');
 
         if (filled($filters['search'] ?? null)) {
             $search = trim($filters['search']);

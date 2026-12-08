@@ -1,9 +1,11 @@
 <?php
 namespace App\Models;
 
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Str;
 
 class Project extends BaseModel
 {
@@ -34,13 +36,19 @@ class Project extends BaseModel
         'created_by'             => 'integer',
     ];
 
-    public function defaultSelectColumns(): array
+    protected static function booted(): void
     {
-        return array_values(array_unique([
-             ...parent::defaultSelectColumns(),
-            'created_at',
-            'updated_at',
-        ]));
+        parent::booted();
+
+        static::creating(static function (Project $project): void {
+            if (blank($project->project_code)) {
+                $project->project_code = 'PRJ-' . Str::upper(Str::random(12));
+            }
+
+            if ($project->created_by === null && Auth::check()) {
+                $project->created_by = Auth::id();
+            }
+        });
     }
 
     public function category(): BelongsTo
@@ -70,7 +78,7 @@ class Project extends BaseModel
             && ($this->application_deadline === null
             || $today->lte($this->application_deadline));
     }
-    public function createdBy(): BelongsTo
+    public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }

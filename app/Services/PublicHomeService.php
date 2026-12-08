@@ -52,7 +52,8 @@ class PublicHomeService
     public function categoryImage(int $categoryId): ?Media
     {
         return $this->categories
-            ->findActiveForPublicHome($categoryId)
+            ->activeForPublicHome()
+            ->firstWhere('id', $categoryId)
             ?->media
             ->first(static fn (Media $media): bool => in_array(
                 $media->mime_type,

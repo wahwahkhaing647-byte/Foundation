@@ -12,18 +12,26 @@
                 placeholder="e.g. Education support" :is-required="true" maxlength="100" autocomplete="off" />
             <x-crud.field name="description" label="Description" type="textarea" :value="$category->description ?? ''"
                 placeholder="Describe the projects that belong in this category." rows="5" maxlength="2000" />
-            <div class="space-y-2">
-                <label for="image" class="field-label">Category image <span
-                        class="font-normal text-slate-400">(optional)</span></label>
-                @if (isset($category))
-                <p class="text-sm text-slate-600">Leave blank to keep the current image, or choose a new image to
-                    replace it.</p>
-                @endif
-                <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
-                    class="input-control file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-emerald-800">
-                <p class="text-xs text-slate-500">JPEG, PNG, or WebP. Maximum file size: 2 MB.</p>
-                <x-input-error :messages="$errors->get('image')" />
-            </div>
+            @php
+                $currentCategoryImage = isset($category)
+                    ? $category->media->first(
+                        fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)
+                    )
+                    : null;
+            @endphp
+            <x-crud.image-upload
+                name="image"
+                label="Category image (optional)"
+                :current-filename="$currentCategoryImage?->original_filename ?? ($currentCategoryImage ? 'Uploaded image' : null)"
+                :preview-url="$currentCategoryImage ? route('categories.image', ['id' => $category->id, 'v' => $currentCategoryImage->cacheVersion()]) : null"
+                hint="JPEG, PNG, or WebP. Maximum file size: 2 MB."
+            />
+            @if (isset($category))
+                <p class="text-sm text-slate-600">Leave blank to keep the current image, or choose a new image to replace it.</p>
+                <p class="text-xs text-slate-500">
+                    Created date: {{ $category->created_at?->format('M j, Y g:i A') ?? '—' }}
+                </p>
+            @endif
             <x-crud.select-field name="status_id" label="Status" :options="$statusDropdown"
                 :value="$category->status_id ?? ''" label-field="label" placeholder="Select category status"
                 :required="true"

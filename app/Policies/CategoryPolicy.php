@@ -28,6 +28,7 @@ class CategoryPolicy
 
     public function delete(User $user, Category $category): bool
     {
-        return $user->can('manage categories');
+        return $user->can('manage categories')
+            && ! $category->projects()->exists();
     }
 }

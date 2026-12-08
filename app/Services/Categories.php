@@ -2,26 +2,30 @@
 namespace App\Services;
 
 use App\Contracts\CategoryInterface;
-use App\Models\Category;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 class Categories extends Common
 {
     public function __construct(
-        private readonly CategoryInterface $categoryRepository
+        private readonly CategoryInterface $categoryRepository,
+        private readonly MasterDataItems $masterDataItems
     ) {
         parent::__construct($categoryRepository);
     }
 
-    public function findById(int $categoryId): Category
+    /**
+     * Search and filter categories.
+     */
+    public function search(array $filters): LengthAwarePaginator
     {
-        return $this->categoryRepository->findByIdWithProjectCount($categoryId);
+        return $this->categoryRepository->search($filters);
     }
 
     public function getIndexData(): array
     {
         return [
-            'statuses' => $this->categoryRepository->statusesForFilter(),
+            'statuses' => $this->statusOptions(),
             'filters'  => [
                 'search'    => request()->query('search'),
                 'status_id' => request()->query('status_id'),
@@ -31,16 +35,14 @@ class Categories extends Common
 
     public function statusOptions(): Collection
     {
-        return $this->categoryRepository->statusesForFilter();
+        return $this->masterDataItems->optionsForCategory('category-status');
     }
 
+    /**
+     * Retrieve active categories for the public home page.
+     */
     public function activeForPublicHome(): Collection
     {
         return $this->categoryRepository->activeForPublicHome();
-    }
-
-    public function findActiveForPublicHome(int $categoryId): ?Category
-    {
-        return $this->categoryRepository->findActiveForPublicHome($categoryId);
     }
 }

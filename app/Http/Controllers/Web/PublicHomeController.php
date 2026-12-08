@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Media;
 use App\Services\PublicHomeService;
 use Illuminate\Http\RedirectResponse;
@@ -26,9 +27,24 @@ class PublicHomeController extends Controller
         return view('home', $home->pageData());
     }
 
-    public function categoryImage(int $id, PublicHomeService $home): StreamedResponse
+    public function categoryImage(int $id, PublicHomeService $home, Request $request): StreamedResponse
     {
         $media = $home->categoryImage($id);
+
+        if (! $media && $request->user()?->can('view categories')) {
+            $category = Category::query()->with('media')->find($id);
+
+            if ($category) {
+                $this->authorize('view', $category);
+                $media = $category->media->first(
+                    static fn (Media $media): bool => in_array(
+                        $media->mime_type,
+                        ['image/jpeg', 'image/png', 'image/webp'],
+                        true
+                    )
+                );
+            }
+        }
 
         abort_unless($media && Storage::disk('private')->exists($media->url), 404);
 

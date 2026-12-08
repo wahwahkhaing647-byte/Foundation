@@ -29,4 +29,9 @@ class Media extends BaseModel
     {
         return $this->morphTo();
     }
+
+    public function cacheVersion(): string
+    {
+        return hash('sha256', $this->url);
+    }
 }

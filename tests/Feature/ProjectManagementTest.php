@@ -30,6 +30,8 @@ class ProjectManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.categories.index', ['roleSlug' => $roleSlug]))
             ->assertOk()
+            ->assertSee('data-live-search', false)
+            ->assertSee('data-live-input', false)
             ->assertSee('Education')
             ->assertSee('Health');
 
@@ -42,6 +44,16 @@ class ProjectManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Education')
             ->assertDontSee('Health');
+
+        $this->actingAs($user)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('role.categories.index', [
+                'roleSlug' => $roleSlug,
+                'search'   => 'H',
+            ]))
+            ->assertOk()
+            ->assertSee('Health')
+            ->assertDontSee('Education');
 
         $this->actingAs($user)
             ->get(route('role.categories.create', ['roleSlug' => $roleSlug]))
@@ -76,8 +88,7 @@ class ProjectManagementTest extends TestCase
                 'roleSlug' => $roleSlug,
                 'id'       => $category->id,
             ]))
-            ->assertRedirect(route('role.categories.index', ['roleSlug' => $roleSlug]))
-            ->assertSessionHasErrors('category');
+            ->assertForbidden();
 
         $this->assertDatabaseHas('categories', ['id' => $category->id]);
 
@@ -87,6 +98,43 @@ class ProjectManagementTest extends TestCase
         ]))->assertRedirect(route('role.categories.index', ['roleSlug' => $roleSlug]));
 
         $this->assertDatabaseMissing('categories', ['id' => $otherCategory->id]);
+    }
+
+    public function test_role_prefixed_category_edit_and_delete_use_the_category_id(): void
+    {
+        [$user, $roleSlug] = $this->projectManager();
+        [$active, $inactive] = $this->statusItems();
+        $category = $this->category($user, $active, 'Editable category');
+        $protectedCategory = $this->category($user, $inactive, 'Protected category');
+
+        $this->actingAs($user)
+            ->get(route('role.categories.edit', [
+                'roleSlug' => $roleSlug,
+                'id'       => $category->id,
+            ]))
+            ->assertOk()
+            ->assertSee('Edit category')
+            ->assertSee($category->name);
+
+        Project::query()->create(
+            $this->projectData($user, $protectedCategory, $active, $inactive)
+        );
+
+        $this->from(route('role.categories.index', ['roleSlug' => $roleSlug]))
+            ->delete(route('role.categories.destroy', [
+                'roleSlug' => $roleSlug,
+                'id'       => $protectedCategory->id,
+            ]))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('categories', ['id' => $protectedCategory->id]);
+
+        $this->delete(route('role.categories.destroy', [
+            'roleSlug' => $roleSlug,
+            'id'       => $category->id,
+        ]))->assertRedirect(route('role.categories.index', ['roleSlug' => $roleSlug]));
+
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
     }
 
     public function test_category_image_can_be_uploaded_and_replaced(): void
@@ -111,11 +159,34 @@ class ProjectManagementTest extends TestCase
         $category      = Category::query()->where('name', 'Education')->firstOrFail();
         $this->assertSame($user->id, $category->created_by);
         $existingMedia = $category->media()->firstOrFail();
+        $existingImageUrl = route('categories.image', [
+            'id' => $category->id,
+            'v'  => $existingMedia->cacheVersion(),
+        ]);
         Storage::disk('private')->assertExists($existingMedia->url);
+
+        $this->actingAs($user)
+            ->get(route('role.categories.index', ['roleSlug' => $roleSlug]))
+            ->assertOk()
+            ->assertSee($category->created_at->format('M j, Y'))
+            ->assertSee($existingImageUrl, false);
+
+        $this->get(route('role.categories.edit', [
+            'roleSlug' => $roleSlug,
+            'id'       => $category->id,
+        ]))
+            ->assertOk()
+            ->assertSee($category->created_at->format('M j, Y g:i A'))
+            ->assertSee('category-cover.png')
+            ->assertDontSee('No file chosen');
+
+        $this->get(route('categories.image', ['id' => $category->id]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee(route('categories.image', ['id' => $category->id]), false);
+            ->assertSee($existingImageUrl, false);
 
         $this->get(route('categories.image', ['id' => $category->id]))
             ->assertOk()
@@ -133,9 +204,40 @@ class ProjectManagementTest extends TestCase
 
         $replacement = $category->fresh()->media()->firstOrFail();
         $this->assertNotSame($existingMedia->url, $replacement->url);
+        $replacementImageUrl = route('categories.image', [
+            'id' => $category->id,
+            'v'  => $replacement->cacheVersion(),
+        ]);
+        $this->assertNotSame($existingImageUrl, $replacementImageUrl);
         $this->assertSame(1, $category->fresh()->media()->count());
         Storage::disk('private')->assertMissing($existingMedia->url);
         Storage::disk('private')->assertExists($replacement->url);
+
+        $this->get(route('role.categories.edit', [
+            'roleSlug' => $roleSlug,
+            'id'       => $category->id,
+        ]))
+            ->assertOk()
+            ->assertSee('replacement-cover.png')
+            ->assertDontSee('No file chosen');
+
+        $this->actingAs($user)
+            ->get(route('role.categories.index', ['roleSlug' => $roleSlug]))
+            ->assertOk()
+            ->assertSee($replacementImageUrl, false)
+            ->assertDontSee($existingImageUrl, false);
+
+        $category->update([
+            'status_id' => $this->categoryStatusItem('inactive')->id,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('categories.image', ['id' => $category->id]))
+            ->assertOk();
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('categories.image', ['id' => $category->id]))
+            ->assertNotFound();
     }
 
     public function test_category_status_seeder_adds_only_active_and_inactive_and_migrates_existing_categories(): void

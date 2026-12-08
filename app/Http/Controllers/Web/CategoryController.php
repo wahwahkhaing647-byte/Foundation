@@ -10,17 +10,4 @@ class CategoryController extends Controller
     {
         parent::__construct($categories);
     }
-
-    protected function buildDropdownData(): array
-    {
-        $dropdowns = parent::buildDropdownData();
-        $dropdowns['statusDropdown'] = $this->categories
-            ->statusOptions()
-            ->mapWithKeys(static fn ($status): array => [
-                $status->id => $status->label ?? $status->value,
-            ])
-            ->all();
-
-        return $dropdowns;
-    }
 }

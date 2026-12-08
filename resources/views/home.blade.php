@@ -93,13 +93,14 @@ $completedItems = $completedProjects ?? collect();
             @forelse ($categories as $cat)
             @php($categorySlug = \Illuminate\Support\Str::slug($cat->name))
             @php($categoryDescription = $cat->description ?: 'Explore active projects in this support category.')
+            @php($categoryImage = $cat->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)))
 
             <article x-data="{ descriptionOpen: false }" @click="activeCategory = '{{ $categorySlug }}'" :class="activeCategory === '{{ $categorySlug }}'
                 ? 'ring-2 ring-emerald-700 bg-emerald-50'
                 : 'ring-1 ring-emerald-900/15 bg-white'"
                 class="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-                @if ($cat->media->isNotEmpty())
-                <img src="{{ route('categories.image', ['id' => $cat->id]) }}"
+                @if ($categoryImage)
+                <img src="{{ route('categories.image', ['id' => $cat->id, 'v' => $categoryImage->cacheVersion()]) }}"
                     alt="Cover image for {{ $cat->name }}" loading="lazy"
                     class="h-40 w-full shrink-0 bg-emerald-50 object-cover">
                 @else

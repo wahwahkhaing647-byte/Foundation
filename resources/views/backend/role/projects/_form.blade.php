@@ -5,7 +5,9 @@ $initialStep = $errors->hasAny(['category_id', 'name', 'target_fund_amount', 'im
 ? 1
 : ($errors->hasAny(['start_date', 'end_date', 'application_start_date', 'application_deadline']) ? 2 : 3);
 }
-$currentImage = isset($project) ? $project->media()->where('mime_type', 'like', 'image/%')->first() : null;
+$currentImage = isset($project)
+    ? $project->media->first(fn ($media) => str_starts_with($media->mime_type, 'image/'))
+    : null;
 @endphp
 
 <form method="POST" action="{{ $action }}" enctype="multipart/form-data" x-data="{ step: {{ $initialStep }} }"
@@ -80,25 +82,19 @@ $currentImage = isset($project) ? $project->media()->where('mime_type', 'like', 
                         placeholder="Describe the project goals and intended impact." rows="5" maxlength="5000"
                         class="sm:col-span-2" />
                     <div class="space-y-2 sm:col-span-2">
-                        <label for="image" class="field-label">
-                            Project image
-                            @unless ($currentImage)
-                            <span class="ml-1 text-rose-600" aria-hidden="true">*</span>
-                            @else
-                            <span class="font-normal text-slate-400">(optional replacement)</span>
-                            @endunless
-                        </label>
+                        <x-crud.image-upload
+                            name="image"
+                            label="Project image"
+                            :current-filename="$currentImage?->original_filename ?? ($currentImage ? 'Uploaded project image' : null)"
+                            :preview-url="$currentImage ? route('public.projects.cover', ['id' => $project->id, 'v' => $currentImage->cacheVersion()]) : null"
+                            hint="JPEG, PNG, or WebP. Maximum file size: 2 MB."
+                            x-bind:required="step === 1 && !previewUrl"
+                        />
                         @if ($currentImage)
                         <p class="text-sm text-slate-600">
-                            Current image: {{ $currentImage->original_filename ?: 'Uploaded project image' }}.
-                            Choose a new image to replace it.
+                            Leave blank to keep the current image, or choose a new image to replace it.
                         </p>
                         @endif
-                        <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" @unless
-                            ($currentImage) required @endunless
-                            class="input-control file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-emerald-800">
-                        <p class="text-xs text-slate-500">JPEG, PNG, or WebP. Maximum file size: 2 MB.</p>
-                        <x-input-error :messages="$errors->get('image')" />
                     </div>
                 </div>
 

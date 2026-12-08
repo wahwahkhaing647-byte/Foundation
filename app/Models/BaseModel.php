@@ -16,6 +16,11 @@ class BaseModel extends Model
         $columns = [$this->getKeyName()];
         $columns = array_merge($columns, $this->getFillable());
 
+        if ($this->usesTimestamps()) {
+            $columns[] = $this->getCreatedAtColumn();
+            $columns[] = $this->getUpdatedAtColumn();
+        }
+
         foreach ($this->getRelations() as $relationName => $relationConfig) {
             $relation = $this->$relationName();
             if (method_exists($relation, 'getForeignKeyName')) {

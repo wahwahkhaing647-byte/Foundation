@@ -88,6 +88,15 @@ trait viewHelper
             $relatedModel     = $relationInstance->getRelated();
             $query            = $relatedModel->newQuery();
 
+            if (! empty($meta['category_key'])) {
+                $categoryKey = $meta['category_key'];
+
+                $query->where('is_active', true)
+                    ->whereHas('category', static fn ($query) => $query
+                        ->where('key', $categoryKey)
+                        ->where('is_active', true));
+            }
+
             /* ---------------------------------
             | 1. Resolve eager loads
             |----------------------------------*/

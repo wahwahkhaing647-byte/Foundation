@@ -4,6 +4,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\Auth;
 
 class Category extends BaseModel
 {
@@ -24,22 +25,13 @@ class Category extends BaseModel
         parent::booted();
 
         static::creating(static function (Category $category): void {
-            if ($category->created_by === null) {
-                $category->created_by = auth()->id();
+            if ($category->created_by === null && Auth::check()) {
+                $category->created_by = Auth::id();
             }
         });
     }
 
-    public function defaultSelectColumns(): array
-    {
-        return array_values(array_unique([
-            ...parent::defaultSelectColumns(),
-            'created_at',
-            'updated_at',
-        ]));
-    }
-
-    public function createdBy(): BelongsTo
+    public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
@@ -51,11 +43,12 @@ class Category extends BaseModel
 
     public function projects(): HasMany
     {
-        return $this->hasMany(Project::class, 'category_id');
+        return $this->hasMany(Project::class);
     }
 
     public function media(): MorphMany
     {
         return $this->morphMany(Media::class, 'mediable');
     }
+
 }

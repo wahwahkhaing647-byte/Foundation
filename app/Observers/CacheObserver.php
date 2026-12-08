@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Models\Media;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\CacheHelper;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +23,11 @@ class CacheObserver
 
         // one flush per model
         $this->forgetCache($modelClass);
+
+        if ($model instanceof Media && ($mediable = $model->mediable)) {
+            $this->forgetCache($mediable::class);
+        }
+
         Cache::tags(['dropdowns'])->flush();
     }
 

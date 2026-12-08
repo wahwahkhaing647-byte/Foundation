@@ -77,10 +77,13 @@ return [
         ],
 
         App\Models\Category::class           => [
-            'createdBy'  => ['label' => 'name'],
-            'status'     => ['label' => 'value'],
+            'creator'    => ['label' => 'name'],
+            'status'     => [
+                'label'        => 'value',
+                'category_key' => 'category-status',
+            ],
             'eager_load' => [
-                'createdBy:id,first_name,middle_name,last_name,email',
+                'creator:id,first_name,middle_name,last_name,email',
                 'status:id,key,value,label',
                 'media:id,mediable_id,mediable_type,url,original_filename,mime_type',
             ],
@@ -88,14 +91,17 @@ return [
 
         App\Models\Project::class            => [
             'category'   => ['label' => 'name'],
-            'status'     => ['label' => 'value'],
+            'status'     => [
+                'label'        => 'value',
+                'category_key' => 'project-status',
+            ],
 
-            'createdBy'  => ['label' => 'name'],
+            'creator'    => ['label' => 'name'],
             'eager_load' => [
                 'category:id,name',
                 'status:id,key,value,label',
-
-                'createdBy:id,first_name,middle_name,last_name,email',
+                'creator:id,first_name,middle_name,last_name,email',
+                'media:id,mediable_id,mediable_type,url,original_filename,mime_type',
             ],
         ],
 
