@@ -46,6 +46,26 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
             ->withQueryString();
     }
 
+    public function publicSearch(array $filters): LengthAwarePaginator
+    {
+        $query = $this->publicProjectsQuery();
+        $requestedCategoryId = $filters['category'] ?? null;
+
+        if (filled($requestedCategoryId)) {
+            $categoryId = filter_var($requestedCategoryId, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1],
+            ]);
+
+            $query->where('projects.category_id', $categoryId === false ? -1 : $categoryId);
+        }
+
+        return $query
+            ->orderByDesc('projects.created_at')
+            ->orderByDesc('projects.id')
+            ->paginate(16)
+            ->withQueryString();
+    }
+
     public function visibleOnPublicHome(): Collection
     {
         return $this->publicProjectsQuery()
@@ -160,7 +180,7 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
             ->where('key', 'active')
             ->where('is_active', true)
             ->whereHas('category', static fn(Builder $categoryQuery): Builder => $categoryQuery
-                    ->where('key', 'project-status')
+                    ->whereIn('key', ['project-status', 'status'])
                     ->where('is_active', true));
     }
 }

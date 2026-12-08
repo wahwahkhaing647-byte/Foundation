@@ -7,6 +7,8 @@
 $donationsOpen = $project->isDonationOpen();
 $applicationsOpen = $project->isApplicationOpen();
 $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applications') ?? false;
+$cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true));
+$coverDataUri = $cover?->inlineDataUri();
 $applyUrl = auth()->guest()
 ? route('financial-assistance-applications.create', ['project' => $project])
 : ($canSubmitAssistanceApplication
@@ -22,8 +24,8 @@ $applyUrl = auth()->guest()
         </a>
 
         <article class="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-            @if ($project->media->isNotEmpty())
-            <img src="{{ route('public.projects.cover', ['id' => $project->id]) }}"
+            @if ($coverDataUri)
+            <img src="{{ $coverDataUri }}"
                 alt="Cover image for {{ $project->name }}" class="max-h-[32rem] w-full bg-emerald-50 object-cover">
             @else
             <div class="flex aspect-[16/7] items-center justify-center bg-gradient-to-br from-emerald-100 via-emerald-50 to-teal-100 text-emerald-800"

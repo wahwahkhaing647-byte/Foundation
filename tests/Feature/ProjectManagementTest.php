@@ -550,7 +550,7 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Public category')
             ->assertSee('Visible saved project')
             ->assertSee('A project supporting local community needs.')
-            ->assertSee(route('public.projects.cover', ['id' => $activeProject->id]), false)
+            ->assertSee('data:image/png;base64,', false)
             ->assertSee(route('public.projects.show', ['id' => $activeProject->id]), false)
             ->assertSee(route('public.projects.index'), false)
             ->assertSee('Apply or Donate')
@@ -579,14 +579,7 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Apply')
             ->assertSee('MMK 25,000.00');
 
-        $this->get(route('public.projects.cover', ['id' => $activeProject->id]))
-            ->assertOk()
-            ->assertHeader('Content-Type', 'image/png');
-
         $this->get(route('public.projects.show', ['id' => $inactiveProject->id]))
-            ->assertNotFound();
-
-        $this->get(route('public.projects.cover', ['id' => $inactiveProject->id]))
             ->assertNotFound();
 
         $regularUser = User::factory()->create();
@@ -610,7 +603,7 @@ class ProjectManagementTest extends TestCase
             ->get(route('user.home'))
             ->assertOk()
             ->assertSee('Visible saved project')
-            ->assertSee(route('public.projects.cover', ['id' => $activeProject->id]), false);
+            ->assertSee('data:image/png;base64,', false);
 
         $adminRole = Role::query()->create([
             'name'       => 'public-home-admin',

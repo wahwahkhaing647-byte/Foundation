@@ -34,4 +34,19 @@ class Media extends BaseModel
     {
         return hash('sha256', $this->url);
     }
+
+    public function inlineDataUri(): ?string
+    {
+        if (! in_array($this->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return null;
+        }
+
+        $disk = Storage::disk('private');
+
+        if (! $disk->exists($this->url)) {
+            return null;
+        }
+
+        return 'data:' . $this->mime_type . ';base64,' . base64_encode($disk->get($this->url));
+    }
 }

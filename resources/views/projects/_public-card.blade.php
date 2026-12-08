@@ -2,6 +2,8 @@
 $donationsOpen = $project->isDonationOpen();
 $applicationsOpen = $project->isApplicationOpen();
 $projectDescription = $project->description ?: 'More information about this project will be available soon.';
+$cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true));
+$coverDataUri = $cover?->inlineDataUri();
 $showAvailability = $showAvailability ?? true;
 $showProjectActions = $showProjectActions ?? false;
 $today = today();
@@ -16,8 +18,8 @@ $applyUrl = $showProjectActions
 
 <article x-data="{ descriptionOpen: false }"
     class="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-    @if ($project->media->isNotEmpty())
-    <img src="{{ route('public.projects.cover', ['id' => $project->id]) }}" alt="Cover image for {{ $project->name }}"
+    @if ($coverDataUri)
+    <img src="{{ $coverDataUri }}" alt="Cover image for {{ $project->name }}"
         loading="lazy" class="h-40 w-full shrink-0 object-cover bg-emerald-50">
     @else
     <div class="flex h-40 w-full shrink-0 items-center justify-center bg-emerald-50 text-emerald-800"

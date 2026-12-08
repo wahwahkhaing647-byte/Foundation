@@ -10,18 +10,51 @@ class Projects extends Common
 {
     public function __construct(
         private readonly ProjectInterface $projectRepository,
-        private readonly CurrencyService $currency
+        private readonly CurrencyService $currency,
+        private readonly Categories $categories
     ) {
         parent::__construct($projectRepository);
     }
 
     public function search(array $filters): LengthAwarePaginator
     {
+        if (request()->routeIs('public.projects.index')) {
+            return $this->projectRepository->publicSearch($filters);
+        }
+
         return $this->projectRepository->search($filters);
+    }
+
+    public function allByRole(?string $role = null)
+    {
+        if (request()->routeIs('public.projects.index')) {
+            return $this->projectRepository->publicSearch(request()->query());
+        }
+
+        return parent::allByRole($role);
     }
 
     public function getIndexData(): array
     {
+        if (request()->routeIs('public.projects.index')) {
+            $categories = $this->categories->activeForPublicHome();
+            $requestedCategoryId = request()->query('category');
+            $selectedCategoryId = is_scalar($requestedCategoryId)
+                ? filter_var($requestedCategoryId, FILTER_VALIDATE_INT, [
+                    'options' => ['min_range' => 1],
+                ])
+                : false;
+
+            if ($selectedCategoryId === false || ! $categories->contains('id', $selectedCategoryId)) {
+                $selectedCategoryId = null;
+            }
+
+            return [
+                'categories' => $categories,
+                'selectedCategoryId' => $selectedCategoryId,
+            ];
+        }
+
         return [
             'categories' => $this->projectRepository->categoriesForFilter(),
             'statuses' => $this->projectRepository->statusesForFilter(),

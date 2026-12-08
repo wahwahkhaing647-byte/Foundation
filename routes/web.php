@@ -13,7 +13,6 @@ use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
 use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\PublicHomeController;
-use App\Http\Controllers\Web\PublicProjectController;
 use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
@@ -25,15 +24,12 @@ Route::get('/', PublicHomeController::class)->name('home');
 // Join Our Team
 Route::view('/join-our-team', 'pages.join-our-team')
     ->name('join-our-team');
-Route::get('/projects', [PublicProjectController::class, 'index'])
+Route::get('/projects', [ProjectController::class, 'index'])
     ->name('public.projects.index');
-Route::get('/projects/{id}/cover', [PublicProjectController::class, 'cover'])
-    ->whereNumber('id')
-    ->name('public.projects.cover');
 Route::get('/categories/{id}/image', [PublicHomeController::class, 'categoryImage'])
     ->whereNumber('id')
     ->name('categories.image');
-Route::get('/projects/{id}', [PublicProjectController::class, 'show'])
+Route::get('/projects/{id}', [ProjectController::class, 'show'])
     ->whereNumber('id')
     ->name('public.projects.show');
 

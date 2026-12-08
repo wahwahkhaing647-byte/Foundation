@@ -4,48 +4,50 @@
         <p class="text-xs text-slate-500">{{ number_format($projects->total()) }} {{
             \Illuminate\Support\Str::plural('project', $projects->total()) }}</p>
     </div>
-    <div class="overflow-x-auto">
-        <table class="min-w-[1150px] divide-y divide-slate-100 text-sm">
+    <div class="w-full">
+        <table class="w-full table-fixed divide-y divide-slate-100 text-sm">
             <thead class="table-heading">
                 <tr>
-                    <th scope="col" class="px-4 py-3">ID</th>
-                    <th scope="col" class="px-4 py-3">Project code</th>
-                    <th scope="col" class="px-4 py-3">Name</th>
-                    <th scope="col" class="px-4 py-3">Category</th>
-                    <th scope="col" class="px-4 py-3">Status</th>
-                    <th scope="col" class="px-4 py-3">Start date</th>
-                    <th scope="col" class="px-4 py-3">End date</th>
-                    <th scope="col" class="px-4 py-3 text-right">Actions</th>
+                    <th scope="col" class="w-[42%] px-4 py-3 text-left">Project</th>
+                    <th scope="col" class="w-[25%] px-4 py-3 text-left">Category</th>
+                    <th scope="col" class="w-[18%] px-4 py-3 text-left">Status</th>
+                    <th scope="col" class="w-[15%] px-4 py-3 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
                 @forelse ($projects as $project)
+                    @php($cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)))
                     <tr class="hover:bg-slate-50/70">
-                        <td class="whitespace-nowrap px-4 py-4 text-slate-500">{{ $project->id }}</td>
-                        <td class="whitespace-nowrap px-4 py-4 font-mono text-xs font-medium text-slate-700">
-                            {{ $project->project_code }}
+                        <td class="px-4 py-4 font-medium text-slate-900">
+                            <div class="flex min-w-0 items-center gap-3">
+                                @if ($cover && ($coverDataUri = $cover->inlineDataUri()))
+                                    <img src="{{ $coverDataUri }}" alt="" loading="lazy"
+                                        class="h-11 w-11 shrink-0 rounded-lg bg-emerald-50 object-cover ring-1 ring-slate-200">
+                                @else
+                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100" aria-hidden="true">
+                                        <x-icon name="layers" class="h-5 w-5" />
+                                    </span>
+                                @endif
+                                <span class="min-w-0">
+                                    <span class="block break-words line-clamp-2">{{ $project->name }}</span>
+                                    <span class="mt-1 block truncate font-mono text-xs font-normal text-slate-500">{{ $project->project_code }}</span>
+                                </span>
+                            </div>
                         </td>
-                        <td class="max-w-56 px-4 py-4 font-medium text-slate-900">
-                            <span class="line-clamp-2">{{ $project->name }}</span>
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-4 text-slate-600">
+                        <td class="px-4 py-4 text-slate-600">
+                            <span class="block truncate" title="{{ $project->category?->name }}">
                             {{ $project->category?->name ?? '—' }}
+                            </span>
                         </td>
-                        <td class="whitespace-nowrap px-4 py-4">
+                        <td class="px-4 py-4">
                             <span @class([
                                 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium',
                                 'bg-emerald-50 text-emerald-700' => $project->status?->key === 'active',
                                 'bg-slate-100 text-slate-600' => $project->status?->key !== 'active',
                             ])>{{ $project->status?->label ?? $project->status?->value ?? '—' }}</span>
                         </td>
-                        <td class="whitespace-nowrap px-4 py-4 text-slate-600">
-                            {{ $project->start_date?->format('M j, Y') ?? '—' }}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-4 text-slate-600">
-                            {{ $project->end_date?->format('M j, Y') ?? '—' }}
-                        </td>
                         <td class="whitespace-nowrap px-4 py-4">
-                            <div class="flex items-center justify-end gap-1">
+                            <div class="flex items-center justify-end gap-0.5">
                                 @can('view', $project)
                                     <a href="{{ route('role.projects.show', ['roleSlug' => request()->route('roleSlug'), 'id' => $project->id]) }}"
                                         class="icon-button" aria-label="View {{ $project->name }}" title="View">
@@ -69,7 +71,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8">
+                        <td colspan="4">
                             <x-crud.empty-state icon="layers" title="No projects found"
                                 description="Try changing your filters or create a project to get started." />
                         </td>

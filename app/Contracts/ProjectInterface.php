@@ -9,6 +9,8 @@ interface ProjectInterface extends BaseInterface
 {
     public function search(array $filters): LengthAwarePaginator;
 
+    public function publicSearch(array $filters): LengthAwarePaginator;
+
     public function visibleOnPublicHome(): Collection;
 
     public function findPubliclyVisible(int $projectId): ?Project;

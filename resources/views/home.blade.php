@@ -91,11 +91,10 @@ $completedItems = $completedProjects ?? collect();
 
         <div class="mt-7 grid auto-rows-[380px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
             @forelse ($categories as $cat)
-            @php($categorySlug = \Illuminate\Support\Str::slug($cat->name))
             @php($categoryDescription = $cat->description ?: 'Explore active projects in this support category.')
             @php($categoryImage = $cat->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)))
 
-            <article x-data="{ descriptionOpen: false }" @click="activeCategory = '{{ $categorySlug }}'" :class="activeCategory === '{{ $categorySlug }}'
+            <article x-data="{ descriptionOpen: false }" @click="activeCategory = '{{ $cat->id }}'" :class="activeCategory === '{{ $cat->id }}'
                 ? 'ring-2 ring-emerald-700 bg-emerald-50'
                 : 'ring-1 ring-emerald-900/15 bg-white'"
                 class="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
@@ -217,10 +216,16 @@ $completedItems = $completedProjects ?? collect();
                 </a>
             </div>
 
+            <div class="mt-5 flex justify-end">
+                <button type="button" @click="activeCategory = 'all'"
+                    class="text-sm font-semibold text-emerald-900 underline-offset-4 hover:underline">
+                    Show all homepage projects
+                </button>
+            </div>
+
             <div class="mt-7 grid auto-rows-[380px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
                 @forelse ($ongoingItems as $project)
-                @php($projectCategorySlug = \Illuminate\Support\Str::slug($project->category?->name ?? ''))
-                <div x-show="activeCategory === 'all' || activeCategory === '{{ $projectCategorySlug }}'"
+                <div x-show="activeCategory === 'all' || activeCategory === '{{ $project->category_id }}'"
                     x-transition.opacity class="flex h-full min-w-0">
                     @include('projects._public-card', [
                         'project' => $project,

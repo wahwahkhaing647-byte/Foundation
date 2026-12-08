@@ -86,7 +86,7 @@ $currentImage = isset($project)
                             name="image"
                             label="Project image"
                             :current-filename="$currentImage?->original_filename ?? ($currentImage ? 'Uploaded project image' : null)"
-                            :preview-url="$currentImage ? route('public.projects.cover', ['id' => $project->id, 'v' => $currentImage->cacheVersion()]) : null"
+                            :preview-url="$currentImage?->inlineDataUri()"
                             hint="JPEG, PNG, or WebP. Maximum file size: 2 MB."
                             x-bind:required="step === 1 && !previewUrl"
                         />

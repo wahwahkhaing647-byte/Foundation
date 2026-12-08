@@ -6,14 +6,19 @@ use App\Models\User;
 
 class ProjectPolicy
 {
-    public function viewAny(User $user): bool
+    public function viewAny(?User $user): bool
     {
-        return $user->can('view projects');
+        return request()->routeIs('public.projects.index')
+            || $user?->can('view projects') === true;
     }
 
-    public function view(User $user, Project $project): bool
+    public function view(?User $user, Project $project): bool
     {
-        return $user->can('view projects');
+        if (request()->routeIs('public.projects.show')) {
+            return $this->isPubliclyVisible($project);
+        }
+
+        return $user?->can('view projects') === true;
     }
 
     public function create(User $user): bool
@@ -30,5 +35,24 @@ class ProjectPolicy
     {
         return $user->can('manage projects')
             && ! $project->financialAssistanceApplications()->exists();
+    }
+
+    private function isPubliclyVisible(Project $project): bool
+    {
+        return $project->status()
+                ->where('key', 'active')
+                ->where('is_active', true)
+                ->whereHas('category', static fn ($query) => $query
+                    ->whereIn('key', ['project-status', 'status'])
+                    ->where('is_active', true))
+                ->exists()
+            && $project->category()
+                ->whereHas('status', static fn ($query) => $query
+                    ->where('key', 'active')
+                    ->where('is_active', true)
+                    ->whereHas('category', static fn ($categoryQuery) => $categoryQuery
+                        ->where('key', 'category-status')
+                        ->where('is_active', true)))
+                ->exists();
     }
 }

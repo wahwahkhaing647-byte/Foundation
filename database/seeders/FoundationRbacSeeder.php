@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\PermissionRegistrar;
 
 class FoundationRbacSeeder extends Seeder
@@ -30,11 +31,30 @@ class FoundationRbacSeeder extends Seeder
                 4 => 'user',
             ];
 
+            $roles = [];
+
             foreach ($roleNames as $id => $name) {
-                Role::query()->findOrFail($id)->update([
-                    'name'       => $name,
-                    'guard_name' => 'web',
-                ]);
+                $role = Role::query()->where('name', $name)->first();
+
+                if (! $role) {
+                    $role = Role::query()->find($id);
+
+                    if ($role) {
+                        $role->update([
+                            'name'       => $name,
+                            'guard_name' => 'web',
+                        ]);
+                    } else {
+                        $role = Role::query()->create([
+                            'name'       => $name,
+                            'guard_name' => 'web',
+                        ]);
+                    }
+                } elseif ($role->guard_name !== 'web') {
+                    $role->update(['guard_name' => 'web']);
+                }
+
+                $roles[$name] = $role;
             }
 
             /*
@@ -167,12 +187,7 @@ class FoundationRbacSeeder extends Seeder
             ];
 
             foreach ($rolePermissions as $roleName => $permissionNames) {
-                $role = Role::query()
-                    ->where('name', $roleName)
-                    ->where('guard_name', 'web')
-                    ->firstOrFail();
-
-                $role->syncPermissions(
+                $roles[$roleName]->syncPermissions(
                     collect($permissionNames)->map(
                         fn(string $name) => $permissions[$name]
                     )
@@ -183,19 +198,28 @@ class FoundationRbacSeeder extends Seeder
              * 4. Assign the agreed sample accounts.
              */
             $accounts = [
-                'admin.rbac1331@gmail.com'       => 'super-admin',
-                'users.rbac1331@gmail.com'       => 'assistance-admin',
-                'roles.rbac1331@gmail.com'       => 'fund-manager',
-                'permissions.rbac1331@gmail.com' => 'user',
-                'member.rbac1331@gmail.com'      => 'user',
+                ['admin.rbac1331@gmail.com', 'Local', 'Administrator', 'super-admin'],
+                ['users.rbac1331@gmail.com', 'User', 'Administrator', 'assistance-admin'],
+                ['roles.rbac1331@gmail.com', 'Role', 'Administrator', 'fund-manager'],
+                ['permissions.rbac1331@gmail.com', 'Permissions', 'Administrator', 'user'],
+                ['member.rbac1331@gmail.com', 'Sample', 'Member', 'user'],
             ];
 
-            foreach ($accounts as $email => $roleName) {
-                $user = User::query()
-                    ->where('email', $email)
-                    ->firstOrFail();
+            foreach ($accounts as [$email, $firstName, $lastName, $roleName]) {
+                $user = User::query()->firstOrCreate(
+                    ['email' => $email],
+                    [
+                        'first_name' => $firstName,
+                        'last_name' => $lastName,
+                        'password' => Hash::make(LocalRbacSeeder::PASSWORD),
+                    ]
+                );
 
-                $user->syncRoles([$roleName]);
+                if ($user->email_verified_at === null) {
+                    $user->forceFill(['email_verified_at' => now()])->save();
+                }
+
+                $user->syncRoles([$roles[$roleName]]);
             }
         });
 

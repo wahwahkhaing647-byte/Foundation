@@ -61,4 +61,5 @@ class PublicHomeService
                 true
             ));
     }
+
 }

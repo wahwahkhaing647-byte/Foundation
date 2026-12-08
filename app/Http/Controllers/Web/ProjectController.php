@@ -6,9 +6,8 @@ use App\Services\Projects;
 
 class ProjectController extends Controller
 {
-    public function __construct(
-        Projects $projects
-    ) {
+    public function __construct(Projects $projects)
+    {
         parent::__construct($projects);
     }
 

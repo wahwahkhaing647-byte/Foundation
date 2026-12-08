@@ -109,7 +109,7 @@
                 class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 Home
             </a>
-            <a href="{{ route('home') }}#ongoing-projects" @click="mobileMenuOpen = false"
+            <a href="{{ route('public.projects.index') }}" @click="mobileMenuOpen = false"
                 class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 Projects
             </a>

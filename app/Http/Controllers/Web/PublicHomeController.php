@@ -59,4 +59,5 @@ class PublicHomeController extends Controller
             'inline'
         );
     }
+
 }
