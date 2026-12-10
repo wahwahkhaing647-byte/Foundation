@@ -3,17 +3,27 @@
 @section('title', 'All Projects')
 
 @section('content')
-<section x-data="{ search: '' }" class="min-h-[calc(100vh-5rem)] bg-[#f5f8f6] py-5 sm:py-7">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+<section x-data="{ search: '', projectFilter: 'all' }" class="min-h-[calc(100vh-5rem)] bg-[#f5f8f6] py-5 sm:py-7">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-3">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
                     <a href="{{ route('home') }}"
                         class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-800"
                         aria-label="Back to home">
                         <x-icon name="arrow-left" class="h-7 w-7" />
                     </a>
                     <h1 class="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">All projects</h1>
+                    <nav aria-label="Filter projects by timeline" class="flex flex-wrap items-center gap-2">
+                        @foreach (['all' => 'All', 'ongoing' => 'Ongoing', 'completed' => 'Completed', 'upcoming' => 'Upcoming'] as $filterKey => $filterLabel)
+                        <button type="button" @click="projectFilter = '{{ $filterKey }}'"
+                            :aria-pressed="projectFilter === '{{ $filterKey }}'"
+                            :class="projectFilter === '{{ $filterKey }}' ? 'border-emerald-800 bg-emerald-800 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-800'"
+                            class="inline-flex h-9 items-center rounded-lg border px-3.5 text-sm font-semibold transition sm:px-4">
+                            {{ $filterLabel }}
+                        </button>
+                        @endforeach
+                    </nav>
                 </div>
             </div>
 
@@ -57,16 +67,23 @@
 
         <div class="mt-5 flex items-center justify-end">
             <span class="text-xs text-slate-500">Showing <span
-                    x-text="Array.from($el.closest('section').querySelectorAll('[data-project-card]')).filter(card => !search || card.dataset.search.includes(search.toLowerCase())).length">{{
-                    $projects->count() }}</span> active projects</span>
+                    x-text="Array.from($el.closest('section').querySelectorAll('[data-project-card]')).filter(card => (projectFilter === 'all' || card.dataset.status === projectFilter) && (!search || card.dataset.search.includes(search.toLowerCase()))).length">{{
+                    $projects->count() }}</span> projects</span>
         </div>
 
         <div
             class="mt-2 grid auto-rows-[300px] grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:auto-rows-[292px] xl:grid-cols-4">
             @forelse ($projects as $project)
+            @php
+                $today = now()->startOfDay();
+                $projectTimeline = $project->start_date?->gt($today)
+                    ? 'upcoming'
+                    : ($project->end_date?->lt($today) ? 'completed' : 'ongoing');
+            @endphp
             <div class="flex h-full min-w-0" data-project-card
+                data-status="{{ $projectTimeline }}"
                 data-search="{{ \Illuminate\Support\Str::lower($project->name . ' ' . $project->description . ' ' . ($project->category?->name ?? '')) }}"
-                x-show="!search || $el.dataset.search.includes(search.toLowerCase())">
+                x-show="(projectFilter === 'all' || $el.dataset.status === projectFilter) && (!search || $el.dataset.search.includes(search.toLowerCase()))">
                 <div class="h-full w-full">
                     @include('projects._public-card', [
                     'project' => $project,
@@ -88,9 +105,14 @@
             @endforelse
             @if ($projects->isNotEmpty())
             <div x-cloak
-                x-show="search && Array.from($el.closest('section').querySelectorAll('[data-project-card]')).every(card => !card.dataset.search.includes(search.toLowerCase()))"
+                x-show="search && Array.from($el.closest('section').querySelectorAll('[data-project-card]')).every(card => (projectFilter !== 'all' && card.dataset.status !== projectFilter) || !card.dataset.search.includes(search.toLowerCase()))"
                 class="col-span-full rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-sm text-slate-500">
                 No projects match your search.
+            </div>
+            <div x-cloak
+                x-show="!search && projectFilter !== 'all' && Array.from($el.closest('section').querySelectorAll('[data-project-card]')).every(card => card.dataset.status !== projectFilter)"
+                class="col-span-full rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-sm text-slate-500">
+                No <span x-text="projectFilter"></span> projects are currently available.
             </div>
             @endif
         </div>

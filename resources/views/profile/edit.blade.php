@@ -148,8 +148,6 @@
 
                     <p class="mt-1.5 text-sm leading-5 text-slate-600">
                         {{ collect([
-                            $savedAddress->address_line_1,
-                            $savedAddress->address_line_2,
                             $savedAddress->unit_number,
                             $savedAddress->ward?->name,
                             $savedAddress->township?->name,

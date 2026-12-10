@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class FinancialAssistanceApplication extends BaseModel
 {
@@ -13,10 +14,8 @@ class FinancialAssistanceApplication extends BaseModel
         'status_id',
         'requested_amount',
         'contact_phone',
-        'home_address',
         'family_member_count',
         'reason',
-        'current_situation',
         'reviewed_by',
         'reviewed_at',
         'review_note',
@@ -55,5 +54,10 @@ class FinancialAssistanceApplication extends BaseModel
     public function documents(): HasMany
     {
         return $this->hasMany(FinancialAssistanceApplicationDocument::class);
+    }
+
+    public function addresses(): MorphMany
+    {
+        return $this->morphMany(Address::class, 'addressable');
     }
 }

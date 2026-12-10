@@ -20,8 +20,9 @@
 </head>
 <body class="min-h-screen {{ $workspaceLayout ? 'workspace-canvas' : 'bg-slate-50' }} font-sans text-slate-900 antialiased">
     <div
-        x-data="{ sidebarOpen: false, userMenuOpen: false }"
+        x-data="{ sidebarOpen: false, sidebarCollapsed: window.matchMedia('(min-width: 1024px)').matches && localStorage.getItem('workspace-sidebar-collapsed') !== 'false', userMenuOpen: false }"
         @keydown.escape.window="sidebarOpen = false; userMenuOpen = false"
+        @resize.window="if (window.innerWidth < 1024) sidebarCollapsed = false"
         class="min-h-screen"
     >
         <a href="#main-content" class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-emerald-800 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-2 focus:ring-emerald-600">
@@ -36,8 +37,8 @@
 
         <div @class([
             'min-h-screen transition-[padding] duration-200',
-            'lg:pl-64' => $workspaceLayout,
-        ])>
+            'workspace-content' => $workspaceLayout,
+        ]) :class="{ 'workspace-content-expanded': {{ $workspaceLayout ? 'true' : 'false' }} && !sidebarCollapsed }">
             <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
                 <div class="flex min-h-[4.5rem] items-center gap-4 px-4 sm:px-6 lg:px-8">
                     @if ($workspaceLayout)
@@ -140,7 +141,7 @@
             </header>
 
             <main id="main-content" @class([
-                'mx-auto w-full px-4 py-6 sm:px-6 sm:py-7 lg:px-8',
+                'mx-auto w-full px-4 py-4 sm:px-6 sm:py-5 lg:px-8',
                 'max-w-[1600px]' => $workspaceLayout,
                 'max-w-[1440px]' => ! $workspaceLayout,
             ])>

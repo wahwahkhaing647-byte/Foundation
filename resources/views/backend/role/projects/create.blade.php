@@ -5,7 +5,7 @@
 
 @section('content')
 <x-crud.page-heading title="Create project" description="Complete project details, timeline, and availability."
-    :back-url="route('role.projects.index', ['roleSlug' => request()->route('roleSlug')])" back-label="All projects" />
+    :back-url="route('role.projects.index', ['roleSlug' => request()->route('roleSlug')])" back-label="All projects" class="!mb-3" />
 
 @include('backend.role.projects._form', [
 'action' => route('role.projects.store', ['roleSlug' => request()->route('roleSlug')]),

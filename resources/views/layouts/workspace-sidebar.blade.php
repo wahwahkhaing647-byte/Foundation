@@ -7,34 +7,49 @@
 ></div>
 
 <aside
-    class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-[#123f35] text-white shadow-xl transition-transform duration-200 lg:translate-x-0"
-    :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }"
+    id="workspace-sidebar"
+    class="workspace-sidebar fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-[#123f35] text-white shadow-xl transition-[width,transform] duration-200 lg:translate-x-0"
+    :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen, 'workspace-sidebar-collapsed': sidebarCollapsed, 'workspace-sidebar-expanded': !sidebarCollapsed }"
     aria-label="Workspace navigation"
 >
-    <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}"
-        class="flex min-h-[4.5rem] items-center gap-3 border-b border-white/10 px-5">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-100">
-            <x-icon name="layers" class="h-5 w-5" />
-        </span>
-        <span class="leading-tight">
-            <span class="block text-xs font-bold tracking-[0.12em]">FOUNDATION</span>
-            <span class="mt-1 block text-[9px] font-medium uppercase tracking-[0.14em] text-emerald-100/70">Assistance System</span>
-        </span>
-    </a>
+    <div class="flex min-h-[4.5rem] items-center justify-between gap-2 border-b border-white/10 px-3">
+        <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}"
+            class="flex min-w-0 items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-100">
+                <x-icon name="layers" class="h-5 w-5" />
+            </span>
+            <span class="workspace-sidebar-brand-copy min-w-0 leading-tight">
+                <span class="block text-xs font-bold tracking-[0.12em]">FOUNDATION</span>
+                <span class="mt-1 block text-[9px] font-medium uppercase tracking-[0.14em] text-emerald-100/70">Assistance System</span>
+            </span>
+        </a>
+        <button
+            type="button"
+            class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-emerald-100 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 lg:inline-flex"
+            @click="sidebarCollapsed = !sidebarCollapsed; localStorage.setItem('workspace-sidebar-collapsed', sidebarCollapsed ? 'true' : 'false')"
+            :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+            :aria-expanded="(!sidebarCollapsed).toString()"
+            aria-controls="workspace-sidebar-menu"
+            title="Toggle sidebar"
+        >
+            <x-icon name="panel-left" class="h-4 w-4" />
+        </button>
+    </div>
 
-    <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-5" aria-label="Workspace menu">
-        <p class="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/60">
+    <nav id="workspace-sidebar-menu" class="flex-1 space-y-1 overflow-y-auto px-3 py-5" aria-label="Workspace menu">
+        <p class="workspace-sidebar-menu-label mb-2 px-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/60">
             {{ \Illuminate\Support\Str::headline($activeRole->name ?? 'Workspace') }} Menu
         </p>
 
         <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}"
+            title="Dashboard"
             @class([
                 'flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                 'bg-emerald-100 text-[#123f35]' => request()->routeIs('role.dashboard'),
                 'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.dashboard'),
             ])>
             <x-icon name="layout-dashboard" class="h-4 w-4 shrink-0" />
-            <span>Dashboard</span>
+            <span title="Dashboard">Dashboard</span>
         </a>
 
         @if (auth()->user()->can('viewAny', \App\Models\Category::class) || auth()->user()->can('viewAny', \App\Models\Project::class))
@@ -55,29 +70,31 @@
                 >
                     <span class="flex items-center gap-3">
                         <x-icon name="layers" class="h-4 w-4 shrink-0" />
-                        <span>Project Management</span>
+                        <span title="Project Management">Project Management</span>
                     </span>
                     <x-icon name="chevron-down" class="h-4 w-4 shrink-0 transition-transform" x-bind:class="{ 'rotate-180': open }" />
                 </button>
                 <div id="project-management-menu" x-cloak x-show="open" x-transition class="ml-3 space-y-1 border-l border-white/10 pl-3">
                     @can('viewAny', \App\Models\Category::class)
                         <a href="{{ route('role.categories.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            title="Categories"
                             @class([
                                 'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                                 'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.categories.*'),
                                 'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.categories.*'),
                             ])>
-                            Categories
+                            <span title="Categories">Categories</span>
                         </a>
                     @endcan
                     @can('viewAny', \App\Models\Project::class)
                         <a href="{{ route('role.projects.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            title="Projects"
                             @class([
                                 'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                                 'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.projects.*'),
                                 'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.projects.*'),
                             ])>
-                            Projects
+                            <span title="Projects">Projects</span>
                         </a>
                     @endcan
                 </div>
@@ -86,49 +103,53 @@
 
         @if (auth()->user()->can('review role applications') && \Illuminate\Support\Facades\Route::has('role.role-applications.review'))
             <a href="{{ route('role.role-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}"
+                title="Role Applications"
                 @class([
                     'flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                     'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.role-applications.*'),
                     'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.role-applications.*'),
                 ])>
                 <x-icon name="clock-3" class="h-4 w-4 shrink-0" />
-                <span>Role Applications</span>
+                <span title="Role Applications">Role Applications</span>
             </a>
         @endif
 
         @if (auth()->user()->can('manage users') && \Illuminate\Support\Facades\Route::has('role.users.index'))
             <a href="{{ route('role.users.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                title="User Management"
                 @class([
                     'flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                     'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.users.*'),
                     'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.users.*'),
                 ])>
                 <x-icon name="users" class="h-4 w-4 shrink-0" />
-                <span>User Management</span>
+                <span title="User Management">User Management</span>
             </a>
         @endif
 
         @if (auth()->user()->can('manage roles') && \Illuminate\Support\Facades\Route::has('role.roles.index'))
             <a href="{{ route('role.roles.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                title="Role Management"
                 @class([
                     'flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                     'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.roles.*'),
                     'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.roles.*'),
                 ])>
                 <x-icon name="shield" class="h-4 w-4 shrink-0" />
-                <span>Role Management</span>
+                <span title="Role Management">Role Management</span>
             </a>
         @endif
 
         @if (auth()->user()->can('manage permissions') && \Illuminate\Support\Facades\Route::has('role.permissions.index'))
             <a href="{{ route('role.permissions.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                title="Permission Management"
                 @class([
                     'flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                     'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.permissions.*'),
                     'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.permissions.*'),
                 ])>
                 <x-icon name="key-round" class="h-4 w-4 shrink-0" />
-                <span>Permission Management</span>
+                <span title="Permission Management">Permission Management</span>
             </a>
         @endif
     </nav>
@@ -139,7 +160,7 @@
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-[#123f35]">
                 {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
             </span>
-            <span class="min-w-0">
+            <span class="workspace-sidebar-profile-copy min-w-0">
                 <span class="block truncate text-xs font-semibold">{{ auth()->user()->name ?: auth()->user()->email }}</span>
                 <span class="mt-0.5 block truncate text-[10px] text-emerald-100/65">{{ \Illuminate\Support\Str::headline($activeRole->name ?? 'Administrator') }}</span>
             </span>

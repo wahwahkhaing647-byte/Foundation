@@ -110,9 +110,27 @@
                         <div class="sm:col-span-2">
                             <label for="home_address" class="mb-2 block text-sm font-semibold text-slate-700">Home
                                 address <span class="text-rose-600">*</span></label>
-                            <textarea id="home_address" name="home_address" rows="3" maxlength="2000" required
-                                class="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('home_address', $application->home_address ?? '') }}</textarea>
+                            @if ($hasAddressForApplication)
+                                <p class="mb-2 text-sm text-slate-500">
+                                    {{ $isEditing && $applicationAddress
+                                        ? 'Using the address saved with this application.'
+                                        : 'Using your saved Profile address.' }}
+                                </p>
+                            @else
+                                <div role="alert" class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                                    No Profile address was found. Add your address to your Profile before applying.
+                                    <a href="{{ route('profile.edit') }}" class="ml-1 font-semibold underline underline-offset-2">Add or update your address</a>.
+                                </div>
+                            @endif
+                            <textarea id="home_address" name="home_address" rows="3" maxlength="2000" required readonly
+                                class="w-full resize-y rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ $homeAddressText ?? ($application->home_address ?? '') }}</textarea>
                             @error('home_address')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                            @if ($profileAddress)
+                                <a href="{{ route('profile.edit', ['edit_address' => $profileAddress->getKey()]) }}#address-form"
+                                    class="mt-2 inline-flex text-sm font-semibold text-[#1F4730] underline underline-offset-4">
+                                    Update your Profile address
+                                </a>
+                            @endif
                         </div>
                     </div>
                 </section>
@@ -159,10 +177,16 @@
                     class="btn-secondary">
                     Cancel
                 </a>
-                <x-primary-button type="submit">
-                    {{ $isEditing ? 'Save changes' : 'Submit assistance application' }}
-                    <x-icon name="arrow-right" class="h-4 w-4" />
-                </x-primary-button>
+                @if ($hasAddressForApplication)
+                    <x-primary-button type="submit">
+                        {{ $isEditing ? 'Save changes' : 'Submit assistance application' }}
+                        <x-icon name="arrow-right" class="h-4 w-4" />
+                    </x-primary-button>
+                @else
+                    <button type="button" disabled class="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-slate-300 px-5 py-3 text-sm font-semibold text-white">
+                        Add an address to continue
+                    </button>
+                @endif
             </div>
         </form>
     </div>

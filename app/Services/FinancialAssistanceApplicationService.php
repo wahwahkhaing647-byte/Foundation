@@ -65,11 +65,13 @@ class FinancialAssistanceApplicationService extends Common
                     'status_id'           => $this->applicationRepository->statusId('pending'),
                     'requested_amount'    => $data['requested_amount'],
                     'contact_phone'       => $data['contact_phone'],
-                    'home_address'        => $data['home_address'],
                     'family_member_count' => $data['family_member_count'],
                     'reason'              => $data['reason'],
-                    'current_situation'   => $data['current_situation'],
                 ]);
+                $this->applicationRepository->saveApplicationAddress(
+                    $application,
+                    $this->addressData($data)
+                );
 
                 foreach ($documents as $file) {
                     if (! $file instanceof UploadedFile) {
@@ -120,11 +122,13 @@ class FinancialAssistanceApplicationService extends Common
                 $application = $this->applicationRepository->updateApplication($application, [
                     'requested_amount'    => $data['requested_amount'],
                     'contact_phone'       => $data['contact_phone'],
-                    'home_address'        => $data['home_address'],
                     'family_member_count' => $data['family_member_count'],
                     'reason'              => $data['reason'],
-                    'current_situation'   => $data['current_situation'],
                 ]);
+                $this->applicationRepository->saveApplicationAddress(
+                    $application,
+                    $this->addressData($data)
+                );
 
                 foreach ($documents as $file) {
                     if (! $file instanceof UploadedFile) {
@@ -216,5 +220,20 @@ class FinancialAssistanceApplicationService extends Common
                 'application' => 'This application has already been reviewed.',
             ]);
         }
+    }
+
+    private function addressData(array $data): array
+    {
+        return [
+            'country_id' => $data['country_id'],
+            'state_id' => $data['state_id'],
+            'district_id' => $data['district_id'],
+            'township_id' => $data['township_id'],
+            'ward_id' => $data['ward_id'] ?? null,
+            'address_line_1' => $data['address_line_1'] ?? null,
+            'address_line_2' => $data['address_line_2'] ?? null,
+            'building_name' => $data['building_name'] ?? null,
+            'unit_number' => $data['unit_number'] ?? null,
+        ];
     }
 }

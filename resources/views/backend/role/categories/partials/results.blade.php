@@ -99,6 +99,6 @@
         </table>
     </div>
     @if ($categories->hasPages())
-        <div class="border-t border-slate-100 px-5 py-3 sm:px-6">{{ $categories->links() }}</div>
+        <div class="border-t border-slate-100 px-5 py-3 sm:px-6">{{ $categories->links('vendor.pagination.default') }}</div>
     @endif
 </section>

@@ -42,13 +42,13 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
         return $query
             ->orderByDesc('projects.created_at')
             ->orderByDesc('projects.id')
-            ->paginate(15)
+            ->paginate(5)
             ->withQueryString();
     }
 
     public function publicSearch(array $filters): LengthAwarePaginator
     {
-        $query = $this->publicProjectsQuery();
+        $query               = $this->publicProjectsQuery();
         $requestedCategoryId = $filters['category'] ?? null;
 
         if (filled($requestedCategoryId)) {

@@ -12,7 +12,7 @@ $currentImage = isset($project)
 
 <form method="POST" action="{{ $action }}" enctype="multipart/form-data" x-data="{ step: {{ $initialStep }} }"
     @submit="if (step < 3) { $event.preventDefault(); if ($refs['step' + step].reportValidity()) step++ }"
-    class="space-y-5">
+    class="space-y-4">
     @csrf
     @if ($method !== 'POST')
     @method($method)
@@ -21,7 +21,7 @@ $currentImage = isset($project)
     <x-crud.error-summary />
 
     <section class="surface-card overflow-hidden">
-        <div class="border-b border-slate-100 px-5 py-5 sm:px-6">
+        <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
             <ol class="grid grid-cols-3 gap-3" aria-label="Project form steps">
                 @foreach (['Project details', 'Timeline', 'Status and availability'] as $stepNumber => $stepLabel)
                 @php($stepIndex = $stepNumber + 1)
@@ -38,13 +38,13 @@ $currentImage = isset($project)
             </ol>
         </div>
 
-        <div class="p-5 sm:p-6">
-            <fieldset x-ref="step1" x-show="step === 1" class="space-y-5">
+        <div class="p-4 sm:p-5">
+            <fieldset x-ref="step1" x-show="step === 1" class="space-y-4">
                 <legend class="text-base font-semibold text-slate-900">Project details</legend>
                 <p class="text-sm text-slate-500">Choose an active category and enter the project’s basic information.
                 </p>
 
-                <div class="grid gap-5 sm:grid-cols-2">
+                <div class="grid gap-4 sm:grid-cols-2">
                     <div class="space-y-1.5">
                         <label for="category_id" class="field-label">Category <span class="ml-1 text-rose-600"
                                 aria-hidden="true">*</span></label>
@@ -106,12 +106,12 @@ $currentImage = isset($project)
                 </div>
             </fieldset>
 
-            <fieldset x-ref="step2" x-show="step === 2" class="space-y-5">
+            <fieldset x-ref="step2" x-show="step === 2" class="space-y-4">
                 <legend class="text-base font-semibold text-slate-900">Project timeline</legend>
                 <p class="text-sm text-slate-500">Set the project and application dates. Dates can be left blank when
                     they are not applicable.</p>
 
-                <div class="grid gap-5 sm:grid-cols-2">
+                <div class="grid gap-4 sm:grid-cols-2">
                     <x-crud.field name="start_date" label="Project start date" type="date"
                         :value="isset($project) && $project->start_date ? $project->start_date->format('Y-m-d') : ''" />
                     <x-crud.field name="end_date" label="Project end date" type="date"
@@ -133,12 +133,12 @@ $currentImage = isset($project)
                 </div>
             </fieldset>
 
-            <fieldset x-ref="step3" x-show="step === 3" class="space-y-5">
+            <fieldset x-ref="step3" x-show="step === 3" class="space-y-4">
                 <legend class="text-base font-semibold text-slate-900">Status and availability</legend>
                 <p class="text-sm text-slate-500">Use the configured master-data values to control project visibility
                     and participation.</p>
 
-                <div class="grid gap-5 sm:grid-cols-2">
+                <div class="grid gap-4 sm:grid-cols-2">
                     <x-crud.select-field name="status_id" label="Project status" :options="$statuses"
                         :value="$project->status_id ?? ''" label-field="label" placeholder="Select project status"
                         required-when="step === 3" />

@@ -7,10 +7,12 @@
 <div class="relative">
 
     {{-- Hero Section --}}
-    <section class="relative isolate overflow-hidden bg-[#102D20] px-5 py-20 sm:px-8 sm:py-28">
+    <section class="relative isolate overflow-hidden bg-[#102D20] bg-cover bg-center px-5 py-20 sm:px-8 sm:py-28"
+        style="background-image: url('{{ asset('images/hero.jpg') }}');">
+        <div aria-hidden="true" class="absolute inset-0 z-0 bg-[#102D20]/80"></div>
         <div aria-hidden="true" class="absolute -right-24 -top-32 -z-10 h-96 w-96 rounded-full border-[48px] border-white/[0.04]"></div>
         <div aria-hidden="true" class="absolute -bottom-40 right-1/4 -z-10 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl"></div>
-        <div class="mx-auto grid w-full max-w-7xl items-center gap-12 lg:grid-cols-[1.2fr_0.8fr]">
+        <div class="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-12 lg:grid-cols-[1.2fr_0.8fr]">
             <div class="max-w-3xl">
                 <span
                     class="mb-6 inline-flex items-center rounded-full border border-white/20 bg-white/[0.08] px-4 py-2 text-xs font-bold tracking-[0.16em] text-emerald-100">

@@ -38,7 +38,7 @@ class CategoryRepository extends BaseRepository implements CategoryInterface
         return $query
             ->orderByDesc('categories.created_at')
             ->orderByDesc('categories.id')
-            ->paginate(15)
+            ->paginate(5)
             ->withQueryString();
     }
 

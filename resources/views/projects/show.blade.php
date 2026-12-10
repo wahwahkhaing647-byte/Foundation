@@ -16,7 +16,7 @@ $applyUrl = auth()->guest()
 : null);
 @endphp
 <section class="bg-[#f5f8f6] py-10 sm:py-14">
-    <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <a href="{{ route('public.projects.index') }}"
             class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-900">
             <x-icon name="arrow-left" class="h-4 w-4" />

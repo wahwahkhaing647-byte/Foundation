@@ -4,7 +4,7 @@
 @section('description', 'Manage project funding, availability, and timelines.')
 
 @section('content')
-<x-crud.page-heading title="Projects" description="Create and maintain the projects published to your community.">
+<x-crud.page-heading title="Projects" description="Create and maintain the projects published to your community." class="!mb-3">
     @can('create', \App\Models\Project::class)
     <a href="{{ route('role.projects.create', ['roleSlug' => request()->route('roleSlug')]) }}" class="btn-primary min-h-10 px-4 py-2 text-sm">
         <x-icon name="plus" class="h-4 w-4" />
@@ -18,7 +18,7 @@
 <section aria-label="Project filters and results">
 <form method="GET" action="{{ route('role.projects.index', ['roleSlug' => request()->route('roleSlug')]) }}"
     data-live-search data-results="#projects-results"
-    class="surface-card mb-5 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_2.25rem] gap-1.5 p-3 sm:gap-2 sm:p-4">
+    class="surface-card mb-3 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_2.25rem] gap-1.5 p-3 sm:gap-2 sm:p-3">
     <div class="relative min-w-0">
         <x-icon name="search"
             class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Contracts\FinancialAssistanceApplicationInterface;
+use App\Models\Address;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\FinancialAssistanceApplicationDocument;
 use App\Models\MasterDataItem;
@@ -24,6 +25,21 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
     public function createApplication(array $data): FinancialAssistanceApplication
     {
         return $this->model->newQuery()->create($data);
+    }
+
+    public function saveApplicationAddress(
+        FinancialAssistanceApplication $application,
+        array $data
+    ): Address {
+        $address = $application->addresses()->first();
+
+        if ($address) {
+            $address->update($data);
+
+            return $address->refresh();
+        }
+
+        return $application->addresses()->create($data);
     }
 
     public function createDocument(
@@ -137,6 +153,11 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
                 'status:id,label,key',
                 'reviewer:id,first_name,middle_name,last_name,email',
                 'documents',
+                'addresses.country',
+                'addresses.state',
+                'addresses.district',
+                'addresses.township',
+                'addresses.ward',
             ])
             ->find($applicationId);
     }

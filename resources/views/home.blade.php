@@ -57,7 +57,7 @@ $completedItems = $completedProjects ?? collect();
                             <x-icon name="arrow-right" class="h-4 w-4" />
                         </a>
 
-                        <a href="{{ route('register') }}"
+                        <a href="{{ route('public.projects.index') }}"
                             class="inline-flex items-center justify-center rounded-xl border border-emerald-300/40 bg-emerald-800/60 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
                             Apply or Donate
                         </a>
@@ -92,7 +92,8 @@ $completedItems = $completedProjects ?? collect();
         <div class="mt-7 grid auto-rows-[380px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
             @forelse ($categories as $cat)
             @php($categoryDescription = $cat->description ?: 'Explore active projects in this support category.')
-            @php($categoryImage = $cat->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)))
+            @php($categoryImage = $cat->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg',
+            'image/png', 'image/webp'], true)))
 
             <article x-data="{ descriptionOpen: false }" @click="activeCategory = '{{ $cat->id }}'" :class="activeCategory === '{{ $cat->id }}'
                 ? 'ring-2 ring-emerald-700 bg-emerald-50'
@@ -228,9 +229,9 @@ $completedItems = $completedProjects ?? collect();
                 <div x-show="activeCategory === 'all' || activeCategory === '{{ $project->category_id }}'"
                     x-transition.opacity class="flex h-full min-w-0">
                     @include('projects._public-card', [
-                        'project' => $project,
-                        'currencyCode' => $currencyCode,
-                        'showAvailability' => false,
+                    'project' => $project,
+                    'currencyCode' => $currencyCode,
+                    'showAvailability' => false,
                     ])
                 </div>
                 @empty

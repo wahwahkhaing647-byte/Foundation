@@ -2,6 +2,7 @@
 
 namespace App\Contracts;
 
+use App\Models\Address;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\FinancialAssistanceApplicationDocument;
 use App\Models\Project;
@@ -12,6 +13,11 @@ use Illuminate\Http\UploadedFile;
 interface FinancialAssistanceApplicationInterface extends BaseInterface
 {
     public function createApplication(array $data): FinancialAssistanceApplication;
+
+    public function saveApplicationAddress(
+        FinancialAssistanceApplication $application,
+        array $data
+    ): Address;
 
     public function createDocument(
         FinancialAssistanceApplication $application,

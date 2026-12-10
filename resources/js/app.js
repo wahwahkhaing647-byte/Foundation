@@ -6,6 +6,116 @@ window.Alpine = Alpine;
 
 Alpine.start();
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const revealSelector = [
+    "main > section",
+    "main > div > section",
+    "main > div > div > section",
+    "main article",
+    "footer",
+    "main [role='status']",
+    "main [role='alert']",
+].join(", ");
+
+if (!reducedMotion && "IntersectionObserver" in window) {
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+        });
+    }, {
+        threshold: 0.08,
+        rootMargin: "0px 0px -36px 0px",
+    });
+
+    const revealElements = document.querySelectorAll(revealSelector);
+    document.documentElement.classList.add("motion-ready");
+
+    revealElements.forEach((element) => {
+        element.classList.add("motion-reveal");
+
+        const parent = element.parentElement;
+        if (parent && getComputedStyle(parent).display.includes("grid")) {
+            const siblings = [...parent.children];
+            if (siblings.length > 1 && siblings.length <= 8) {
+                element.style.setProperty("--motion-delay", `${Math.min(siblings.indexOf(element) * 65, 280)}ms`);
+            }
+        }
+
+        revealObserver.observe(element);
+    });
+
+    const heroHeading = document.querySelector("main h1");
+    const heroCopy = heroHeading?.parentElement;
+    if (heroCopy) {
+        [...heroCopy.children].forEach((element, index) => {
+            if (getComputedStyle(element).position === "absolute") return;
+
+            element.classList.add("motion-sequence-item");
+            element.style.setProperty("--motion-delay", `${Math.min(index * 90, 360)}ms`);
+        });
+    }
+}
+
+document.querySelectorAll("main [role='status'], main [role='alert']").forEach((element) => {
+    if (element.matches("[data-live-status]")) return;
+    if (!element.textContent.trim()) return;
+
+    element.classList.add("motion-toast");
+
+    if (element.getAttribute("role") !== "status") return;
+
+    element.classList.add("motion-toast-dismissible");
+    const dismissButton = document.createElement("button");
+    dismissButton.type = "button";
+    dismissButton.className = "motion-toast-dismiss";
+    dismissButton.setAttribute("aria-label", "Dismiss notification");
+    dismissButton.textContent = "×";
+    dismissButton.addEventListener("click", () => {
+        element.dataset.state = "leaving";
+        window.setTimeout(() => element.remove(), 180);
+    }, { once: true });
+    element.append(dismissButton);
+});
+
+if (!reducedMotion) {
+    document.querySelectorAll("main article .text-3xl, main article .text-2xl").forEach((element) => {
+        const rawValue = element.textContent.trim();
+        if (!/^[\d,]+$/.test(rawValue)) return;
+
+        const target = Number(rawValue.replaceAll(",", ""));
+        if (!Number.isSafeInteger(target) || target <= 0) return;
+
+        const animateCounter = () => {
+            const startedAt = performance.now();
+            const duration = 700;
+
+            const update = (now) => {
+                const progress = Math.min((now - startedAt) / duration, 1);
+                const eased = 1 - (1 - progress) ** 3;
+                element.textContent = Math.round(target * eased).toLocaleString();
+                if (progress < 1) window.requestAnimationFrame(update);
+            };
+
+            window.requestAnimationFrame(update);
+        };
+
+        if ("IntersectionObserver" in window) {
+            const counterObserver = new IntersectionObserver((entries, observer) => {
+                if (!entries[0].isIntersecting) return;
+
+                observer.disconnect();
+                animateCounter();
+            }, { threshold: 0.5 });
+            counterObserver.observe(element);
+        } else {
+            animateCounter();
+        }
+    });
+}
+
 document.querySelectorAll("[data-live-search]").forEach((form) => {
     const results = document.querySelector(form.dataset.results);
     const status = form.parentElement.querySelector("[data-live-status]");

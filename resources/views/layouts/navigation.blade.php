@@ -32,6 +32,12 @@
                 ])>
                 About
             </a>
+            <a href="{{ route('public.contact') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
+                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.contact'),
+                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => ! request()->routeIs('public.contact'),
+                ])>
+                Contact
+            </a>
 
             <a href="{{ route('join-our-team') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
                 , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('join-our-team'),
@@ -118,6 +124,10 @@
             <a href="{{ route('public.about') }}" @click="mobileMenuOpen = false"
                 class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 About
+            </a>
+            <a href="{{ route('public.contact') }}" @click="mobileMenuOpen = false"
+                class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                Contact
             </a>
             <a href="{{ route('join-our-team') }}" @click="mobileMenuOpen = false"
                 @class([ 'rounded-lg px-3 py-2.5 text-sm transition hover:bg-slate-50'

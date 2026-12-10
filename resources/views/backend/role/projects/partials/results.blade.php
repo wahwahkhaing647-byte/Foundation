@@ -1,5 +1,5 @@
 <section class="surface-card overflow-hidden" aria-label="Project list">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
         <h2 class="text-sm font-semibold text-slate-900">All projects</h2>
         <p class="text-xs text-slate-500">{{ number_format($projects->total()) }} {{
             \Illuminate\Support\Str::plural('project', $projects->total()) }}</p>
@@ -8,17 +8,17 @@
         <table class="w-full table-fixed divide-y divide-slate-100 text-sm">
             <thead class="table-heading">
                 <tr>
-                    <th scope="col" class="w-[42%] px-4 py-3 text-left">Project</th>
-                    <th scope="col" class="w-[25%] px-4 py-3 text-left">Category</th>
-                    <th scope="col" class="w-[18%] px-4 py-3 text-left">Status</th>
-                    <th scope="col" class="w-[15%] px-4 py-3 text-right">Actions</th>
+                    <th scope="col" class="w-[42%] px-4 py-2.5 text-left">Project</th>
+                    <th scope="col" class="w-[25%] px-4 py-2.5 text-left">Category</th>
+                    <th scope="col" class="w-[18%] px-4 py-2.5 text-left">Status</th>
+                    <th scope="col" class="w-[15%] px-4 py-2.5 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
                 @forelse ($projects as $project)
                     @php($cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)))
                     <tr class="hover:bg-slate-50/70">
-                        <td class="px-4 py-4 font-medium text-slate-900">
+                        <td class="px-4 py-3 font-medium text-slate-900">
                             <div class="flex min-w-0 items-center gap-3">
                                 @if ($cover && ($coverDataUri = $cover->inlineDataUri()))
                                     <img src="{{ $coverDataUri }}" alt="" loading="lazy"
@@ -34,19 +34,19 @@
                                 </span>
                             </div>
                         </td>
-                        <td class="px-4 py-4 text-slate-600">
+                        <td class="px-4 py-3 text-slate-600">
                             <span class="block truncate" title="{{ $project->category?->name }}">
                             {{ $project->category?->name ?? '—' }}
                             </span>
                         </td>
-                        <td class="px-4 py-4">
+                        <td class="px-4 py-3">
                             <span @class([
                                 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium',
                                 'bg-emerald-50 text-emerald-700' => $project->status?->key === 'active',
                                 'bg-slate-100 text-slate-600' => $project->status?->key !== 'active',
                             ])>{{ $project->status?->label ?? $project->status?->value ?? '—' }}</span>
                         </td>
-                        <td class="whitespace-nowrap px-4 py-4">
+                        <td class="whitespace-nowrap px-4 py-3">
                             <div class="flex items-center justify-end gap-0.5">
                                 @can('view', $project)
                                     <a href="{{ route('role.projects.show', ['roleSlug' => request()->route('roleSlug'), 'id' => $project->id]) }}"
@@ -81,6 +81,6 @@
         </table>
     </div>
     @if ($projects->hasPages())
-        <div class="border-t border-slate-100 px-5 py-4">{{ $projects->links() }}</div>
+        <div class="border-t border-slate-100 px-5 py-3">{{ $projects->links('vendor.pagination.default') }}</div>
     @endif
 </section>

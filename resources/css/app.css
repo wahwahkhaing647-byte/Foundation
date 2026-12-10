@@ -93,7 +93,7 @@
     }
 
     .input-control {
-        @apply block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15;
+        @apply block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-[#1F4730] focus:outline-none focus:ring-2 focus:ring-emerald-900/15;
     }
 
     .field-label {
@@ -105,7 +105,7 @@
     }
 
     .workspace-canvas {
-        background-color: #7ed199;
+        background-color: #ffffff;
     }
 
     .table-heading {
@@ -405,4 +405,317 @@ html:not([data-theme="dark"]) textarea::placeholder {
 
 html[data-theme="dark"] body {
     background-color: var(--theme-canvas);
+}
+
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root) {
+    animation: page-leave 180ms ease-out both;
+}
+
+::view-transition-new(root) {
+    animation: page-enter 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes page-leave {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes page-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes motion-enter {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes toast-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes toast-leave {
+    to {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
+
+@keyframes loading-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes validation-enter {
+    from {
+        opacity: 0;
+        transform: translateY(3px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@layer base {
+    :where(a, button, input, select, textarea, [role="button"]) {
+        transition:
+            color 180ms ease,
+            background-color 180ms ease,
+            border-color 180ms ease,
+            box-shadow 180ms ease,
+            transform 180ms ease;
+    }
+
+    :where(input, select, textarea):focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 4px rgb(31 71 48 / 0.12);
+    }
+
+    :where(input[type="checkbox"], input[type="radio"]) {
+        accent-color: #1f4730;
+    }
+
+    :where(button, .btn-primary, .btn-secondary, .btn-danger):active:not(:disabled) {
+        transform: scale(0.985);
+    }
+
+    :where(button, .btn-primary, .btn-secondary, .btn-danger):focus-visible {
+        outline: 2px solid rgb(31 71 48 / 0.65);
+        outline-offset: 3px;
+    }
+
+    :where(tbody tr) {
+        transition: background-color 180ms ease;
+    }
+}
+
+@layer components {
+    .surface-card {
+        transition:
+            transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1),
+            box-shadow 240ms ease,
+            border-color 180ms ease,
+            background-color 180ms ease;
+    }
+
+    .motion-reveal {
+        opacity: 1;
+        transform: none;
+    }
+
+    .motion-sequence-item {
+        animation: motion-enter 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: var(--motion-delay, 0ms);
+    }
+
+    .motion-toast {
+        animation: toast-enter 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    .motion-toast-dismissible {
+        position: relative;
+        padding-right: 2.75rem;
+    }
+
+    .motion-toast-dismiss {
+        position: absolute;
+        top: 0.45rem;
+        right: 0.55rem;
+        display: inline-flex;
+        width: 1.5rem;
+        height: 1.5rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.375rem;
+        color: currentColor;
+        font-size: 1.125rem;
+        line-height: 1;
+        opacity: 0.65;
+    }
+
+    .motion-toast-dismiss:hover,
+    .motion-toast-dismiss:focus-visible {
+        background: rgb(15 23 42 / 0.08);
+        opacity: 1;
+    }
+
+    .motion-toast[data-state="leaving"] {
+        animation: toast-leave 180ms ease-in both;
+    }
+
+    ul.text-rose-600 {
+        animation: validation-enter 200ms ease-out both;
+    }
+
+    button[aria-busy="true"]::after {
+        display: inline-block;
+        flex: none;
+        width: 0.9rem;
+        height: 0.9rem;
+        margin-left: 0.5rem;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 9999px;
+        content: "";
+        animation: loading-spin 700ms linear infinite;
+    }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    header nav[aria-label="Primary navigation"] a {
+        position: relative;
+    }
+
+    header nav[aria-label="Primary navigation"] a::after {
+        position: absolute;
+        right: 0.75rem;
+        bottom: 0.3rem;
+        left: 0.75rem;
+        height: 1px;
+        background: currentColor;
+        content: "";
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 220ms ease;
+    }
+
+    header nav[aria-label="Primary navigation"] a:hover::after,
+    header nav[aria-label="Primary navigation"] a:focus-visible::after {
+        transform: scaleX(1);
+    }
+
+    .surface-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 16px 36px rgb(15 23 42 / 0.08);
+    }
+
+    .group > img {
+        transition: transform 350ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .group:hover > img {
+        transform: scale(1.025);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html.motion-ready .motion-reveal {
+        opacity: 0;
+        transform: translateY(14px);
+        transition:
+            opacity 620ms cubic-bezier(0.2, 0.7, 0.2, 1),
+            transform 620ms cubic-bezier(0.2, 0.7, 0.2, 1);
+        transition-delay: var(--motion-delay, 0ms);
+        will-change: opacity, transform;
+    }
+
+    html.motion-ready .motion-reveal.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+        will-change: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+@media (min-width: 1024px) {
+    aside.workspace-sidebar {
+        width: 5rem;
+    }
+
+    aside.workspace-sidebar-expanded {
+        width: 16rem;
+    }
+
+    .workspace-content {
+        background-color: #ffffff;
+        padding-left: 5rem;
+    }
+
+    .workspace-content-expanded {
+        padding-left: 16rem;
+    }
+
+    .workspace-content :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
+        border-color: #1f4730;
+        box-shadow: 0 0 0 4px rgb(31 71 48 / 0.12);
+    }
+
+    aside.workspace-sidebar-collapsed > div:first-child {
+        justify-content: center;
+        gap: 0.25rem;
+        padding-right: 0.25rem;
+        padding-left: 0.25rem;
+    }
+
+    aside.workspace-sidebar-collapsed > div:first-child > a {
+        flex: 0 0 auto;
+    }
+
+    aside.workspace-sidebar-collapsed .workspace-sidebar-brand-copy,
+    aside.workspace-sidebar-collapsed .workspace-sidebar-menu-label,
+    aside.workspace-sidebar-collapsed .workspace-sidebar-profile-copy,
+    aside.workspace-sidebar-collapsed #project-management-menu {
+        display: none !important;
+    }
+
+    aside.workspace-sidebar-collapsed nav > a,
+    aside.workspace-sidebar-collapsed nav > div > button {
+        justify-content: center;
+        gap: 0;
+        padding-right: 0;
+        padding-left: 0;
+        font-size: 0;
+    }
+
+    aside.workspace-sidebar-collapsed nav > a > span,
+    aside.workspace-sidebar-collapsed nav > div > button > span > span,
+    aside.workspace-sidebar-collapsed nav > div > button > svg:last-child {
+        display: none;
+    }
+
+    aside.workspace-sidebar-collapsed > div:last-child {
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
+    }
+
+    aside.workspace-sidebar-collapsed > div:last-child > a {
+        justify-content: center;
+        padding-right: 0;
+        padding-left: 0;
+    }
 }
