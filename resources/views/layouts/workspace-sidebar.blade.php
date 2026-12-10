@@ -114,6 +114,19 @@
             </a>
         @endif
 
+        @if (auth()->user()->can('review assistance applications') && \Illuminate\Support\Facades\Route::has('role.financial-assistance-applications.review'))
+            <a href="{{ route('role.financial-assistance-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}"
+                title="Financial Assistance"
+                @class([
+                    'flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                    'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.financial-assistance-applications.*'),
+                    'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.financial-assistance-applications.*'),
+                ])>
+                <x-icon name="activity" class="h-4 w-4 shrink-0" />
+                <span title="Financial Assistance">Financial Assistance</span>
+            </a>
+        @endif
+
         @if (auth()->user()->can('manage users') && \Illuminate\Support\Facades\Route::has('role.users.index'))
             <a href="{{ route('role.users.index', ['roleSlug' => request()->route('roleSlug')]) }}"
                 title="User Management"

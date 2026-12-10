@@ -28,13 +28,15 @@
             </a>
             <a href="{{ route('public.about') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
                 , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.about'),
-                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => ! request()->routeIs('public.about'),
+                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => !
+                request()->routeIs('public.about'),
                 ])>
                 About
             </a>
             <a href="{{ route('public.contact') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
                 , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.contact'),
-                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => ! request()->routeIs('public.contact'),
+                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => !
+                request()->routeIs('public.contact'),
                 ])>
                 Contact
             </a>

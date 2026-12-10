@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Repositories;
 
 use App\Contracts\FinancialAssistanceApplicationInterface;
@@ -9,8 +8,10 @@ use App\Models\FinancialAssistanceApplicationDocument;
 use App\Models\MasterDataItem;
 use App\Models\Project;
 use App\Models\User;
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -22,24 +23,31 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         parent::__construct('FinancialAssistanceApplication');
     }
 
-    public function createApplication(array $data): FinancialAssistanceApplication
+    public function transaction(Closure $callback): mixed
     {
-        return $this->model->newQuery()->create($data);
+        return DB::transaction($callback);
     }
 
-    public function saveApplicationAddress(
-        FinancialAssistanceApplication $application,
-        array $data
-    ): Address {
-        $address = $application->addresses()->first();
+    public function profileAddress(User $user): ?Address
+    {
+        return $user->addresses()
+            ->with([
+                'country',
+                'state',
+                'district',
+                'township',
+                'ward',
+                'street',
+            ])
+            ->orderByDesc('is_default')
+            ->latest()
+            ->first();
+    }
 
-        if ($address) {
-            $address->update($data);
-
-            return $address->refresh();
-        }
-
-        return $application->addresses()->create($data);
+    public function documentCount(
+        FinancialAssistanceApplication $application
+    ): int {
+        return $application->documents()->count();
     }
 
     public function createDocument(
@@ -53,16 +61,18 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         );
 
         if (! is_string($path) || $path === '') {
-            throw new RuntimeException('The supporting document could not be stored.');
+            throw new RuntimeException(
+                'The supporting document could not be stored.'
+            );
         }
 
         try {
             return $application->documents()->create([
-                'file_path' => $path,
+                'file_path'         => $path,
                 'original_filename' => $file->getClientOriginalName(),
-                'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
-                'file_size' => $file->getSize() ?? 0,
-                'uploaded_by' => $uploadedBy,
+                'mime_type'         => $file->getMimeType() ?? 'application/octet-stream',
+                'file_size'         => $file->getSize() ?? 0,
+                'uploaded_by'       => $uploadedBy,
             ]);
         } catch (Throwable $exception) {
             Storage::disk('private')->delete($path);
@@ -80,7 +90,10 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
 
     public function lockUser(int $userId): User
     {
-        return User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+        return User::query()
+            ->whereKey($userId)
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     public function lockProject(int $projectId): Project
@@ -98,8 +111,10 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
             ->firstOrFail();
     }
 
-    public function hasUnresolvedApplication(int $userId, int $projectId): bool
-    {
+    public function hasUnresolvedApplication(
+        int $userId,
+        int $projectId
+    ): bool {
         return $this->model->newQuery()
             ->where('user_id', $userId)
             ->where('project_id', $projectId)
@@ -112,13 +127,15 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         $id = MasterDataItem::query()
             ->where('key', $key)
             ->where('is_active', true)
-            ->whereHas('category', static fn ($query) => $query
-                ->where('key', 'status')
-                ->where('is_active', true))
+            ->whereHas('category', static fn($query) => $query
+                    ->where('key', 'status')
+                    ->where('is_active', true))
             ->value('id');
 
         if (! $id) {
-            throw new RuntimeException("The {$key} assistance application status is not configured.");
+            throw new RuntimeException(
+                "The {$key} assistance application status is not configured."
+            );
         }
 
         return (int) $id;
@@ -127,7 +144,10 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
     public function getUserApplications(User $user): LengthAwarePaginator
     {
         return $this->model->newQuery()
-            ->with(['project:id,name,project_code', 'status:id,label,key'])
+            ->with([
+                'project:id,name,project_code',
+                'status:id,label,key',
+            ])
             ->where('user_id', $user->getKey())
             ->latest()
             ->paginate(10)
@@ -137,15 +157,20 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
     public function getReviewApplications(): LengthAwarePaginator
     {
         return $this->model->newQuery()
-            ->with(['project:id,name,project_code', 'user:id,first_name,middle_name,last_name,email', 'status:id,label,key'])
+            ->with([
+                'project:id,name,project_code',
+                'user:id,first_name,middle_name,last_name,email',
+                'status:id,label,key',
+            ])
             ->where('status_id', $this->statusId('pending'))
             ->latest()
             ->paginate(15)
             ->withQueryString();
     }
 
-    public function findById(int $applicationId): ?FinancialAssistanceApplication
-    {
+    public function findById(
+        int $applicationId
+    ): ?FinancialAssistanceApplication {
         return $this->model->newQuery()
             ->with([
                 'project:id,name,project_code',
@@ -153,30 +178,16 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
                 'status:id,label,key',
                 'reviewer:id,first_name,middle_name,last_name,email',
                 'documents',
-                'addresses.country',
-                'addresses.state',
-                'addresses.district',
-                'addresses.township',
-                'addresses.ward',
             ])
             ->find($applicationId);
     }
 
-    public function findForUpdate(int $applicationId): FinancialAssistanceApplication
-    {
+    public function findForUpdate(
+        int $applicationId
+    ): FinancialAssistanceApplication {
         return $this->model->newQuery()
             ->whereKey($applicationId)
             ->lockForUpdate()
             ->firstOrFail();
-    }
-
-    public function updateApplication(
-        FinancialAssistanceApplication $application,
-        array $data
-    ): FinancialAssistanceApplication {
-        $application->update($data);
-
-        return $this->findById($application->getKey())
-            ?? throw new RuntimeException('The updated assistance application could not be loaded.');
     }
 }

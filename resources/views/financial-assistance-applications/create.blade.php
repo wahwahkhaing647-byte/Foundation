@@ -7,8 +7,8 @@
 
 @section('content')
 @php($isEditing = $application !== null)
-<section class="bg-[#f5f8f6] py-10 sm:py-14">
-    <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+<section class="bg-[#f5f8f6] py-8 sm:py-12">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <a href="{{ $isEditing
             ? route('financial-assistance-applications.show', $application)
             : route('public.projects.show', ['id' => $project->id]) }}"
@@ -20,12 +20,13 @@
         <div class="mt-7">
             <span
                 class="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1F4730]">
-                Financial assistance
+                Project assistance
             </span>
-            <h1 class="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                {{ $isEditing ? 'Edit application for ' : 'Apply for ' }}{{ $project->name }}
+            <h1 class="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+                {{ $isEditing ? 'Update your request' : 'Request financial assistance' }}
             </h1>
-            <p class="mt-3 max-w-2xl text-base leading-7 text-slate-600">
+            <p class="mt-2 text-lg font-semibold text-[#1F4730]">{{ $project->name }}</p>
+            <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600 sm:text-base sm:leading-7">
                 {{ $isEditing
                 ? 'Review and update your application while it is pending. Only you and authorized assistance reviewers
                 can see these details.'
@@ -40,11 +41,13 @@
         </div>
         @endif
 
+        <div class="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <form action="{{ $isEditing
                 ? route('financial-assistance-applications.update', $application)
                 : route('financial-assistance-applications.store', ['project' => $project]) }}" method="POST"
             enctype="multipart/form-data"
-            class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            onsubmit="document.getElementById('current_situation').value = document.getElementById('reason').value"
+            class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
             @csrf
             @if ($isEditing)
             @method('PUT')
@@ -80,17 +83,12 @@
                             <label for="reason" class="mb-2 block text-sm font-semibold text-slate-700">Reason for
                                 requesting assistance <span class="text-rose-600">*</span></label>
                             <textarea id="reason" name="reason" rows="4" minlength="10" maxlength="5000" required
+                                oninput="document.getElementById('current_situation').value = this.value"
                                 class="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('reason', $application->reason ?? '') }}</textarea>
                             @error('reason')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                         </div>
-                        <div class="sm:col-span-2">
-                            <label for="current_situation" class="mb-2 block text-sm font-semibold text-slate-700">Your
-                                current situation <span class="text-rose-600">*</span></label>
-                            <textarea id="current_situation" name="current_situation" rows="4" minlength="10"
-                                maxlength="5000" required
-                                class="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('current_situation', $application->current_situation ?? '') }}</textarea>
-                            @error('current_situation')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
-                        </div>
+                        <input id="current_situation" name="current_situation" type="hidden"
+                            value="{{ old('current_situation', old('reason', $application->current_situation ?? $application->reason ?? '')) }}">
                     </div>
                 </section>
 
@@ -189,6 +187,32 @@
                 @endif
             </div>
         </form>
+
+        <aside class="space-y-4 lg:sticky lg:top-24">
+            <section class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]">
+                <p class="text-xs font-bold uppercase tracking-wider text-emerald-800">Your request</p>
+                <h2 class="mt-2 text-lg font-bold text-slate-900">{{ $project->name }}</h2>
+                @if ($project->project_code)
+                    <p class="mt-1 text-xs text-slate-500">Project {{ $project->project_code }}</p>
+                @endif
+                <div class="mt-5 border-t border-slate-100 pt-4">
+                    <p class="text-sm font-semibold text-slate-800">What happens next?</p>
+                    <ol class="mt-3 space-y-3 text-sm leading-5 text-slate-600">
+                        <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">1</span><span>Submit your request and supporting information.</span></li>
+                        <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">2</span><span>An authorized reviewer will assess your application.</span></li>
+                        <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">3</span><span>Track the decision and any reviewer notes in My Applications.</span></li>
+                    </ol>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <h2 class="text-sm font-bold text-slate-800">Your information is private</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">
+                    Your application is shared only with authorized financial-assistance reviewers.
+                </p>
+            </section>
+        </aside>
+        </div>
     </div>
 </section>
 @endsection

@@ -78,7 +78,7 @@ class AdminDashboardTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->get(route('role.role-applications.create', ['roleSlug' => 'user']))
+            ->get(route('role-applications.create'))
             ->assertOk()
             ->assertSee('Requested role')
             ->assertSee('Reason for applying')

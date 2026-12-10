@@ -10,5 +10,4 @@ class ProjectController extends Controller
     {
         parent::__construct($projects);
     }
-
 }

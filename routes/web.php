@@ -1,4 +1,5 @@
 <?php
+
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\Web\AddressController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Web\PublicHomeController;
 use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
+use App\Models\FinancialAssistanceApplication;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -36,24 +38,36 @@ Route::get('/projects/{id}', [ProjectController::class, 'show'])
     ->name('public.projects.show');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'create'])
+    Route::get('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'createPage'])
         ->name('financial-assistance-applications.create');
     Route::post('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'submit'])
         ->name('financial-assistance-applications.store');
+
+    Route::prefix('role-applications')
+        ->name('role-applications.')
+        ->middleware('can:create,App\Models\RoleRequestApplication')
+        ->controller(RoleRequestApplicationController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'createPage')->name('create');
+            Route::post('/', 'submit')->name('store');
+        });
 
     Route::prefix('financial-assistance-applications')
         ->name('financial-assistance-applications.')
         ->controller(FinancialAssistanceApplicationController::class)
         ->group(function () {
             Route::get('/', 'index')->name('index');
-            Route::get('/review', 'reviewIndex')->name('review');
-            Route::get('/{application}/edit', 'edit')->name('edit');
+            Route::get('/review', 'index')
+                ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                ->name('review');
+            Route::get('/{application}/edit', 'editPage')->name('edit');
             Route::put('/{application}', 'updateOwn')->name('update');
             Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                 ->name('documents.download');
             Route::patch('/{application}/approve', 'approve')->name('approve');
             Route::patch('/{application}/reject', 'reject')->name('reject');
-            Route::get('/{application}', 'applicationShow')->name('show');
+            Route::get('/{application}', 'show')->name('show');
         });
 });
 Route::get('/user', PublicHomeController::class)
@@ -203,7 +217,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::post('/', [RoleRequestApplicationController::class, 'submit'])
                     ->name('store');
 
-                Route::get('/review', [RoleRequestApplicationController::class, 'reviewIndex'])
+                Route::get('/review', [RoleRequestApplicationController::class, 'index'])
                     ->name('review');
 
                 Route::get('/{roleRequestApplication}/documents/{document}/download', [RoleRequestApplicationController::class, 'downloadDocument'])
@@ -214,6 +228,20 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
 
                 Route::patch('/{roleRequestApplication}/reject', [RoleRequestApplicationController::class, 'reject'])
                     ->name('reject');
+            });
+
+        Route::prefix('financial-assistance-applications')
+            ->name('financial-assistance-applications.')
+            ->controller(FinancialAssistanceApplicationController::class)
+            ->group(function () {
+                Route::get('/review', 'index')
+                    ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                    ->name('review');
+                Route::get('/{application}/documents/{document}/download', 'downloadDocument')
+                    ->name('documents.download');
+                Route::patch('/{application}/approve', 'approve')->name('approve');
+                Route::patch('/{application}/reject', 'reject')->name('reject');
+                Route::get('/{application}', 'show')->name('show');
             });
     });
 

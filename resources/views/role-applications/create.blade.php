@@ -56,7 +56,7 @@
     <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
 
         <div class="mb-8">
-            <a href="{{ route('role.role-applications.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+            <a href="{{ route('role-applications.index') }}"
                 class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-[#1F4730]">
                 <x-icon name="arrow-left" class="h-4 w-4" />
                 Back to My Applications
@@ -113,7 +113,7 @@
         </div>
 
         {{-- Application Form --}}
-        <form action="{{ route('role.role-applications.store', ['roleSlug' => request()->route('roleSlug')]) }}"
+        <form action="{{ route('role-applications.store') }}"
             method="POST" enctype="multipart/form-data" novalidate
             class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 

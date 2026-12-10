@@ -310,7 +310,7 @@
 
                 @auth
                 @if (auth()->user()->hasRole('user'))
-                <a href="{{ route('role.role-applications.create', ['roleSlug' => 'user']) }}"
+                <a href="{{ route('role-applications.create') }}"
                     class="mt-8 inline-flex items-center rounded-xl bg-white px-8 py-4 font-bold text-[#1F4730] transition hover:bg-emerald-50">
                     Apply for a Role
                     <x-icon name="arrow-right" class="ml-2 h-5 w-5" />

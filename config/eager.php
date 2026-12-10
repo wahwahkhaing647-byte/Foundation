@@ -3,7 +3,7 @@
 return [
     'models' => [
 
-        App\Models\User::class               => [
+        App\Models\User::class                           => [
             'roles'          => ['label' => 'name'],
             'media'          => ['label' => 'url'],
             'clientProfiles' => ['label' => 'id'],
@@ -16,7 +16,7 @@ return [
             ],
         ],
 
-        App\Models\Role::class               => [
+        App\Models\Role::class                           => [
             'permissions' => ['label' => 'name'],
             'users'       => ['label' => 'name'],
             'eager_load'  => [
@@ -25,14 +25,14 @@ return [
             ],
         ],
 
-        App\Models\Permission::class         => [
+        App\Models\Permission::class                     => [
             'roles'      => ['label' => 'name'],
             'eager_load' => [
                 'roles:id,name,guard_name',
             ],
         ],
 
-        App\Models\Organization::class       => [
+        App\Models\Organization::class                   => [
             'clientProfiles' => ['label' => 'user.name'],
             'eager_load'     => [
                 'clientProfiles:id,user_id,organization_id',
@@ -40,7 +40,7 @@ return [
             ],
         ],
 
-        App\Models\ClientProfile::class      => [
+        App\Models\ClientProfile::class                  => [
             'user'         => ['label' => 'name'],
             'organization' => ['label' => 'name'],
             'eager_load'   => [
@@ -49,34 +49,34 @@ return [
             ],
         ],
 
-        App\Models\Media::class              => [
+        App\Models\Media::class                          => [
             'mediable'   => ['label' => 'id'],
             'eager_load' => ['mediable'],
         ],
 
-        App\Models\Message::class            => [
+        App\Models\Message::class                        => [
             'eager_load' => [],
         ],
 
-        App\Models\CommonTable::class        => [
+        App\Models\CommonTable::class                    => [
             'eager_load' => [],
         ],
 
-        App\Models\MasterDataCategory::class => [
+        App\Models\MasterDataCategory::class             => [
             'items'      => ['label' => 'value'],
             'eager_load' => [
                 'items:id,master_data_category_id,key,value,label,is_active,sort_order',
             ],
         ],
 
-        App\Models\MasterDataItem::class     => [
+        App\Models\MasterDataItem::class                 => [
             'category'   => ['label' => 'name'],
             'eager_load' => [
                 'category:id,key,name',
             ],
         ],
 
-        App\Models\Category::class           => [
+        App\Models\Category::class                       => [
             'creator'    => ['label' => 'name'],
             'status'     => [
                 'label'        => 'value',
@@ -89,7 +89,7 @@ return [
             ],
         ],
 
-        App\Models\Project::class            => [
+        App\Models\Project::class                        => [
             'category'   => ['label' => 'name'],
             'status'     => [
                 'label'        => 'value',
@@ -102,6 +102,51 @@ return [
                 'status:id,key,value,label',
                 'creator:id,first_name,middle_name,last_name,email',
                 'media:id,mediable_id,mediable_type,url,original_filename,mime_type',
+            ],
+        ],
+        App\Models\FinancialAssistanceApplication::class => [
+            'project'    => ['label' => 'name'],
+            'user'       => ['label' => 'name'],
+            'status'     => [
+                'label'        => 'value',
+                'category_key' => 'status',
+            ],
+            'reviewer'   => ['label' => 'name'],
+            'documents'  => ['label' => 'original_filename'],
+
+            'eager_load' => [
+                'project:id,name,project_code',
+                'user:id,first_name,middle_name,last_name,email',
+                'status:id,master_data_category_id,key,value,label',
+                'reviewer:id,first_name,middle_name,last_name,email',
+                'documents',
+            ],
+        ],
+
+        App\Models\RoleRequestApplication::class         => [
+            'user'          => ['label' => 'name'],
+
+            'requestedRole' => ['label' => 'name'],
+
+            'status'        => [
+                'label'        => 'value',
+                'category_key' => 'status',
+            ],
+
+            'reviewer'      => ['label' => 'name'],
+
+            'detail'        => ['label' => 'id'],
+
+            'documents'     => ['label' => 'original_filename'],
+
+            'eager_load'    => [
+                'user:id,first_name,middle_name,last_name,email',
+                'requestedRole:id,name,guard_name',
+                'status:id,master_data_category_id,key,value,label,is_active',
+                'status.category:id,key,name',
+                'reviewer:id,first_name,middle_name,last_name,email',
+                'detail',
+                'documents',
             ],
         ],
 

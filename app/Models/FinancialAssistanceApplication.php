@@ -1,10 +1,8 @@
 <?php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class FinancialAssistanceApplication extends BaseModel
 {
@@ -22,13 +20,13 @@ class FinancialAssistanceApplication extends BaseModel
     ];
 
     protected $casts = [
-        'project_id' => 'integer',
-        'user_id' => 'integer',
-        'status_id' => 'integer',
-        'requested_amount' => 'decimal:2',
+        'project_id'          => 'integer',
+        'user_id'             => 'integer',
+        'status_id'           => 'integer',
+        'requested_amount'    => 'decimal:2',
         'family_member_count' => 'integer',
-        'reviewed_by' => 'integer',
-        'reviewed_at' => 'datetime',
+        'reviewed_by'         => 'integer',
+        'reviewed_at'         => 'datetime',
     ];
 
     public function project(): BelongsTo
@@ -56,8 +54,8 @@ class FinancialAssistanceApplication extends BaseModel
         return $this->hasMany(FinancialAssistanceApplicationDocument::class);
     }
 
-    public function addresses(): MorphMany
-    {
-        return $this->morphMany(Address::class, 'addressable');
-    }
+    // public function addresses(): MorphMany
+    // {
+    //     return $this->morphMany(Address::class, 'addressable');
+    // }
 }

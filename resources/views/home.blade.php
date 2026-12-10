@@ -304,7 +304,7 @@ $completedItems = $completedProjects ?? collect();
                         Help steward donations, track fund activity, and support transparent project disbursements.
                     </p>
                     <a href="{{ auth()->check()
-    ? route('role.role-applications.create', ['roleSlug' => 'user'])
+    ? route('role-applications.create')
     : route('register', ['role' => 'fund-manager']) }}"
                         class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
 

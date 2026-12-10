@@ -38,14 +38,14 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(
+            RoleRequestApplicationInterface::class,
+            RoleRequestApplicationRepository::class
+        );
         $this->app->bind(roleInterface::class, roleRepository::class);
         $this->app->bind(
             RoleAssignmentInterface::class,
             RoleAssignmentService::class
-        );
-        $this->app->bind(
-            RoleRequestApplicationInterface::class,
-            RoleRequestApplicationRepository::class
         );
         $this->app->bind(
             FinancialAssistanceApplicationInterface::class,

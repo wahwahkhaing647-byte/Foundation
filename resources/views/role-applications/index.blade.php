@@ -6,7 +6,7 @@
 @section('content')
 {{-- <x-crud.page-heading title="My Role Applications"
     description="Track the decisions and information for your role requests.">
-    <a href="{{ route('role.role-applications.create', ['roleSlug' => request()->route('roleSlug')]) }}"
+    <a href="{{ route('role-applications.create') }}"
         class="btn-primary">
         <x-icon name="plus" class="h-4 w-4" />
         Apply for another role
@@ -106,7 +106,7 @@
     <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
         <h2 class="text-base font-semibold text-slate-900">No applications yet</h2>
         <p class="mt-2 text-sm text-slate-600">Your role applications and their review status will appear here.</p>
-        <a href="{{ route('role.role-applications.create', ['roleSlug' => request()->route('roleSlug')]) }}"
+        <a href="{{ route('role-applications.create') }}"
             class="btn-primary mt-5">
             Apply for a role
         </a>
