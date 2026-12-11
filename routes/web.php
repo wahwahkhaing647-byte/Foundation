@@ -29,45 +29,69 @@ Route::view('/contact', 'pages.contact')->name('public.contact');
 Route::view('/join-our-team', 'pages.join-our-team')
     ->name('join-our-team');
 Route::get('/projects', [ProjectController::class, 'index'])
+    ->defaults('blade_view', 'user.projects.index')
     ->name('public.projects.index');
 Route::get('/categories/{id}/image', [PublicHomeController::class, 'categoryImage'])
     ->whereNumber('id')
     ->name('categories.image');
 Route::get('/projects/{id}', [ProjectController::class, 'show'])
     ->whereNumber('id')
+    ->defaults('blade_view', 'user.projects.show')
     ->name('public.projects.show');
 
 Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'createPage'])
+        ->defaults('blade_view', 'user.financial-assistance-applications.create')
         ->name('financial-assistance-applications.create');
     Route::post('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'submit'])
         ->name('financial-assistance-applications.store');
 
-    Route::prefix('role-applications')
-        ->name('role-applications.')
-        ->middleware('can:create,App\Models\RoleRequestApplication')
+    Route::get('/role-applications', [RoleRequestApplicationController::class, 'index'])
+        ->middleware('can:viewAny,App\Models\RoleRequestApplication')
+        ->defaults('blade_view', 'user.role-applications.index')
+        ->name('role-applications.index');
+
+    Route::middleware('can:create,App\Models\RoleRequestApplication')
         ->controller(RoleRequestApplicationController::class)
+        ->prefix('role-applications')
+        ->name('role-applications.')
         ->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::get('/create', 'createPage')->name('create');
-            Route::post('/', 'submit')->name('store');
+            Route::get('/create', 'createPage')
+                ->defaults('blade_view', 'user.role-applications.create')
+                ->name('create');
+            Route::post('/', 'store')->name('store');
         });
+
+    Route::get(
+        '/role-applications/{roleRequestApplication}/documents/{document}/download',
+        [RoleRequestApplicationController::class, 'downloadDocument']
+    )
+        ->whereNumber('roleRequestApplication')
+        ->whereNumber('document')
+        ->name('role-applications.documents.download');
 
     Route::prefix('financial-assistance-applications')
         ->name('financial-assistance-applications.')
         ->controller(FinancialAssistanceApplicationController::class)
         ->group(function () {
-            Route::get('/', 'index')->name('index');
+            Route::get('/', 'index')
+                ->defaults('blade_view', 'user.financial-assistance-applications.index')
+                ->name('index');
             Route::get('/review', 'index')
                 ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                 ->name('review');
-            Route::get('/{application}/edit', 'editPage')->name('edit');
+            Route::get('/{application}/edit', 'editPage')
+                ->defaults('blade_view', 'user.financial-assistance-applications.edit')
+                ->name('edit');
             Route::put('/{application}', 'updateOwn')->name('update');
             Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                 ->name('documents.download');
             Route::patch('/{application}/approve', 'approve')->name('approve');
             Route::patch('/{application}/reject', 'reject')->name('reject');
-            Route::get('/{application}', 'show')->name('show');
+            Route::get('/{application}', 'show')
+                ->defaults('blade_view', 'user.financial-assistance-applications.show')
+                ->name('show');
         });
 });
 Route::get('/user', PublicHomeController::class)
@@ -139,11 +163,19 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('categories.')
             ->controller(CategoryController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/create', 'createPage')->name('create');
+                Route::get('/', 'index')
+                    ->defaults('blade_view', 'admin.categories.index')
+                    ->name('index');
+                Route::get('/create', 'createPage')
+                    ->defaults('blade_view', 'admin.categories.create')
+                    ->name('create');
                 Route::post('/', 'store')->name('store');
-                Route::get('/{id}', 'show')->name('show');
-                Route::get('/{id}/edit', 'editPage')->name('edit');
+                Route::get('/{id}', 'show')
+                    ->defaults('blade_view', 'admin.categories.show')
+                    ->name('show');
+                Route::get('/{id}/edit', 'editPage')
+                    ->defaults('blade_view', 'admin.categories.edit')
+                    ->name('edit');
                 Route::put('/{id}', 'update')->name('update');
                 Route::delete('/{id}', 'destroy')->name('destroy');
             });
@@ -153,11 +185,19 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('projects.')
             ->controller(ProjectController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/create', 'createPage')->name('create');
+                Route::get('/', 'index')
+                    ->defaults('blade_view', 'admin.projects.index')
+                    ->name('index');
+                Route::get('/create', 'createPage')
+                    ->defaults('blade_view', 'admin.projects.create')
+                    ->name('create');
                 Route::post('/', 'store')->name('store');
-                Route::get('/{id}', 'show')->name('show');
-                Route::get('/{id}/edit', 'editPage')->name('edit');
+                Route::get('/{id}', 'show')
+                    ->defaults('blade_view', 'admin.projects.show')
+                    ->name('show');
+                Route::get('/{id}/edit', 'editPage')
+                    ->defaults('blade_view', 'admin.projects.edit')
+                    ->name('edit');
                 Route::put('/{id}', 'update')->name('update');
                 Route::delete('/{id}', 'destroy')->name('destroy');
             });
@@ -202,31 +242,26 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::delete('/{permission}', [PermissionController::class, 'destroy'])->name('destroy');
             });
 
-        // Role Applications
-        // User: submit and view own applications
-        // Super Admin: review applications
+        // Role application review workspace
         Route::prefix('role-applications')
             ->name('role-applications.')
             ->group(function () {
-                Route::get('/', [RoleRequestApplicationController::class, 'index'])
-                    ->name('index');
-
-                Route::get('/create', [RoleRequestApplicationController::class, 'createPage'])
-                    ->name('create');
-
-                Route::post('/', [RoleRequestApplicationController::class, 'submit'])
-                    ->name('store');
-
                 Route::get('/review', [RoleRequestApplicationController::class, 'index'])
+                    ->middleware('can:reviewAny,App\Models\RoleRequestApplication')
+                    ->defaults('blade_view', 'admin.role-applications.review')
                     ->name('review');
 
                 Route::get('/{roleRequestApplication}/documents/{document}/download', [RoleRequestApplicationController::class, 'downloadDocument'])
+                    ->whereNumber('roleRequestApplication')
+                    ->whereNumber('document')
                     ->name('documents.download');
 
                 Route::patch('/{roleRequestApplication}/approve', [RoleRequestApplicationController::class, 'approve'])
+                    ->whereNumber('roleRequestApplication')
                     ->name('approve');
 
                 Route::patch('/{roleRequestApplication}/reject', [RoleRequestApplicationController::class, 'reject'])
+                    ->whereNumber('roleRequestApplication')
                     ->name('reject');
             });
 
@@ -236,12 +271,15 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->group(function () {
                 Route::get('/review', 'index')
                     ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                    ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                     ->name('review');
                 Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                     ->name('documents.download');
                 Route::patch('/{application}/approve', 'approve')->name('approve');
                 Route::patch('/{application}/reject', 'reject')->name('reject');
-                Route::get('/{application}', 'show')->name('show');
+                Route::get('/{application}', 'show')
+                    ->defaults('blade_view', 'admin.financial-assistance-applications.show')
+                    ->name('show');
             });
     });
 

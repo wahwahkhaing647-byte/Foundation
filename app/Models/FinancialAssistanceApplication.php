@@ -2,7 +2,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class FinancialAssistanceApplication extends BaseModel
 {
@@ -11,9 +11,12 @@ class FinancialAssistanceApplication extends BaseModel
         'user_id',
         'status_id',
         'requested_amount',
+        'approved_amount',
         'contact_phone',
+        'home_address',
         'family_member_count',
         'reason',
+        'current_situation',
         'reviewed_by',
         'reviewed_at',
         'review_note',
@@ -24,6 +27,7 @@ class FinancialAssistanceApplication extends BaseModel
         'user_id'             => 'integer',
         'status_id'           => 'integer',
         'requested_amount'    => 'decimal:2',
+        'approved_amount'     => 'decimal:2',
         'family_member_count' => 'integer',
         'reviewed_by'         => 'integer',
         'reviewed_at'         => 'datetime',
@@ -49,13 +53,8 @@ class FinancialAssistanceApplication extends BaseModel
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
-    public function documents(): HasMany
+    public function media(): MorphMany
     {
-        return $this->hasMany(FinancialAssistanceApplicationDocument::class);
+        return $this->morphMany(Media::class, 'mediable');
     }
-
-    // public function addresses(): MorphMany
-    // {
-    //     return $this->morphMany(Address::class, 'addressable');
-    // }
 }

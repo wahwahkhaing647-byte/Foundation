@@ -228,7 +228,7 @@ $completedItems = $completedProjects ?? collect();
                 @forelse ($ongoingItems as $project)
                 <div x-show="activeCategory === 'all' || activeCategory === '{{ $project->category_id }}'"
                     x-transition.opacity class="flex h-full min-w-0">
-                    @include('projects._public-card', [
+                    @include('user.projects.partials.card', [
                     'project' => $project,
                     'currencyCode' => $currencyCode,
                     'showAvailability' => false,

@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -18,9 +19,10 @@ class FinancialAssistanceApplicationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_project_application_is_separate_from_role_requests_and_stores_private_documents(): void
+    public function test_project_application_is_separate_from_role_requests_and_stores_private_media(): void
     {
         Storage::fake('private');
+        $this->assertFalse(Schema::hasTable('documents'));
         [$project, $statuses] = $this->projectFixture();
         $user = $this->userWithPermission('submit assistance applications');
 
@@ -30,7 +32,8 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($user)
             ->get(route('financial-assistance-applications.create', $project))
             ->assertOk()
-            ->assertSee('Apply for '.$project->name)
+            ->assertSee('Request financial assistance')
+            ->assertSee($project->name)
             ->assertSee('household')
             ->assertSee('MMK');
 
@@ -41,19 +44,20 @@ class FinancialAssistanceApplicationTest extends TestCase
                     UploadedFile::fake()->create('proof.pdf', 200, 'application/pdf'),
                 ],
             ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $application = FinancialAssistanceApplication::query()
-            ->with('documents')
+            ->with('media')
             ->firstOrFail();
 
         $this->assertSame($project->id, $application->project_id);
         $this->assertSame($user->id, $application->user_id);
         $this->assertSame($statuses['pending']->id, $application->status_id);
         $this->assertSame(3, $application->family_member_count);
-        $this->assertSame(1, $application->documents->count());
-        $document = $application->documents->firstOrFail();
-        Storage::disk('private')->assertExists($document->file_path);
+        $this->assertSame(1, $application->media->count());
+        $media = $application->media->firstOrFail();
+        Storage::disk('private')->assertExists($media->url);
         $this->assertDatabaseCount('role_request_applications', 0);
 
         $this->actingAs($user)
@@ -65,7 +69,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($user)
             ->get(route('financial-assistance-applications.documents.download', [
                 'application' => $application,
-                'document' => $document,
+                'document' => $media,
             ]))
             ->assertOk();
 
@@ -73,7 +77,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($otherUser)
             ->get(route('financial-assistance-applications.documents.download', [
                 'application' => $application,
-                'document' => $document,
+                'document' => $media,
             ]))
             ->assertForbidden();
 
@@ -244,21 +248,48 @@ class FinancialAssistanceApplicationTest extends TestCase
 
     private function projectFixture(): array
     {
-        $statusCategory = MasterDataCategory::query()->create([
-            'key' => 'status',
-            'name' => 'Status',
+        $projectStatusCategory = MasterDataCategory::query()->create([
+            'key' => 'project-status',
+            'name' => 'Project status',
+            'is_active' => true,
+        ]);
+        $categoryStatusCategory = MasterDataCategory::query()->create([
+            'key' => 'category-status',
+            'name' => 'Category status',
+            'is_active' => true,
+        ]);
+        $applicationStatusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial assistance application status',
             'is_active' => true,
         ]);
 
-        $statuses = collect([
+        $projectStatuses = collect([
             'active' => 'Active',
             'inactive' => 'Inactive',
+        ])->mapWithKeys(fn (string $label, string $key) => [
+            $key => MasterDataItem::query()->create([
+                'master_data_category_id' => $projectStatusCategory->id,
+                'key' => $key,
+                'value' => $label,
+                'label' => $label,
+                'is_active' => true,
+            ]),
+        ]);
+        $categoryStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $categoryStatusCategory->id,
+            'key' => 'active',
+            'value' => 'Active',
+            'label' => 'Active',
+            'is_active' => true,
+        ]);
+        $applicationStatuses = collect([
             'pending' => 'Pending',
             'approved' => 'Approved',
             'rejected' => 'Rejected',
         ])->mapWithKeys(fn (string $label, string $key) => [
             $key => MasterDataItem::query()->create([
-                'master_data_category_id' => $statusCategory->id,
+                'master_data_category_id' => $applicationStatusCategory->id,
                 'key' => $key,
                 'value' => $label,
                 'label' => $label,
@@ -271,7 +302,7 @@ class FinancialAssistanceApplicationTest extends TestCase
             'name' => 'Education',
             'description' => 'Education assistance.',
             'created_by' => $owner->id,
-            'status_id' => $statuses['active']->id,
+            'status_id' => $categoryStatus->id,
         ]);
         $project = Project::query()->create([
             'category_id' => $category->id,
@@ -283,13 +314,19 @@ class FinancialAssistanceApplicationTest extends TestCase
             'end_date' => today()->addYear()->toDateString(),
             'application_start_date' => today()->subDay()->toDateString(),
             'application_deadline' => today()->addMonth()->toDateString(),
-            'status_id' => $statuses['active']->id,
-            'donation_availability_id' => $statuses['active']->id,
-            'application_availability_id' => $statuses['active']->id,
+            'status_id' => $projectStatuses['active']->id,
+            'donation_availability_id' => $projectStatuses['active']->id,
+            'application_availability_id' => $projectStatuses['active']->id,
             'created_by' => $owner->id,
         ]);
 
-        return [$project, $statuses->all()];
+        return [
+            $project,
+            [
+                ...$projectStatuses->all(),
+                ...$applicationStatuses->all(),
+            ],
+        ];
     }
 
     private function userWithPermission(string $permissionName): User

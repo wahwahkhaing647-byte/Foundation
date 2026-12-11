@@ -11,10 +11,10 @@ fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/we
 @endphp
 
 <x-crud.page-heading title="Category details" description="Review the category information and its project links."
-    :back-url="route('admin(crud).categories.index', ['roleSlug' => request()->route('roleSlug')])"
+    :back-url="route('role.categories.index', ['roleSlug' => request()->route('roleSlug')])"
     back-label="All categories">
     @can('update', $data)
-    <a href="{{ route('admin(crud).categories.edit', ['roleSlug' => request()->route('roleSlug'), 'id' => $data->id]) }}"
+    <a href="{{ route('role.categories.edit', ['roleSlug' => request()->route('roleSlug'), 'id' => $data->id]) }}"
         class="btn-primary">
         <x-icon name="pencil" class="h-4 w-4" />
         Edit category

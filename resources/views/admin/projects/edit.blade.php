@@ -11,7 +11,7 @@
     description="Existing projects remain linked if their category becomes inactive."
     :back-url="route('role.projects.index', ['roleSlug' => request()->route('roleSlug')])" back-label="All projects" class="!mb-3" />
 
-@include('backend.role.projects._form', [
+@include('admin.projects._form', [
 'action' => route('role.projects.update', ['roleSlug' => request()->route('roleSlug'), 'id' => $project->id]),
 'method' => 'PUT',
 'submitLabel' => 'Save project',

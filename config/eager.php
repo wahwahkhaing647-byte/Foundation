@@ -112,14 +112,14 @@ return [
                 'category_key' => 'status',
             ],
             'reviewer'   => ['label' => 'name'],
-            'documents'  => ['label' => 'original_filename'],
+            'media'      => ['label' => 'original_filename'],
 
             'eager_load' => [
                 'project:id,name,project_code',
                 'user:id,first_name,middle_name,last_name,email',
                 'status:id,master_data_category_id,key,value,label',
                 'reviewer:id,first_name,middle_name,last_name,email',
-                'documents',
+                'media',
             ],
         ],
 
@@ -137,7 +137,7 @@ return [
 
             'detail'        => ['label' => 'id'],
 
-            'documents'     => ['label' => 'original_filename'],
+            'media'         => ['label' => 'original_filename'],
 
             'eager_load'    => [
                 'user:id,first_name,middle_name,last_name,email',
@@ -146,7 +146,7 @@ return [
                 'status.category:id,key,name',
                 'reviewer:id,first_name,middle_name,last_name,email',
                 'detail',
-                'documents',
+                'media',
             ],
         ],
 

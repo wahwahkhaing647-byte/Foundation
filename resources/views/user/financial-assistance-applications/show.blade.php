@@ -54,21 +54,25 @@
                         <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Reason for assistance</h3>
                         <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $data->reason }}</p>
                     </div>
+                    <div class="mt-6 border-t border-slate-100 pt-5">
+                        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Current situation</h3>
+                        <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $data->current_situation }}</p>
+                    </div>
                 </article>
 
-                @if ($data->documents->isNotEmpty())
+                @if ($data->media->isNotEmpty())
                 <article
                     class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03] sm:p-7">
                     <h2 class="text-lg font-bold text-slate-900">Supporting documents</h2>
                     <p class="mt-1 text-sm text-slate-500">Files submitted with your request.</p>
                     <ul class="mt-4 divide-y divide-slate-100">
-                        @foreach ($data->documents as $document)
+                        @foreach ($data->media as $media)
                         <li class="py-3 first:pt-0 last:pb-0">
-                            <a href="{{ route('financial-assistance-applications.documents.download', ['application' => $data, 'document' => $document]) }}"
+                            <a href="{{ route('financial-assistance-applications.documents.download', ['application' => $data, 'document' => $media]) }}"
                                 class="inline-flex items-center gap-2 text-sm font-semibold text-[#1F4730] hover:text-emerald-800">
                                 <x-icon name="file-text" class="h-4 w-4" />
                                 <span class="underline decoration-emerald-300 underline-offset-4">{{
-                                    $document->original_filename }}</span>
+                                    $media->original_filename }}</span>
                             </a>
                         </li>
                         @endforeach

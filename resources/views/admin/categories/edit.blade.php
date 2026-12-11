@@ -8,7 +8,7 @@
     :back-url="route('role.categories.index', ['roleSlug' => request()->route('roleSlug')])"
     back-label="All categories" />
 
-@include('backend.role.categories._form', [
+@include('admin.categories._form', [
 'category' => $data,
 'action' => route('role.categories.update', ['roleSlug' => request()->route('roleSlug'), 'id' => $data->id]),
 'method' => 'PUT',

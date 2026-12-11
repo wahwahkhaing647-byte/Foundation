@@ -42,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
             RoleRequestApplicationInterface::class,
             RoleRequestApplicationRepository::class
         );
+        $this->app->bind(FinancialAssistanceApplicationInterface::class, FinancialAssistanceApplicationRepository::class);
         $this->app->bind(roleInterface::class, roleRepository::class);
         $this->app->bind(
             RoleAssignmentInterface::class,

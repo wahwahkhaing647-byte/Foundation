@@ -17,8 +17,10 @@ class RoleRequestApplicationPolicy
         User $user,
         RoleRequestApplication $application
     ): bool {
-        return AdminDashboardAccess::isSuperAdmin($user)
-        || (int) $application->user_id === (int) $user->getKey();
+        return (
+            AdminDashboardAccess::isSuperAdmin($user)
+            && $user->can('review role applications')
+        ) || (int) $application->user_id === (int) $user->getKey();
     }
 
     public function create(User $user): bool

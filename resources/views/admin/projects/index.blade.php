@@ -58,7 +58,7 @@
     </form>
     <p class="mb-2 min-h-5 text-sm text-slate-500" role="status" aria-live="polite" data-live-status></p>
     <div id="projects-results" data-live-results aria-busy="false">
-        @include('backend.role.projects.partials.results')
+        @include('admin.projects.partials.results')
     </div>
 </section>
 @endsection

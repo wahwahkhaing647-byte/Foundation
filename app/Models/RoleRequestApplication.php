@@ -64,8 +64,8 @@ class RoleRequestApplication extends BaseModel
         return $this->hasOne(RoleApplicationDetail::class);
     }
 
-    public function documents(): MorphMany
+    public function media(): MorphMany
     {
-        return $this->morphMany(Document::class, 'documentable');
+        return $this->morphMany(Media::class, 'mediable');
     }
 }

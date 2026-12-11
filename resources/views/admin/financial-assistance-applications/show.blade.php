@@ -67,19 +67,19 @@
                     <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $application->current_situation }}</p>
                 </div>
 
-                @if ($application->documents->isNotEmpty())
+                @if ($application->media->isNotEmpty())
                 <div>
                     <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Supporting documents</h2>
                     <ul class="mt-3 space-y-2">
-                        @foreach ($application->documents as $document)
+                        @foreach ($application->media as $media)
                         <li>
                             <a href="{{ route(
                                 $applicationRoutePrefix.'financial-assistance-applications.documents.download',
-                                $applicationRouteParams + ['application' => $application, 'document' => $document]
+                                $applicationRouteParams + ['application' => $application, 'document' => $media]
                             ) }}"
                                 class="inline-flex items-center gap-2 text-sm font-semibold text-[#1F4730] underline decoration-emerald-300 underline-offset-4 hover:text-emerald-800">
                                 <x-icon name="file-text" class="h-4 w-4" />
-                                {{ $document->original_filename }}
+                                {{ $media->original_filename }}
                             </a>
                         </li>
                         @endforeach

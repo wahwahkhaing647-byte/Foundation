@@ -6,7 +6,12 @@ use App\Models\RoleRequestApplication;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 class RoleRequestApplicationService extends Common
 {
@@ -18,7 +23,9 @@ class RoleRequestApplicationService extends Common
         parent::__construct($repository);
 
         $this->applicationRepository = $repository;
-    }/**
+    }
+
+    /**
      * Get pending applications for dashboard.
      */
     public function pendingApplications(): LengthAwarePaginator
@@ -27,27 +34,19 @@ class RoleRequestApplicationService extends Common
     }
 
     /**
-     * Get applications according to the current user's role.
+     * Return the applicant's applications or the review queue.
      */
     public function allByRole(?string $role = null): LengthAwarePaginator
     {
-        $user = request()->user();
-
-        if ($user->hasRole('super-admin')) {
+        if (request()->routeIs('role.role-applications.review')) {
             return $this->applicationRepository->getPendingApplications();
         }
 
-        return $this->applicationRepository->getUserApplications($user);
-    }
+        $user = request()->user();
 
-    /**
-     * Prepare index page data.
-     */
-    public function getIndexData(): array
-    {
-        return [
-            'applications' => $this->allByRole(),
-        ];
+        abort_unless($user instanceof User, 401);
+
+        return $this->applicationRepository->getUserApplications($user);
     }
 
     /**
@@ -57,7 +56,16 @@ class RoleRequestApplicationService extends Common
     {
         return [
             'application' => $model,
+            'roles' => $this->applicationRepository->getRequestableRoles(),
         ];
+    }
+
+    public function create(array $data): RoleRequestApplication
+    {
+        $user = request()->user();
+        abort_unless($user instanceof User, 401);
+
+        return $this->submit($user, $data);
     }
 
     /**
@@ -65,20 +73,79 @@ class RoleRequestApplicationService extends Common
      */
     public function submit(User $user, array $data): RoleRequestApplication
     {
-        return $this->applicationRepository->transaction(
-            function () use ($user, $data) {
-                if ($this->applicationRepository->hasPendingApplication($user)) {
-                    throw ValidationException::withMessages([
-                        'application' => 'You already have a pending role application.',
+        $storedPaths = [];
+
+        try {
+            return $this->applicationRepository->transaction(
+                function () use ($user, $data, &$storedPaths) {
+                    if ($this->applicationRepository->hasPendingApplication($user)) {
+                        throw ValidationException::withMessages([
+                            'application' => 'You already have a pending role application.',
+                        ]);
+                    }
+
+                    $requestedRoleId = $this->applicationRepository
+                        ->requestedRoleId($data['role']);
+
+                    if ($requestedRoleId === null) {
+                        throw ValidationException::withMessages([
+                            'role' => 'The selected role is invalid.',
+                        ]);
+                    }
+
+                    $application = $this->applicationRepository->create([
+                        'user_id'           => $user->id,
+                        'requested_role_id' => $requestedRoleId,
+                        'status_id'         => $this->applicationRepository->statusId('pending'),
+                        'request_reason'    => $data['request_reason'],
                     ]);
+
+                    $details = Arr::only($data, [
+                        'organization_name',
+                        'job_title',
+                        'years_of_experience',
+                        'education',
+                        'experience_summary',
+                    ]);
+
+                    if (array_filter(
+                        $details,
+                        static fn ($value): bool => $value !== null && $value !== ''
+                    ) !== []) {
+                        $this->applicationRepository->createDetail($application, $details);
+                    }
+
+                    $files = collect($data['documents'] ?? [])
+                        ->filter(
+                            static fn ($file): bool =>
+                                $file instanceof UploadedFile
+                        )
+                        ->all();
+
+                    try {
+                        $this->saveMedia($application, $files);
+                    } finally {
+                        $storedPaths = $application->media()->pluck('url')->all();
+                    }
+
+                    return $application;
                 }
-
-                $data['user_id']   = $user->id;
-                $data['status_id'] = $this->applicationRepository->statusId('pending');
-
-                return $this->applicationRepository->create($data);
+            );
+        } catch (Throwable $exception) {
+            if ($storedPaths !== []) {
+                try {
+                    if (! Storage::disk('private')->delete($storedPaths)) {
+                        report(new RuntimeException(
+                            'One or more role application files could not be removed after a failed submission.'
+                        ));
+                    }
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+                }
             }
-        );
+
+            throw $exception;
+        }
     }
 
     /**

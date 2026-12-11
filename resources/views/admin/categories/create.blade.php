@@ -8,7 +8,7 @@
     :back-url="route('role.categories.index', ['roleSlug' => request()->route('roleSlug')])"
     back-label="All categories" />
 
-@include('backend.role.categories._form', [
+@include('admin.categories._form', [
 'action' => route('role.categories.store', ['roleSlug' => request()->route('roleSlug')]),
 'method' => 'POST',
 'submitLabel' => 'Create category',

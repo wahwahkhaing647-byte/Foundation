@@ -11,6 +11,14 @@ trait viewHelper
      */
     protected function getBladePath(?string $override = null): string
     {
+        $explicitView = $override === null
+            ? Route::current()?->defaults['blade_view'] ?? null
+            : null;
+
+        if (is_string($explicitView) && $explicitView !== '') {
+            return $explicitView;
+        }
+
         $routeName = $override ?? Route::currentRouteName();
 
         // Remove duplicate "backend." if exists

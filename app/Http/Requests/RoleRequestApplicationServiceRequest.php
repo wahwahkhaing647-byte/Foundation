@@ -1,88 +1,56 @@
 <?php
+
 namespace App\Http\Requests;
 
-use App\Models\MasterDataCategory;
+use App\Models\RoleRequestApplication;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 class RoleRequestApplicationServiceRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return match ($this->route()->getActionMethod()) {
+            'store' => $this->user()?->can(
+                'create',
+                RoleRequestApplication::class
+            ) ?? false,
+            'approve', 'reject' => $this->canReviewApplication(),
+            default => false,
+        };
     }
 
     public function rules(): array
     {
+        return match ($this->route()->getActionMethod()) {
+            'store' => $this->submissionRules(),
+            'approve' => [
+                'review_note' => ['nullable', 'string', 'max:2000'],
+            ],
+            'reject' => [
+                'review_note' => ['required', 'string', 'min:5', 'max:2000'],
+            ],
+            default => [],
+        };
+    }
+
+    private function submissionRules(): array
+    {
         return [
-            'role'                         => [
+            'role' => [
                 'required',
                 'string',
                 'max:100',
+                Rule::exists('roles', 'name')->where('guard_name', 'web'),
             ],
-
-            'request_reason'               => [
-                'required',
-                'string',
-                'min:10',
-                'max:2000',
-            ],
-
-            'organization_name'            => [
-                'nullable',
-                'string',
-                'max:200',
-            ],
-
-            'job_title'                    => [
-                'nullable',
-                'string',
-                'max:150',
-            ],
-
-            'years_of_experience'          => [
-                'nullable',
-                'integer',
-                'min:0',
-                'max:80',
-            ],
-
-            'education'                    => [
-                'nullable',
-                'string',
-                'max:150',
-            ],
-
-            'experience_summary'           => [
-                'nullable',
-                'string',
-                'max:3000',
-            ],
-
-            'documents'                    => [
-                'nullable',
-                'array',
-            ],
-
-            'documents.*.document_type_id' => [
-                'required',
-                'integer',
-                Rule::exists('master_data_items', 'id')
-                    ->where(fn($query) => $query
-                            ->where('is_active', true)
-                            ->whereIn(
-                                'master_data_category_id',
-                                MasterDataCategory::query()
-                                    ->select('id')
-                                    ->where('key', 'document_type')
-                                    ->where('is_active', true)
-                            )),
-            ],
-
-            'documents.*.file'             => [
-                'nullable',
+            'request_reason' => ['required', 'string', 'min:10', 'max:2000'],
+            'organization_name' => ['nullable', 'string', 'max:200'],
+            'job_title' => ['nullable', 'string', 'max:150'],
+            'years_of_experience' => ['nullable', 'integer', 'min:0', 'max:80'],
+            'education' => ['nullable', 'string', 'max:150'],
+            'experience_summary' => ['nullable', 'string', 'max:3000'],
+            'documents' => ['nullable', 'array', 'max:5'],
+            'documents.*' => [
                 'file',
                 'mimes:pdf,jpg,jpeg,png',
                 'max:5120',
@@ -90,25 +58,26 @@ class RoleRequestApplicationServiceRequest extends FormRequest
         ];
     }
 
-    public function after(): array
+    private function application(): ?RoleRequestApplication
     {
-        return [
-            function (Validator $validator): void {
-                $uploadedDocuments = collect(
-                    $this->file('documents', [])
-                )->filter(
-                    static fn($document): bool =>
-                    is_array($document)
-                    && ($document['file'] ?? null) instanceof UploadedFile
-                )->count();
+        $application = $this->route('roleRequestApplication');
 
-                if ($uploadedDocuments > 5) {
-                    $validator->errors()->add(
-                        'documents',
-                        'Upload no more than five supporting documents.'
-                    );
-                }
-            },
-        ];
+        if ($application instanceof RoleRequestApplication) {
+            return $application;
+        }
+
+        if (! is_numeric($application)) {
+            return null;
+        }
+
+        return RoleRequestApplication::query()->find($application);
+    }
+
+    private function canReviewApplication(): bool
+    {
+        $application = $this->application();
+
+        return $application !== null
+            && ($this->user()?->can('review', $application) ?? false);
     }
 }

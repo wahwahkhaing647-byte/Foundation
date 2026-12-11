@@ -64,19 +64,6 @@ class AdminDashboardTest extends TestCase
         ]));
 
         Role::firstOrCreate(['name' => 'fund-manager', 'guard_name' => 'web']);
-        $documentCategory = MasterDataCategory::create([
-            'key' => 'document_type',
-            'name' => 'Document type',
-            'is_active' => true,
-        ]);
-        $documentType = MasterDataItem::create([
-            'master_data_category_id' => $documentCategory->id,
-            'key' => 'resume',
-            'value' => 'Resume',
-            'label' => 'Resume',
-            'is_active' => true,
-        ]);
-
         $this->actingAs($user)
             ->get(route('role-applications.create'))
             ->assertOk()
@@ -89,7 +76,9 @@ class AdminDashboardTest extends TestCase
             ->assertSee('name="years_of_experience"', false)
             ->assertSee('name="education"', false)
             ->assertSee('name="experience_summary"', false)
-            ->assertSee('name="documents['.$documentType->id.'][file]"', false);
+            ->assertSee('name="documents[]"', false)
+            ->assertSee('multiple', false)
+            ->assertSee('documentNames', false);
     }
 
     public function test_admins_are_redirected_from_the_public_homepage_to_their_workspace(): void

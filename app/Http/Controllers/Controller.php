@@ -76,19 +76,19 @@ abstract class Controller
 
         $this->authorize('viewAny', $modelClass);
 
-        $role = current_role() ?? 'guest';
-        $page = request()->get('page', 1);
+        $role    = current_role() ?? 'guest';
+        $page    = request()->get('page', 1);
         $filters = request()->query();
         unset($filters['page']);
 
         $items = method_exists($this->service, 'search') && $filters !== []
             ? $this->service->search($filters)
             : $this->rememberCache(
-                $modelClass,
-                fn() => $this->service->allByRole($role),
-                $role . '_page_' . $page,
-                60
-            );
+            $modelClass,
+            fn() => $this->service->allByRole($role),
+            $role . '_page_' . $page,
+            60
+        );
 
         $extraData = method_exists($this->service, 'getIndexData')
             ? $this->service->getIndexData()
@@ -120,7 +120,7 @@ abstract class Controller
 
     public function show($id)
     {
-        $id = request()->route('id') ?? $id;
+        $id    = request()->route('id') ?? $id;
         $model = $this->fetchResource($id);
 
         $this->authorize('view', $model);

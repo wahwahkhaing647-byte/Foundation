@@ -85,7 +85,7 @@
                 data-search="{{ \Illuminate\Support\Str::lower($project->name . ' ' . $project->description . ' ' . ($project->category?->name ?? '')) }}"
                 x-show="(projectFilter === 'all' || $el.dataset.status === projectFilter) && (!search || $el.dataset.search.includes(search.toLowerCase()))">
                 <div class="h-full w-full">
-                    @include('projects._public-card', [
+                    @include('user.projects.partials.card', [
                     'project' => $project,
                     'showAvailability' => false,
                     'showProjectActions' => true,

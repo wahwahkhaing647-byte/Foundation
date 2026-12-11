@@ -6,6 +6,15 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class FinancialAssistanceApplicationServiceRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (in_array($this->route()->getActionMethod(), ['submit', 'store'], true)) {
+            $this->merge([
+                'project_id' => $this->route('project'),
+            ]);
+        }
+    }
+
     protected function action(): string
     {
         return $this->route()->getActionMethod();
@@ -14,6 +23,13 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
     public function authorize(): bool
     {
         $application = $this->route('application');
+
+        if (
+            ! $application instanceof FinancialAssistanceApplication
+            && is_numeric($application)
+        ) {
+            $application = FinancialAssistanceApplication::query()->find($application);
+        }
 
         return match ($this->action()) {
             'submit', 'store'     => $this->user()
@@ -41,6 +57,7 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
                     'required',
                     'numeric',
                     'gt:0',
+                    'lte:application_requested_amount',
                 ],
                 'review_note'     => [
                     'nullable',
@@ -64,10 +81,31 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
     private function submissionRules(): array
     {
         return [
+            'project_id'             => [
+                'required',
+                'integer',
+                'exists:projects,id',
+            ],
             'requested_amount'       => [
                 'required',
                 'numeric',
                 'gt:0',
+            ],
+            'contact_phone'          => [
+                'required',
+                'string',
+                'max:40',
+            ],
+            'home_address'           => [
+                'required',
+                'string',
+                'max:5000',
+            ],
+            'family_member_count'    => [
+                'required',
+                'integer',
+                'min:1',
+                'max:65535',
             ],
             'reason'                 => [
                 'required',
@@ -99,6 +137,25 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
                 'sometimes',
                 'numeric',
                 'gt:0',
+            ],
+            'contact_phone'          => [
+                'sometimes',
+                'required',
+                'string',
+                'max:40',
+            ],
+            'home_address'           => [
+                'sometimes',
+                'required',
+                'string',
+                'max:5000',
+            ],
+            'family_member_count'    => [
+                'sometimes',
+                'required',
+                'integer',
+                'min:1',
+                'max:65535',
             ],
             'reason'                 => [
                 'sometimes',

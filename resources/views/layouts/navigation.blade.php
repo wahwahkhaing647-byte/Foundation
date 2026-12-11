@@ -1,178 +1,256 @@
-<header x-data="{ mobileMenuOpen: false }"
-    class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-    <div class="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-        <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2.5" aria-label="Foundation home">
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1F4730] text-white">
+<header x-data="{
+        mobileMenuOpen: false,
+        accountOpen: false
+    }" class="sticky top-0 z-50 w-full border-b border-slate-200 bg-white shadow-sm">
+    <div class="mx-auto flex h-20 max-w-[1440px] items-center justify-between gap-8 px-6 sm:px-8 lg:px-12">
+        {{-- Brand --}}
+        <a href="{{ route('home') }}" class="group flex shrink-0 items-center gap-3" aria-label="Foundation home">
+
+            <span
+                class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1F4730] text-white shadow-sm transition duration-300 group-hover:-rotate-3 group-hover:shadow-md">
                 <x-icon name="layers" class="h-5 w-5" />
             </span>
+
             <span class="leading-tight">
-                <span class="block text-base font-bold tracking-tight text-slate-950">Foundation</span>
-                <span class="hidden text-[11px] font-medium text-slate-500 sm:block">Community &amp; Education
-                    Aid</span>
+                <span class="block text-lg font-extrabold tracking-tight text-slate-950">
+                    Foundation
+                </span>
+                <span class="mt-0.5 block text-[10px] font-semibold tracking-[0.12em] text-slate-500 uppercase">
+                    Community &amp; Education Aid
+                </span>
             </span>
         </a>
 
+        {{-- Desktop Navigation --}}
         <nav aria-label="Primary navigation" class="hidden items-center gap-1 lg:flex">
-            <a href="{{ route('home') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
-                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('home'),
-                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => ! request()->routeIs('home'),
-                ])>
-                Home
-            </a>
-            <a href="{{ route('public.projects.index') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
-                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.projects.index'),
-                'font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1F4730]' => !
-                request()->routeIs('public.projects.index'),
-                ])>
-                Projects
-            </a>
-            <a href="{{ route('public.about') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
-                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.about'),
-                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => !
-                request()->routeIs('public.about'),
-                ])>
-                About
-            </a>
-            <a href="{{ route('public.contact') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
-                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('public.contact'),
-                'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-950' => !
-                request()->routeIs('public.contact'),
-                ])>
-                Contact
-            </a>
 
-            <a href="{{ route('join-our-team') }}" @class([ 'rounded-lg px-3 py-2 text-sm transition'
-                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('join-our-team'),
-                'font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1F4730]' => !
+            @foreach ([
+            ['label' => 'Home', 'route' => 'home'],
+            ['label' => 'Projects', 'route' => 'public.projects.index'],
+            ['label' => 'About', 'route' => 'public.about'],
+            ['label' => 'Contact', 'route' => 'public.contact'],
+            ] as $item)
+            <a href="{{ route($item['route']) }}"
+                @class([ 'relative rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200'
+                , 'bg-emerald-50 text-[#1F4730]'=> request()->routeIs($item['route']),
+                'text-slate-600 hover:bg-slate-50 hover:text-[#1F4730]' => ! request()->routeIs($item['route']),
+                ])>
+                {{ $item['label'] }}
+            </a>
+            @endforeach
+
+            <a href="{{ route('join-our-team') }}"
+                @class([ 'ml-2 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200'
+                , 'bg-emerald-50 text-[#1F4730]'=> request()->routeIs('join-our-team'),
+                'bg-[#1F4730] text-white shadow-sm hover:bg-[#163923] hover:shadow-md' => !
                 request()->routeIs('join-our-team'),
                 ])>
                 Join Our Team
+                <x-icon name="arrow-up-right" class="h-4 w-4" />
             </a>
         </nav>
 
-        <div class="hidden shrink-0 items-center gap-2 lg:flex">
+        {{-- Desktop Account --}}
+        <div class="hidden shrink-0 items-center gap-3 lg:flex">
+
             @guest
             <a href="{{ route('login') }}"
-                class="rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-[#1F4730]">
                 Log in
             </a>
+
             <a href="{{ route('register') }}"
-                class="inline-flex items-center gap-2 rounded-lg bg-[#1F4730] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163923]">
-                Create account
+                class="inline-flex items-center gap-2 rounded-xl bg-[#1F4730] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#163923] hover:shadow-md">
+                Get Started
                 <x-icon name="arrow-right" class="h-4 w-4" />
             </a>
             @else
-            @can('submit assistance applications')
-            <a href="{{ route('financial-assistance-applications.index') }}"
-                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-[#1F4730]">
-                My aid applications
-            </a>
-            @endcan
-            @can('review assistance applications')
-            <a href="{{ route('financial-assistance-applications.review') }}"
-                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-[#1F4730]">
-                Review assistance
-            </a>
-            @endcan
-            <button type="button" aria-label="History" title="History"
-                class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-[#1F4730]">
-                History
-            </button>
-            <button type="button" aria-label="Notifications" title="Notifications"
-                class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-50 hover:text-[#1F4730]">
-                <x-icon name="bell" class="h-5 w-5" />
-            </button>
-            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
-                class="max-w-36 truncate rounded-lg px-2 py-2 text-sm font-semibold text-slate-700 transition hover:text-[#1F4730]">
-                {{ auth()->user()->name ?: auth()->user()->email }}
-            </a>
-            @if (\Illuminate\Support\Facades\Route::has('logout'))
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit"
-                    class="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-950">
-                    Log out
+            <div class="relative">
+                <button type="button" @click="accountOpen = !accountOpen" @click.outside="accountOpen = false"
+                    :aria-expanded="accountOpen" aria-label="Open account menu"
+                    class="group flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white py-1.5 pl-1.5 pr-3 transition hover:border-emerald-200 hover:bg-emerald-50/50">
+
+                    <span
+                        class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F4730] text-sm font-bold text-white shadow-sm">
+                        {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                    </span>
+
+                    <span class="max-w-28 text-left">
+                        <span class="block truncate text-sm font-bold text-slate-800">
+                            {{ auth()->user()->name ?: auth()->user()->email }}
+                        </span>
+                        <span class="block text-[11px] text-slate-500">
+                            My Account
+                        </span>
+                    </span>
+
+                    <x-icon name="chevron-down" class="h-4 w-4 text-slate-400 transition duration-200"
+                        x-bind:class="{ 'rotate-180': accountOpen }" />
                 </button>
-            </form>
-            @endif
+
+                {{-- Account Dropdown --}}
+                <div x-show="accountOpen" x-cloak x-transition.origin.top.right
+                    class="absolute right-0 top-full z-50 mt-3 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10">
+
+                    <div class="border-b border-slate-100 px-3 py-3">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            My Workspace
+                        </p>
+                        <p class="mt-1 truncate text-sm font-bold text-slate-800">
+                            {{ auth()->user()->name ?: auth()->user()->email }}
+                        </p>
+                    </div>
+
+                    @can('submit assistance applications')
+                    <a href="{{ route('financial-assistance-applications.index') }}"
+                        class="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-[#1F4730]">
+                        <x-icon name="hand-heart" class="h-5 w-5" />
+                        My Aid Applications
+                    </a>
+                    @endcan
+
+                    @can('create', \App\Models\RoleRequestApplication::class)
+                    <a href="{{ route('role-applications.index') }}"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-[#1F4730]">
+                        <x-icon name="clipboard-list" class="h-5 w-5" />
+                        My Role Applications
+                    </a>
+                    @endcan
+
+                    @can('review assistance applications')
+                    <a href="{{ route('financial-assistance-applications.review') }}"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-[#1F4730]">
+                        <x-icon name="clipboard-check" class="h-5 w-5" />
+                        Review Assistance
+                    </a>
+                    @endcan
+
+                    <div class="my-2 border-t border-slate-100"></div>
+
+                    <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                        <x-icon name="user-round" class="h-5 w-5" />
+                        Profile Settings
+                    </a>
+
+                    @if (\Illuminate\Support\Facades\Route::has('logout'))
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit"
+                            class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50">
+                            <x-icon name="log-out" class="h-5 w-5" />
+                            Log out
+                        </button>
+                    </form>
+                    @endif
+                </div>
+            </div>
             @endguest
         </div>
 
+        {{-- Mobile Menu Button --}}
         <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen.toString()"
             aria-controls="mobile-navigation"
             :aria-label="mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'"
-            class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 transition hover:bg-slate-50 lg:hidden">
-            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"
-                aria-hidden="true">
-                <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round"
-                    d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                <path x-show="mobileMenuOpen" x-cloak stroke-linecap="round" stroke-linejoin="round"
-                    d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-[#1F4730] lg:hidden">
+
+            <x-icon name="menu" x-show="!mobileMenuOpen" class="h-5 w-5" />
+            <x-icon name="x" x-show="mobileMenuOpen" x-cloak class="h-5 w-5" />
         </button>
     </div>
 
+    {{-- Mobile Navigation --}}
     <div id="mobile-navigation" x-show="mobileMenuOpen" x-cloak x-transition.opacity
-        class="border-t border-slate-200 bg-white px-4 pb-5 pt-3 lg:hidden">
+        class="border-t border-slate-200/80 bg-white px-4 pb-6 pt-4 shadow-lg shadow-slate-900/5 lg:hidden sm:px-6">
+
         <nav aria-label="Mobile navigation" class="flex flex-col gap-1">
-            <a href="{{ route('home') }}" @click="mobileMenuOpen = false"
-                class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                Home
-            </a>
-            <a href="{{ route('public.projects.index') }}" @click="mobileMenuOpen = false"
-                class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                Projects
-            </a>
-            <a href="{{ route('public.about') }}" @click="mobileMenuOpen = false"
-                class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                About
-            </a>
-            <a href="{{ route('public.contact') }}" @click="mobileMenuOpen = false"
-                class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                Contact
-            </a>
-            <a href="{{ route('join-our-team') }}" @click="mobileMenuOpen = false"
-                @class([ 'rounded-lg px-3 py-2.5 text-sm transition hover:bg-slate-50'
-                , 'font-semibold text-[#1F4730] bg-emerald-50'=> request()->routeIs('join-our-team'),
-                'font-semibold text-slate-700' => ! request()->routeIs('join-our-team'),
+
+            @foreach ([
+            ['label' => 'Home', 'route' => 'home', 'icon' => 'house'],
+            ['label' => 'Projects', 'route' => 'public.projects.index', 'icon' => 'folder-open'],
+            ['label' => 'About', 'route' => 'public.about', 'icon' => 'info'],
+            ['label' => 'Contact', 'route' => 'public.contact', 'icon' => 'mail'],
+            ['label' => 'Join Our Team', 'route' => 'join-our-team', 'icon' => 'users'],
+            ] as $item)
+            <a href="{{ route($item['route']) }}" @click="mobileMenuOpen = false"
+                @class([ 'flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition'
+                , 'bg-emerald-50 text-[#1F4730]'=> request()->routeIs($item['route']),
+                'text-slate-600 hover:bg-slate-50 hover:text-[#1F4730]' => ! request()->routeIs($item['route']),
                 ])>
-                Join Our Team
+                <x-icon :name="$item['icon']" class="h-5 w-5" />
+                {{ $item['label'] }}
             </a>
+            @endforeach
         </nav>
 
-        <div class="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
+        <div class="mt-4 border-t border-slate-100 pt-4">
+
             @guest
-            <a href="{{ route('login') }}"
-                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700">
-                Log in
-            </a>
-            <a href="{{ route('register') }}"
-                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1F4730] px-4 py-2.5 text-sm font-semibold text-white">
-                Create account
-                <x-icon name="arrow-right" class="h-4 w-4" />
-            </a>
+            <div class="grid grid-cols-2 gap-3">
+                <a href="{{ route('login') }}"
+                    class="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                    Log in
+                </a>
+
+                <a href="{{ route('register') }}"
+                    class="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163923]">
+                    Get Started
+                    <x-icon name="arrow-right" class="h-4 w-4" />
+                </a>
+            </div>
             @else
-            @can('submit assistance applications')
-            <a href="{{ route('financial-assistance-applications.index') }}"
-                class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                My aid applications
-            </a>
-            @endcan
+            <div class="mb-3 flex items-center gap-3 rounded-2xl bg-emerald-50/70 p-3">
+                <span
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1F4730] font-bold text-white">
+                    {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                </span>
+
+                <span class="min-w-0">
+                    <span class="block truncate text-sm font-bold text-slate-800">
+                        {{ auth()->user()->name ?: auth()->user()->email }}
+                    </span>
+                    <span class="text-xs text-slate-500">My Account</span>
+                </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                @can('submit assistance applications')
+                <a href="{{ route('financial-assistance-applications.index') }}"
+                    class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
+                    <x-icon name="hand-heart" class="h-5 w-5" />
+                    My Aid
+                </a>
+                @endcan
+
+                @can('create', \App\Models\RoleRequestApplication::class)
+                <a href="{{ route('role-applications.index') }}"
+                    class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
+                    <x-icon name="clipboard-list" class="h-5 w-5" />
+                    My Role
+                </a>
+                @endcan
+            </div>
+
             @can('review assistance applications')
             <a href="{{ route('financial-assistance-applications.review') }}"
-                class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                Review assistance applications
+                class="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                <x-icon name="clipboard-check" class="h-5 w-5" />
+                Review Assistance
             </a>
             @endcan
+
             <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
-                class="truncate rounded-lg px-3 py-2 text-sm font-semibold text-slate-700">
-                {{ auth()->user()->name ?: auth()->user()->email }}
+                class="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                <x-icon name="user-round" class="h-5 w-5" />
+                Profile Settings
             </a>
+
             @if (\Illuminate\Support\Facades\Route::has('logout'))
-            <form method="POST" action="{{ route('logout') }}">
+            <form method="POST" action="{{ route('logout') }}" class="mt-2">
                 @csrf
                 <button type="submit"
-                    class="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700">
+                    class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-100 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50">
+                    <x-icon name="log-out" class="h-4 w-4" />
                     Log out
                 </button>
             </form>

@@ -2,14 +2,14 @@
 namespace App\Services;
 
 use App\Contracts\FinancialAssistanceApplicationInterface;
-use App\Models\Address;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -18,78 +18,82 @@ class FinancialAssistanceApplicationService extends Common
 {
     protected FinancialAssistanceApplicationInterface $applicationRepository;
 
-    private ?LengthAwarePaginator $currentApplications = null;
-
     public function __construct(
         FinancialAssistanceApplicationInterface $repository,
         private readonly Projects $projects,
         private readonly CurrencyService $currency
     ) {
         parent::__construct($repository);
-
         $this->applicationRepository = $repository;
     }
 
     public function allByRole(?string $role = null): LengthAwarePaginator
     {
-        return $this->applicationsForCurrentRoute();
+        return request()->routeIs(
+            'financial-assistance-applications.review',
+            'role.financial-assistance-applications.review'
+        )
+            ? $this->applicationRepository->getReviewApplications()
+            : $this->applicationRepository->getUserApplications(request()->user());
     }
 
     public function getIndexData(): array
     {
-        $applications = $this->applicationsForCurrentRoute();
-
         return [
-            strtolower(class_basename($this)) => $applications,
-            'applications'                    => $applications,
-            'currency'                        => $this->currency,
+            'applications' => $this->allByRole(),
+            'currency'     => $this->currency,
         ];
     }
 
     public function getFormData(?Model $model = null): array
     {
-        $user = request()->user();
-
-        $profileAddress = $user instanceof User
-            ? $this->applicationRepository->profileAddress($user)
-            : null;
-
-        $routeProject = request()->route('project');
-
         $project = $model instanceof FinancialAssistanceApplication
             ? $model->project
             : null;
 
-        if ($routeProject instanceof Project) {
+        $routeProject = request()->route('project');
+
+        if ($routeProject) {
             $project = $this->projectForApplication(
-                $routeProject->getKey()
-            );
-        } elseif (is_numeric($routeProject)) {
-            $project = $this->projectForApplication(
-                (int) $routeProject
+                $routeProject instanceof Project
+                    ? $routeProject->getKey()
+                    : (int) $routeProject
             );
         }
+
+        $profileAddress = $this->applicationRepository->profileAddress(
+            request()->user()
+        );
 
         return [
              ...($project ? ['project' => $project] : []),
             'currency'                 => $this->currency,
             'profileAddress'           => $profileAddress,
             'homeAddressText'          => $profileAddress
-                ? $this->formatAddress($profileAddress)
-                : null,
-            'hasAddressForApplication' => $profileAddress !== null,
+                ? collect([
+                $profileAddress->address_line_2,
+                $profileAddress->building_name,
+                $profileAddress->unit_number,
+                $profileAddress->address_line_1,
+                $profileAddress->street?->name,
+                $profileAddress->ward?->name,
+                $profileAddress->township?->name,
+                $profileAddress->district?->name,
+                $profileAddress->state?->name,
+                $profileAddress->country?->name,
+                $profileAddress->landmark,
+            ])->filter()->unique()->implode(', ')
+                : '',
+            'hasAddressForApplication' => (bool) $profileAddress,
         ];
     }
 
-    public function projectForApplication(int $projectId): Project
+    public function projectForApplication(int $id): Project
     {
-        $project = $this->projects->findPubliclyVisible($projectId);
+        $project = $this->projects->findPubliclyVisible($id);
 
         abort_unless($project, 404);
-
-        abort_unless(
-            $this->acceptsApplications($project),
-            403,
+        abort_unless($project->isApplicationOpen(), 403,
             'Applications are not open for this project.'
         );
 
@@ -101,350 +105,173 @@ class FinancialAssistanceApplicationService extends Common
         int $projectId,
         array $data
     ): FinancialAssistanceApplication {
-        $this->ensureCanSubmit($user);
-
-        $this->requireProfileAddress($user);
-
-        abort_unless(
-            $this->projects->findPubliclyVisible($projectId),
-            404
-        );
-
-        $documents = $data['supporting_documents'] ?? [];
-
-        unset($data['supporting_documents']);
-
         $storedPaths = [];
 
         try {
-            return $this->applicationRepository->transaction(
-                function () use (
-                    $user,
-                    $projectId,
-                    $data,
-                    $documents,
-                    &$storedPaths
-                ): FinancialAssistanceApplication {
-                    $this->applicationRepository->lockUser(
-                        $user->getKey()
-                    );
+            return DB::transaction(function () use (
+                $user,
+                $projectId,
+                $data,
+                &$storedPaths
+            ) {
+                $this->applicationRepository->lockUser($user->id);
+                $project = $this->applicationRepository->lockProject($projectId);
 
-                    $project = $this->applicationRepository->lockProject(
-                        $projectId
-                    );
-
-                    if (! $this->acceptsApplications($project)) {
-                        throw ValidationException::withMessages([
-                            'project' => 'Applications are not open for this project.',
-                        ]);
-                    }
-
-                    if (
-                        $this->applicationRepository->hasUnresolvedApplication(
-                            $user->getKey(),
-                            $projectId
-                        )
-                    ) {
-                        throw ValidationException::withMessages([
-                            'project' => 'You already have an active application for this project.',
-                        ]);
-                    }
-
-                    $application = $this->applicationRepository->create([
-                        'project_id'          => $projectId,
-                        'user_id'             => $user->getKey(),
-                        'status_id'           => $this->applicationRepository
-                            ->statusId('pending'),
-                        'requested_amount'    => $data['requested_amount'],
-                        'contact_phone'       => $data['contact_phone'],
-                        'family_member_count' => $data['family_member_count'],
-                        'reason'              => $data['reason'],
-                        'current_situation'   => $data['current_situation'],
+                if (! $project->isApplicationOpen()) {
+                    throw ValidationException::withMessages([
+                        'project' => 'Applications are not open for this project.',
                     ]);
-
-                    foreach ($documents as $file) {
-                        if (! $file instanceof UploadedFile) {
-                            throw new \InvalidArgumentException(
-                                'Each supporting document must be an uploaded file.'
-                            );
-                        }
-
-                        $document = $this->applicationRepository->createDocument(
-                            $application,
-                            $file,
-                            $user->getKey()
-                        );
-
-                        $storedPaths[] = $document->file_path;
-                    }
-
-                    return $this->applicationRepository->findById(
-                        $application->getKey()
-                    ) ?? throw new RuntimeException(
-                        'The submitted assistance application could not be loaded.'
-                    );
                 }
-            );
-        } catch (Throwable $exception) {
-            $this->applicationRepository->deleteDocumentFiles(
-                $storedPaths
-            );
 
+                if ($this->applicationRepository->hasUnresolvedApplication($user->id, $projectId)) {
+                    throw ValidationException::withMessages([
+                        'project' => 'You already have an active application for this project.',
+                    ]);
+                }
+
+                $application = $this->applicationRepository->create([
+                    'project_id' => $projectId,
+                    'user_id'    => $user->id,
+                    'status_id'  => $this->applicationRepository->statusId('pending'),
+                    ...Arr::only($data, [
+                        'requested_amount',
+                        'contact_phone',
+                        'home_address',
+                        'family_member_count',
+                        'reason',
+                        'current_situation',
+                    ]),
+                ]);
+
+                try {
+                    $this->saveMedia(
+                        $application,
+                        $data['supporting_documents'] ?? []
+                    );
+                } finally {
+                    $storedPaths = $application->media()->pluck('url')->all();
+                }
+
+                return $this->findById($application->id);
+            });
+        } catch (Throwable $exception) {
+            $this->deleteStoredFiles($storedPaths);
             throw $exception;
         }
     }
 
     public function updateOwnApplication(
         User $user,
-        int $applicationId,
+        int $id,
         array $data
     ): FinancialAssistanceApplication {
-        $this->ensureCanSubmit($user);
-
-        $this->requireProfileAddress($user);
-
-        $documents = $data['supporting_documents'] ?? [];
-
-        unset($data['supporting_documents']);
-
         $storedPaths = [];
 
         try {
-            return $this->applicationRepository->transaction(
-                function () use (
-                    $user,
-                    $applicationId,
-                    $data,
-                    $documents,
-                    &$storedPaths
-                ): FinancialAssistanceApplication {
-                    $application = $this->applicationRepository
-                        ->findForUpdate($applicationId);
+            return DB::transaction(function () use (
+                $user,
+                $id,
+                $data,
+                &$storedPaths
+            ) {
+                $application = $this->applicationRepository->findForUpdate($id);
 
-                    if (
-                        (int) $application->user_id
-                        !== (int) $user->getKey()
-                    ) {
-                        throw new AuthorizationException;
-                    }
+                abort_unless((int) $application->user_id === (int) $user->id, 403);
 
-                    $this->ensurePending($application);
+                $this->ensurePending($application);
 
-                    if (
-                        $this->applicationRepository->documentCount($application)
-                         + count($documents) > 5
-                    ) {
-                        throw ValidationException::withMessages([
-                            'supporting_documents' => 'You can upload a maximum of 5 supporting documents.',
-                        ]);
-                    }
+                $this->applicationRepository->update($id, Arr::only($data, [
+                    'requested_amount',
+                    'contact_phone',
+                    'home_address',
+                    'family_member_count',
+                    'reason',
+                    'current_situation',
+                ]));
 
-                    $this->applicationRepository->update(
-                        $application->getKey(),
-                        [
-                            'requested_amount'    => $data['requested_amount'],
-                            'contact_phone'       => $data['contact_phone'],
-                            'family_member_count' => $data['family_member_count'],
-                            'reason'              => $data['reason'],
-                            'current_situation'   => $data['current_situation'],
-                        ]
+                $existingPaths = $application->media()->pluck('url')->all();
+
+                try {
+                    $this->saveMedia(
+                        $application,
+                        $data['supporting_documents'] ?? []
                     );
-
-                    $application = $this->applicationRepository->findById(
-                        $application->getKey()
-                    ) ?? throw new RuntimeException(
-                        'The assistance application could not be loaded.'
-                    );
-
-                    foreach ($documents as $file) {
-                        if (! $file instanceof UploadedFile) {
-                            throw new \InvalidArgumentException(
-                                'Each supporting document must be an uploaded file.'
-                            );
-                        }
-
-                        $document = $this->applicationRepository->createDocument(
-                            $application,
-                            $file,
-                            $user->getKey()
-                        );
-
-                        $storedPaths[] = $document->file_path;
-                    }
-
-                    return $this->applicationRepository->findById(
-                        $application->getKey()
-                    ) ?? throw new RuntimeException(
-                        'The updated assistance application could not be loaded.'
-                    );
+                } finally {
+                    $storedPaths = $application->media()
+                        ->whereNotIn('url', $existingPaths)
+                        ->pluck('url')
+                        ->all();
                 }
-            );
-        } catch (Throwable $exception) {
-            $this->applicationRepository->deleteDocumentFiles(
-                $storedPaths
-            );
 
+                return $this->findById($id);
+            });
+        } catch (Throwable $exception) {
+            $this->deleteStoredFiles($storedPaths);
             throw $exception;
         }
     }
 
-    public function userApplications(User $user): LengthAwarePaginator
-    {
-        return $this->applicationRepository->getUserApplications($user);
-    }
-
-    public function reviewApplications(): LengthAwarePaginator
-    {
-        return $this->applicationRepository->getReviewApplications();
-    }
-
     public function approve(
-        int $applicationId,
+        int $id,
         User $reviewer,
-        ?string $reviewNote
+        ?string $note = null
     ): FinancialAssistanceApplication {
-        return $this->reviewApplication(
-            $applicationId,
-            $reviewer,
-            'approved',
-            $reviewNote
-        );
+        return $this->review($id, $reviewer, 'approved', $note);
     }
 
     public function reject(
-        int $applicationId,
+        int $id,
         User $reviewer,
-        string $reviewNote
+        string $note
     ): FinancialAssistanceApplication {
-        return $this->reviewApplication(
-            $applicationId,
-            $reviewer,
-            'rejected',
-            $reviewNote
-        );
+        return $this->review($id, $reviewer, 'rejected', $note);
     }
 
-    private function reviewApplication(
-        int $applicationId,
+    private function review(
+        int $id,
         User $reviewer,
         string $status,
-        ?string $reviewNote
+        ?string $note
     ): FinancialAssistanceApplication {
-        $this->ensureCanReview($reviewer);
+        return DB::transaction(function () use ($id, $reviewer, $status, $note) {
+            $application = $this->applicationRepository->findForUpdate($id);
 
-        return $this->applicationRepository->transaction(
-            function () use (
-                $applicationId,
-                $reviewer,
-                $status,
-                $reviewNote
-            ): FinancialAssistanceApplication {
-                $application = $this->applicationRepository
-                    ->findForUpdate($applicationId);
+            $this->ensurePending($application);
 
-                $this->ensurePending($application);
+            $this->applicationRepository->update($id, [
+                'status_id'   => $this->applicationRepository->statusId($status),
+                'reviewed_by' => $reviewer->id,
+                'reviewed_at' => now(),
+                'review_note' => $note,
+            ]);
 
-                $this->applicationRepository->update(
-                    $application->getKey(),
-                    [
-                        'status_id'   => $this->applicationRepository
-                            ->statusId($status),
-                        'reviewed_by' => $reviewer->getKey(),
-                        'reviewed_at' => now(),
-                        'review_note' => $reviewNote,
-                    ]
-                );
-
-                return $this->applicationRepository->findById(
-                    $application->getKey()
-                ) ?? throw new RuntimeException(
-                    'The reviewed assistance application could not be loaded.'
-                );
-            }
-        );
+            return $this->findById($id);
+        });
     }
 
-    private function acceptsApplications(Project $project): bool
+    private function ensurePending(FinancialAssistanceApplication $application): void
     {
-        return $project->status?->key === 'active'
-        && $project->status?->is_active
-        && $project->status?->category?->is_active
-        && $project->category?->status?->key === 'active'
-        && $project->category?->status?->is_active
-        && $project->category?->status?->category?->is_active
-        && $project->isApplicationOpen();
-    }
-
-    private function ensurePending(
-        FinancialAssistanceApplication $application
-    ): void {
-        if (
-            (int) $application->status_id
-            !== $this->applicationRepository->statusId('pending')
-        ) {
+        if ($application->status?->key !== 'pending') {
             throw ValidationException::withMessages([
                 'application' => 'Only pending applications can be updated or reviewed.',
             ]);
         }
     }
 
-    private function ensureCanSubmit(User $user): void
+    private function deleteStoredFiles(array $paths): void
     {
-        if (! $user->hasRole('user')) {
-            throw new AuthorizationException(
-                'Only users can submit financial assistance applications.'
-            );
-        }
-    }
-
-    private function ensureCanReview(User $user): void
-    {
-        if (! $user->can('review assistance applications')) {
-            throw new AuthorizationException(
-                'You are not authorized to review assistance applications.'
-            );
-        }
-    }
-
-    private function requireProfileAddress(User $user): Address
-    {
-        return $this->applicationRepository->profileAddress($user) ?? throw ValidationException::withMessages([
-            'home_address' => 'Add an address to your Profile before submitting or updating this application.',
-        ]);
-    }
-
-    private function applicationsForCurrentRoute(): LengthAwarePaginator
-    {
-        if ($this->currentApplications !== null) {
-            return $this->currentApplications;
+        if ($paths === []) {
+            return;
         }
 
-        $this->currentApplications = request()->routeIs(
-            'financial-assistance-applications.review',
-            'role.financial-assistance-applications.review'
-        )
-            ? $this->reviewApplications()
-            : $this->userApplications(request()->user());
-
-        return $this->currentApplications;
-    }
-
-    private function formatAddress(Address $address): string
-    {
-        return collect([
-            $address->unit_number,
-            $address->building_name,
-            $address->street?->name,
-            $address->ward?->name,
-            $address->township?->name,
-            $address->district?->name,
-            $address->state?->name,
-            $address->country?->name,
-            $address->postal_code,
-            $address->landmark,
-        ])
-            ->filter()
-            ->unique()
-            ->implode(', ');
+        try {
+            if (! Storage::disk('private')->delete($paths)) {
+                report(new RuntimeException(
+                    'One or more application files could not be removed after a failed save.'
+                ));
+            }
+        } catch (Throwable $cleanupException) {
+            report($cleanupException);
+        }
     }
 }

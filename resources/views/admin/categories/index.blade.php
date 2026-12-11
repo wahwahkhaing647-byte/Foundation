@@ -58,7 +58,7 @@
 
     <p class="min-h-4 text-xs text-slate-500" role="status" aria-live="polite" data-live-status></p>
     <div id="categories-results" data-live-results aria-busy="false">
-        @include('backend.role.categories.partials.results')
+        @include('admin.categories.partials.results')
     </div>
 </section>
 @endsection
