@@ -1,89 +1,154 @@
 @extends('layouts.app')
 
-@section('title', 'Role Applications')
+@section('title', request()->filled('view') ? 'Review Role Application' : 'Role Applications')
 @section('description', 'Review and decide on pending role requests.')
 
 @section('content')
-<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]" aria-labelledby="role-applications-heading">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-        <div>
-            <h2 id="role-applications-heading" class="text-sm font-semibold text-slate-800">Pending Applications</h2>
-            <p class="mt-1 text-xs text-slate-500">{{ number_format($applications->total()) }} waiting for review</p>
-        </div>
-        <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}"
-            class="text-sm font-medium text-emerald-700 hover:text-emerald-800">Back to dashboard</a>
-    </div>
+@php
+    $selectedApplication = $applications->firstWhere('id', (int) request()->query('view'));
+    $reviewUrl = route('role.role-applications.review', ['roleSlug' => request()->route('roleSlug')]);
+@endphp
 
-    @if ($applications->isNotEmpty())
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[52rem] text-left">
-                <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    <tr>
-                        <th scope="col" class="px-5 py-3 sm:px-6">Applicant</th>
-                        <th scope="col" class="px-4 py-3">Requested role</th>
-                        <th scope="col" class="px-4 py-3">Submitted</th>
-                        <th scope="col" class="px-4 py-3">Reason</th>
-                        <th scope="col" class="px-5 py-3 text-right sm:px-6">Decision</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @foreach ($applications as $application)
-                        <tr id="application-{{ $application->id }}" class="align-top hover:bg-emerald-50/30">
-                            <td class="px-5 py-4 sm:px-6">
-                                <p class="text-sm font-medium text-slate-800">{{ $application->user->name ?: $application->user->email }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500">{{ $application->user->email }}</p>
-                            </td>
-                            <td class="px-4 py-4 text-sm text-slate-600">{{ \Illuminate\Support\Str::headline($application->requestedRole->name) }}</td>
-                            <td class="whitespace-nowrap px-4 py-4 text-sm text-slate-500">{{ $application->created_at?->format('M j, Y') }}</td>
-                            <td class="max-w-sm px-4 py-4 text-sm leading-5 text-slate-600">
-                                <x-role-applications.application-details
-                                    :application="$application"
-                                    download-route="role.role-applications.documents.download"
-                                    :role-slug="request()->route('roleSlug')"
-                                />
-                            </td>
-                            <td class="px-5 py-4 text-right sm:px-6">
-                                <div class="flex flex-col items-end gap-2">
-                                    <form method="POST" action="{{ route('role.role-applications.approve', ['roleSlug' => request()->route('roleSlug'), 'roleRequestApplication' => $application]) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="inline-flex min-h-8 items-center rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                                            Approve
-                                        </button>
-                                    </form>
-                                    <details class="text-left">
-                                        <summary class="cursor-pointer text-xs font-semibold text-rose-700 hover:text-rose-800">Reject</summary>
-                                        <form method="POST" action="{{ route('role.role-applications.reject', ['roleSlug' => request()->route('roleSlug'), 'roleRequestApplication' => $application]) }}"
-                                            class="mt-2 w-56 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
-                                            @csrf
-                                            @method('PATCH')
-                                            <label for="review-note-{{ $application->id }}" class="mb-1.5 block text-xs font-medium text-slate-700">Reason for rejection</label>
-                                            <textarea id="review-note-{{ $application->id }}" name="review_note" rows="3" required minlength="5" maxlength="2000"
-                                                class="input-control text-xs" placeholder="Add a short explanation"></textarea>
-                                            <button type="submit" class="mt-2 inline-flex min-h-8 items-center rounded-md bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800">
-                                                Confirm rejection
-                                            </button>
-                                        </form>
-                                    </details>
+@if ($selectedApplication)
+    <section class="bg-[#f5f8f6] py-8 sm:py-10">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <a href="{{ $reviewUrl }}" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-[#1F4730]">
+                <x-icon name="arrow-left" class="h-4 w-4" />
+                Back to review queue
+            </a>
+
+            <div class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 p-5 sm:p-7">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-[#1F4730]">Role application</p>
+                        <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-950">{{ \Illuminate\Support\Str::headline($selectedApplication->requestedRole->name) }}</h1>
+                        <p class="mt-2 text-sm text-slate-500">Submitted {{ $selectedApplication->created_at?->format('M j, Y \\a\\t g:i A') }}</p>
+                    </div>
+                    <span class="inline-flex rounded-full bg-amber-100 px-3 py-1.5 text-sm font-semibold text-amber-900">Pending review</span>
+                </div>
+
+                <div class="grid gap-0 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div class="space-y-7 p-5 sm:p-7">
+                        <section>
+                            <h2 class="text-lg font-bold text-slate-900">Applicant details</h2>
+                            <dl class="mt-4 grid gap-5 sm:grid-cols-2">
+                                <div>
+                                    <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Name</dt>
+                                    <dd class="mt-1 text-sm font-medium text-slate-800">{{ $selectedApplication->user->name ?: 'Not provided' }}</dd>
                                 </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                                <div>
+                                    <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Email</dt>
+                                    <dd class="mt-1 break-words text-sm font-medium text-slate-800">{{ $selectedApplication->user->email }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Requested role</dt>
+                                    <dd class="mt-1 text-sm font-medium text-slate-800">{{ \Illuminate\Support\Str::headline($selectedApplication->requestedRole->name) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submitted</dt>
+                                    <dd class="mt-1 text-sm font-medium text-slate-800">{{ $selectedApplication->created_at?->format('M j, Y') }}</dd>
+                                </div>
+                            </dl>
+                        </section>
+
+                        <section class="border-t border-slate-100 pt-6">
+                            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Reason for applying</h2>
+                            <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $selectedApplication->request_reason }}</p>
+                        </section>
+
+                        <div class="space-y-5 border-t border-slate-100 pt-6">
+                            <x-role-applications.application-details
+                                :application="$selectedApplication"
+                                download-route="role.role-applications.documents.download"
+                                :role-slug="request()->route('roleSlug')"
+                            />
+                        </div>
+                    </div>
+
+                    <aside class="space-y-5 border-t border-slate-200 bg-slate-50/70 p-5 sm:p-7 lg:border-l lg:border-t-0">
+                        <section class="rounded-2xl bg-[#163f32] p-5 text-white shadow-sm">
+                            <p class="text-xs font-bold uppercase tracking-wide text-emerald-100/75">Application</p>
+                            <p class="mt-2 text-2xl font-bold tracking-tight">Case #{{ $selectedApplication->getKey() }}</p>
+                            <p class="mt-2 text-sm text-emerald-50/85">{{ \Illuminate\Support\Str::headline($selectedApplication->requestedRole->name) }}</p>
+                        </section>
+
+                        <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900">Review decision</h2>
+                                <p class="mt-1 text-sm text-slate-500">Approve the request or provide a reason for rejection.</p>
+                            </div>
+
+                            <form method="POST" action="{{ route('role.role-applications.approve', ['roleSlug' => request()->route('roleSlug'), 'roleRequestApplication' => $selectedApplication]) }}">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">Approve application</button>
+                            </form>
+
+                            <form method="POST" action="{{ route('role.role-applications.reject', ['roleSlug' => request()->route('roleSlug'), 'roleRequestApplication' => $selectedApplication]) }}" class="space-y-3 border-t border-slate-100 pt-5">
+                                @csrf
+                                @method('PATCH')
+                                <label for="review-note" class="block text-sm font-semibold text-slate-700">Reason for rejection <span class="text-rose-600">*</span></label>
+                                <textarea id="review-note" name="review_note" rows="4" minlength="5" maxlength="2000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm leading-6 outline-none focus:border-rose-600 focus:ring-4 focus:ring-rose-900/10">{{ old('review_note') }}</textarea>
+                                @error('review_note')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                                <button type="submit" class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">Reject application</button>
+                            </form>
+                        </section>
+                    </aside>
+                </div>
+            </div>
+        </div>
+    </section>
+@else
+    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]" aria-labelledby="role-applications-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div>
+                <h2 id="role-applications-heading" class="text-base font-semibold text-slate-900">Pending applications</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ number_format($applications->total()) }} {{ \Illuminate\Support\Str::plural('application', $applications->total()) }} waiting for review</p>
+            </div>
+            <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}" class="text-sm font-medium text-emerald-700 hover:text-emerald-800">Back to dashboard</a>
         </div>
 
-        <div class="border-t border-slate-100 px-5 py-4 sm:px-6">
-            {{ $applications->links() }}
-        </div>
-    @else
-        <div class="px-6 py-14 text-center">
-            <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
-                <x-icon name="check-circle" class="h-5 w-5" />
-            </span>
-            <h3 class="mt-3 text-sm font-semibold text-slate-800">No pending applications</h3>
-            <p class="mt-1 text-sm text-slate-500">New role requests will appear here for review.</p>
-        </div>
-    @endif
-</section>
+        @if ($applications->isNotEmpty())
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[54rem] table-fixed text-left">
+                    <caption class="sr-only">Role applications awaiting review</caption>
+                    <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <tr>
+                            <th scope="col" class="w-[24%] px-5 py-3 sm:px-6">Applicant</th>
+                            <th scope="col" class="w-[17%] px-4 py-3">Requested role</th>
+                            <th scope="col" class="w-[14%] px-4 py-3">Submitted</th>
+                            <th scope="col" class="w-[31%] px-4 py-3">Reason</th>
+                            <th scope="col" class="w-[14%] px-5 py-3 text-right sm:px-6">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($applications as $application)
+                            <tr id="application-{{ $application->id }}" class="align-middle hover:bg-emerald-50/30">
+                                <td class="px-5 py-4 sm:px-6">
+                                    <p class="font-medium text-slate-900">{{ $application->user->name ?: $application->user->email }}</p>
+                                    <p class="mt-0.5 text-sm text-slate-500">{{ $application->user->email }}</p>
+                                </td>
+                                <td class="px-4 py-4 text-sm font-medium text-slate-700">{{ \Illuminate\Support\Str::headline($application->requestedRole->name) }}</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-sm text-slate-600">{{ $application->created_at?->format('M j, Y') }}</td>
+                                <td class="overflow-hidden px-4 py-4 text-sm text-slate-600">
+                                    <p class="truncate" title="{{ $application->request_reason }}">{{ $application->request_reason }}</p>
+                                </td>
+                                <td class="px-5 py-4 text-right sm:px-6">
+                                    <a href="{{ $reviewUrl.'?'.http_build_query(['view' => $application->getKey(), 'page' => $applications->currentPage()]) }}" class="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">View</a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="border-t border-slate-100 px-5 py-4 sm:px-6">{{ $applications->links() }}</div>
+        @else
+            <div class="px-6 py-14 text-center">
+                <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><x-icon name="check-circle" class="h-5 w-5" /></span>
+                <h3 class="mt-3 font-semibold text-slate-900">No pending applications</h3>
+                <p class="mt-1 text-sm text-slate-500">New role requests will appear here for review.</p>
+            </div>
+        @endif
+    </section>
+@endif
 @endsection

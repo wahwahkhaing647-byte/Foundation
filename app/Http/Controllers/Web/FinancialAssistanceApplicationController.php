@@ -2,8 +2,11 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Services\FinancialAssistanceApplicationService;
+use App\Http\Requests\FinancialAssistancePaymentSelectionRequest;
 use App\Http\Requests\FinancialAssistanceApplicationServiceRequest;
+use App\Models\FinancialAssistanceApplication;
+use App\Services\FinancialAssistanceApplicationService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -11,48 +14,95 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinancialAssistanceApplicationController extends Controller
 {
-    public function __construct(FinancialAssistanceApplicationService $applicationService)
+    public function __construct(FinancialAssistanceApplicationService $service)
     {
-        parent::__construct($applicationService);
+        parent::__construct($service);
     }
 
-    public function submit(
-        FinancialAssistanceApplicationServiceRequest $request
-    ): RedirectResponse {
-        $application = $this->service->submit(
-            $request->user(),
-            (int) $request->route('project'),
-            $request->validated()
+    protected function createResource(array $data): Model
+    {
+        return $this->service->submit(
+            request()->user(),
+            (int) request()->route('project'),
+            $data
         );
+    }
+
+    protected function updateResource($model, array $data): Model
+    {
+        return $this->service->updateOwnApplication(
+            request()->user(),
+            (int) $model->getKey(),
+            $data
+        );
+    }
+
+    protected function generateResponse(array $data = [], ?string $message = null)
+    {
+        if ($this->isApiRequest()) {
+            return parent::generateResponse($data, $message);
+        }
+
+        $routePrefix = request()->routeIs('role.*') ? 'role.' : '';
+        $parameters = request()->route('roleSlug')
+            ? [
+                'roleSlug' => request()->route('roleSlug'),
+                'id' => $data['id'],
+            ]
+            : ['id' => $data['id']];
 
         return redirect()
-            ->route('financial-assistance-applications.show', $application)
-            ->with('success', 'Your financial assistance application was submitted.');
+            ->route($routePrefix . 'financial-assistance-applications.show', $parameters)
+            ->with('success', $message);
     }
 
-    public function updateOwn(
+    public function approve(
         FinancialAssistanceApplicationServiceRequest $request
     ): RedirectResponse {
-        $application = $this->service->updateOwnApplication(
-            $request->user(),
+        $application = $this->service->approve(
             (int) $request->route('application'),
+            $request->user(),
+            $request->validated('review_note'),
+            (float) $request->validated('approved_amount')
+        );
+
+        return $this->redirectToApplication($application);
+    }
+
+    public function reject(
+        FinancialAssistanceApplicationServiceRequest $request
+    ): RedirectResponse {
+        $application = $this->service->reject(
+            (int) $request->route('application'),
+            $request->user(),
+            (string) $request->validated('review_note')
+        );
+
+        return $this->redirectToApplication($application);
+    }
+
+    public function savePaymentSelection(
+        FinancialAssistancePaymentSelectionRequest $request
+    ): RedirectResponse {
+        $application = $this->service->savePaymentSelection(
+            (int) $request->route('id'),
+            $request->user(),
             $request->validated()
         );
 
-        return redirect()
-            ->route('financial-assistance-applications.show', $application)
-            ->with('success', 'Your financial assistance application was updated.');
+        return $this->generateResponse(
+            $application->toArray(),
+            $this->successMessage('UD_SUCC')
+        );
     }
 
     public function downloadDocument(Request $request): StreamedResponse
     {
-        $application = $this->service->findById(
-            (int) $request->route('application')
+        $media = $this->service->documentForDownload(
+            $request->user(),
+            (int) $request->route('application'),
+            (int) $request->route('document')
         );
-        $this->authorize('view', $application);
-
-        $media = $application->media()
-            ->findOrFail((int) $request->route('document'));
 
         abort_unless(Storage::disk('private')->exists($media->url), 404);
 
@@ -60,9 +110,35 @@ class FinancialAssistanceApplicationController extends Controller
             $media->url,
             $media->original_filename ?? basename($media->url),
             [
-                'Content-Type' => $media->mime_type ?? 'application/octet-stream',
+                'Content-Type'           => $media->mime_type ?? 'application/octet-stream',
                 'X-Content-Type-Options' => 'nosniff',
             ]
+        );
+    }
+
+    private function redirectToApplication(
+        FinancialAssistanceApplication $application
+    ): RedirectResponse {
+        $routePrefix = request()->routeIs('role.*') ? 'role.' : '';
+        $parameters = request()->route('roleSlug')
+            ? [
+                'roleSlug' => request()->route('roleSlug'),
+                'id' => $application,
+            ]
+            : ['id' => $application];
+
+        return redirect()
+            ->route($routePrefix . 'financial-assistance-applications.show', $parameters)
+            ->with(
+                'success',
+                $this->successMessage('UD_SUCC')
+            );
+    }
+
+    private function successMessage(string $key): string
+    {
+        return $this->customMessages->getMessage(
+            $this->customVariables->get($key)
         );
     }
 }

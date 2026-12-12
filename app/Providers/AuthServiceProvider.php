@@ -5,6 +5,7 @@ use App\Models\Category;
 use App\Models\ClientProfile;
 use App\Models\CommonTable;
 use App\Models\FinancialAssistanceApplication;
+use App\Models\Donation;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Organization;
@@ -17,6 +18,7 @@ use App\Policies\CategoryPolicy;
 use App\Policies\ClientProfilePolicy;
 use App\Policies\CommonTablePolicy;
 use App\Policies\FinancialAssistanceApplicationPolicy;
+use App\Policies\DonationPolicy;
 use App\Policies\MasterDataCategoryPolicy;
 use App\Policies\MasterDataItemPolicy;
 use App\Policies\OrganizationPolicy;
@@ -42,6 +44,7 @@ class AuthServiceProvider extends ServiceProvider
         ClientProfile::class      => ClientProfilePolicy::class,
         CommonTable::class        => CommonTablePolicy::class,
         FinancialAssistanceApplication::class => FinancialAssistanceApplicationPolicy::class,
+        Donation::class           => DonationPolicy::class,
         MasterDataCategory::class => MasterDataCategoryPolicy::class,
         MasterDataItem::class     => MasterDataItemPolicy::class,
     ];

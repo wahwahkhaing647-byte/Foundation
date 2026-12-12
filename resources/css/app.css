@@ -658,7 +658,7 @@ html[data-theme="dark"] body {
     }
 
     aside.workspace-sidebar-expanded {
-        width: 16rem;
+        width: 14rem;
     }
 
     .workspace-content {
@@ -667,7 +667,7 @@ html[data-theme="dark"] body {
     }
 
     .workspace-content-expanded {
-        padding-left: 16rem;
+        padding-left: 14rem;
     }
 
     .workspace-content :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {

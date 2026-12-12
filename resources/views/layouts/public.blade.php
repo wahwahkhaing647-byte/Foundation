@@ -29,7 +29,7 @@
         {{-- Main Content --}}
         <main class="flex-1">
             @if (session('success'))
-                <div role="status" class="mx-auto mt-6 flex max-w-7xl items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:px-6 lg:px-8">
+                <div role="status" data-success-notice class="mx-auto mt-6 flex max-w-7xl items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 transition-opacity duration-300 sm:px-6 lg:px-8">
                     <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />
                     <p>{{ session('success') }}</p>
                 </div>
@@ -115,6 +115,14 @@
         </footer>
 
     </div>
+    <script>
+        document.querySelectorAll('[data-success-notice]').forEach((notice) => {
+            window.setTimeout(() => {
+                notice.classList.add('opacity-0');
+                window.setTimeout(() => notice.remove(), 300);
+            }, 18000);
+        });
+    </script>
 </body>
 
 </html>

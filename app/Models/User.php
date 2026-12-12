@@ -146,6 +146,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(FinancialAssistanceApplication::class);
     }
 
+    public function donations(): HasMany
+    {
+        return $this->hasMany(Donation::class);
+    }
+
     public function reviewedFinancialAssistanceApplications(): HasMany
     {
         return $this->hasMany(FinancialAssistanceApplication::class, 'reviewed_by');

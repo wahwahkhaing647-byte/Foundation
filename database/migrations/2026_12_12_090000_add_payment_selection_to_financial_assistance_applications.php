@@ -1,0 +1,34 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('financial_assistance_applications', function (Blueprint $table): void {
+            $table->string('payment_method', 20)->nullable();
+            $table->string('payment_provider')->nullable();
+            $table->string('payment_account_holder')->nullable();
+            $table->text('payment_account_number')->nullable();
+            $table->date('collection_date')->nullable();
+            $table->text('collection_instructions')->nullable();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('financial_assistance_applications', function (Blueprint $table): void {
+            $table->dropColumn([
+                'payment_method',
+                'payment_provider',
+                'payment_account_holder',
+                'payment_account_number',
+                'collection_date',
+                'collection_instructions',
+            ]);
+        });
+    }
+};

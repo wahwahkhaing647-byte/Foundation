@@ -123,6 +123,20 @@ return [
             ],
         ],
 
+        App\Models\Donation::class => [
+            'user' => ['label' => 'name'],
+            'project' => ['label' => 'name'],
+            'status' => ['label' => 'value', 'category_key' => 'payment-status'],
+            'eager_load' => [
+                'user:id,first_name,middle_name,last_name,email',
+                'project:id,name,project_code',
+                'status:id,master_data_category_id,key,value,label',
+                'paymentRecord.media',
+                'paymentRecord.status',
+                'paymentRecord.verifier:id,first_name,middle_name,last_name,email',
+            ],
+        ],
+
         App\Models\RoleRequestApplication::class         => [
             'user'          => ['label' => 'name'],
 

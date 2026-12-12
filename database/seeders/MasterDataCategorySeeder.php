@@ -28,6 +28,12 @@ class MasterDataCategorySeeder extends Seeder
                 'sort_order'  => 2,
             ],
             [
+                'key'         => 'financial-assistance-application-status',
+                'name'        => 'Financial Assistance Application Status',
+                'description' => 'Review statuses for financial assistance applications.',
+                'sort_order'  => 13,
+            ],
+            [
                 'key'         => 'category-status',
                 'name'        => 'Category Status',
                 'description' => 'Active and inactive states for categories.',

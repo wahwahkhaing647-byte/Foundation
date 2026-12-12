@@ -22,7 +22,7 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
 
     public function authorize(): bool
     {
-        $application = $this->route('application');
+        $application = $this->route('application') ?? $this->route('id');
 
         if (
             ! $application instanceof FinancialAssistanceApplication
@@ -47,24 +47,28 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
 
     public function rules(): array
     {
+        if ($this->action() === 'approve') {
+            $application = $this->route('application');
+
+            if (! $application instanceof FinancialAssistanceApplication && is_numeric($application)) {
+                $application = FinancialAssistanceApplication::query()->find($application);
+            }
+
+            return [
+                'approved_amount' => array_filter([
+                    'required',
+                    'numeric',
+                    'gt:0',
+                    $application ? 'lte:'.$application->requested_amount : null,
+                ]),
+                'review_note' => ['nullable', 'string', 'max:2000'],
+            ];
+        }
+
         return match ($this->action()) {
             'submit', 'store'     => $this->submissionRules(),
 
             'updateOwn', 'update' => $this->updateRules(),
-
-            'approve' => [
-                'approved_amount' => [
-                    'required',
-                    'numeric',
-                    'gt:0',
-                    'lte:application_requested_amount',
-                ],
-                'review_note'     => [
-                    'nullable',
-                    'string',
-                    'max:2000',
-                ],
-            ],
 
             'reject'  => [
                 'review_note' => [
@@ -112,11 +116,6 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
                 'string',
                 'max:2000',
             ],
-            'current_situation'      => [
-                'required',
-                'string',
-                'max:5000',
-            ],
             'supporting_documents'   => [
                 'nullable',
                 'array',
@@ -162,12 +161,6 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
                 'required',
                 'string',
                 'max:2000',
-            ],
-            'current_situation'      => [
-                'sometimes',
-                'required',
-                'string',
-                'max:5000',
             ],
             'supporting_documents'   => [
                 'nullable',

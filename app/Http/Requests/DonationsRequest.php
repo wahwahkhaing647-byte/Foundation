@@ -1,0 +1,30 @@
+<?php
+namespace App\Http\Requests;
+
+use App\Models\DonationPayment;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class DonationsRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'amount' => ['required', 'numeric', 'min:1000', 'max:9999999999999.99', 'decimal:0,2'],
+            'payment_method' => ['required', Rule::in(array_keys(DonationPayment::METHODS))],
+            'transaction_reference' => ['exclude_if:payment_method,cash', 'required', 'string', 'max:255'],
+            'payment_screenshot' => [
+                'exclude_if:payment_method,cash',
+                'required',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
+        ];
+    }
+}

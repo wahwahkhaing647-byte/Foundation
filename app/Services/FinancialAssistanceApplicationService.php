@@ -3,12 +3,14 @@ namespace App\Services;
 
 use App\Contracts\FinancialAssistanceApplicationInterface;
 use App\Models\FinancialAssistanceApplication;
+use App\Models\Media;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -106,9 +108,10 @@ class FinancialAssistanceApplicationService extends Common
         array $data
     ): FinancialAssistanceApplication {
         $storedPaths = [];
+        $succeeded = false;
 
         try {
-            return DB::transaction(function () use (
+            $application = DB::transaction(function () use (
                 $user,
                 $projectId,
                 $data,
@@ -139,7 +142,6 @@ class FinancialAssistanceApplicationService extends Common
                         'home_address',
                         'family_member_count',
                         'reason',
-                        'current_situation',
                     ]),
                 ]);
 
@@ -154,9 +156,13 @@ class FinancialAssistanceApplicationService extends Common
 
                 return $this->findById($application->id);
             });
-        } catch (Throwable $exception) {
-            $this->deleteStoredFiles($storedPaths);
-            throw $exception;
+            $succeeded = true;
+
+            return $application;
+        } finally {
+            if (! $succeeded) {
+                $this->deleteStoredFiles($storedPaths);
+            }
         }
     }
 
@@ -166,9 +172,10 @@ class FinancialAssistanceApplicationService extends Common
         array $data
     ): FinancialAssistanceApplication {
         $storedPaths = [];
+        $succeeded = false;
 
         try {
-            return DB::transaction(function () use (
+            $application = DB::transaction(function () use (
                 $user,
                 $id,
                 $data,
@@ -176,7 +183,7 @@ class FinancialAssistanceApplicationService extends Common
             ) {
                 $application = $this->applicationRepository->findForUpdate($id);
 
-                abort_unless((int) $application->user_id === (int) $user->id, 403);
+                abort_unless($application->isOwnedBy($user), 403);
 
                 $this->ensurePending($application);
 
@@ -186,7 +193,6 @@ class FinancialAssistanceApplicationService extends Common
                     'home_address',
                     'family_member_count',
                     'reason',
-                    'current_situation',
                 ]));
 
                 $existingPaths = $application->media()->pluck('url')->all();
@@ -205,18 +211,23 @@ class FinancialAssistanceApplicationService extends Common
 
                 return $this->findById($id);
             });
-        } catch (Throwable $exception) {
-            $this->deleteStoredFiles($storedPaths);
-            throw $exception;
+            $succeeded = true;
+
+            return $application;
+        } finally {
+            if (! $succeeded) {
+                $this->deleteStoredFiles($storedPaths);
+            }
         }
     }
 
     public function approve(
         int $id,
         User $reviewer,
-        ?string $note = null
+        ?string $note = null,
+        ?float $approvedAmount = null
     ): FinancialAssistanceApplication {
-        return $this->review($id, $reviewer, 'approved', $note);
+        return $this->review($id, $reviewer, 'approved', $note, $approvedAmount);
     }
 
     public function reject(
@@ -227,23 +238,72 @@ class FinancialAssistanceApplicationService extends Common
         return $this->review($id, $reviewer, 'rejected', $note);
     }
 
+    public function savePaymentSelection(
+        int $id,
+        User $user,
+        array $data
+    ): FinancialAssistanceApplication {
+        return DB::transaction(function () use ($id, $user, $data) {
+            $application = $this->applicationRepository->findForUpdate($id);
+
+            abort_unless($application->isOwnedBy($user), 403);
+
+            if ($application->status?->key !== 'approved') {
+                throw ValidationException::withMessages([
+                    'application' => 'Payment details can only be submitted for approved applications.',
+                ]);
+            }
+
+            $this->update($id, [
+                'payment_method' => $data['payment_method'],
+                'payment_provider' => $data['payment_provider'] ?? null,
+                'payment_account_holder' => $data['account_holder'] ?? null,
+                'payment_account_number' => $data['account_number'] ?? null,
+                'collection_date' => $data['collection_date'] ?? null,
+                'collection_instructions' => $data['collection_instructions'] ?? null,
+                'contact_phone' => $data['contact_phone'] ?? $application->contact_phone,
+            ]);
+
+            return $this->findById($id);
+        });
+    }
+
+    public function documentForDownload(
+        User $user,
+        int $applicationId,
+        int $documentId
+    ): Media
+    {
+        $application = $this->findById($applicationId);
+        Gate::forUser($user)->authorize('view', $application);
+
+        return $application->media()->findOrFail($documentId);
+    }
+
     private function review(
         int $id,
         User $reviewer,
         string $status,
-        ?string $note
+        ?string $note,
+        ?float $approvedAmount = null
     ): FinancialAssistanceApplication {
-        return DB::transaction(function () use ($id, $reviewer, $status, $note) {
+        return DB::transaction(function () use ($id, $reviewer, $status, $note, $approvedAmount) {
             $application = $this->applicationRepository->findForUpdate($id);
 
             $this->ensurePending($application);
 
-            $this->applicationRepository->update($id, [
+            $reviewData = [
                 'status_id'   => $this->applicationRepository->statusId($status),
                 'reviewed_by' => $reviewer->id,
                 'reviewed_at' => now(),
                 'review_note' => $note,
-            ]);
+            ];
+
+            if ($status === 'approved') {
+                $reviewData['approved_amount'] = $approvedAmount;
+            }
+
+            $this->applicationRepository->update($id, $reviewData);
 
             return $this->findById($id);
         });
@@ -251,7 +311,7 @@ class FinancialAssistanceApplicationService extends Common
 
     private function ensurePending(FinancialAssistanceApplication $application): void
     {
-        if ($application->status?->key !== 'pending') {
+        if (! $application->isPending()) {
             throw ValidationException::withMessages([
                 'application' => 'Only pending applications can be updated or reviewed.',
             ]);

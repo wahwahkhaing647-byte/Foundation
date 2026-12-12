@@ -95,4 +95,9 @@ class Project extends BaseModel
     {
         return $this->hasMany(FinancialAssistanceApplication::class);
     }
+
+    public function donations(): HasMany
+    {
+        return $this->hasMany(Donation::class);
+    }
 }

@@ -18,7 +18,7 @@ return new class extends Migration
             $table->text('home_address');
             $table->unsignedSmallInteger('family_member_count');
             $table->text('reason');
-            $table->text('current_situation');
+            $table->decimal('approved_amount', 15, 2)->nullable();
             $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reviewed_at')->nullable();
             $table->text('review_note')->nullable();

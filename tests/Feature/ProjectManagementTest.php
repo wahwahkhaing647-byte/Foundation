@@ -2,6 +2,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Donation;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Permission;
@@ -665,11 +666,12 @@ class ProjectManagementTest extends TestCase
 
         $this->get(route('public.projects.index'))
             ->assertOk()
-            ->assertSee('auto-rows-[420px]', false)
+            ->assertSee('auto-rows-[300px]', false)
             ->assertSee('Donate')
             ->assertSee('Apply')
             ->assertSee('disabled', false)
-            ->assertSee('title="Donation checkout is not configured"', false)
+            ->assertSee('aria-modal="true"', false)
+            ->assertSee('Sign in to donate')
             ->assertSee('href="'.$applicationUrl.'"', false)
             ->assertDontSee('href="'.$closedApplicationUrl.'"', false)
             ->assertSee('Applications are closed')
@@ -690,6 +692,266 @@ class ProjectManagementTest extends TestCase
             ->get($applicationUrl)
             ->assertOk()
             ->assertSee('Apply for '.$openProject->name);
+
+    }
+
+    public function test_public_project_cards_show_reusable_donation_form_to_donors(): void
+    {
+        [$admin] = $this->projectManager();
+        [$active] = $this->statusItems();
+        $category = $this->category($admin, $active, 'Education');
+        $project = Project::query()->create(
+            $this->projectData($admin, $category, $active, $active)
+        );
+
+        $currencyCategory = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'currency'],
+            ['name' => 'Currency', 'is_active' => true]
+        );
+        MasterDataItem::query()->updateOrCreate(
+            ['master_data_category_id' => $currencyCategory->id, 'key' => 'mmk'],
+            ['value' => 'MMK', 'label' => 'Myanmar Kyat', 'is_active' => true]
+        );
+
+        $donor = User::factory()->create();
+        $donor->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'donate',
+            'guard_name' => 'web',
+        ]));
+
+        $this->actingAs($donor)
+            ->get(route('public.projects.index'))
+            ->assertOk()
+            ->assertSee(route('donations.pledge', $project), false)
+            ->assertSee('Donation amount')
+            ->assertDontSee('Give once')
+            ->assertDontSee('Monthly');
+    }
+
+    public function test_donation_review_rejection_resubmission_and_cash_collection_are_recorded(): void
+    {
+        Storage::fake('private');
+
+        [$admin, $roleSlug] = $this->projectManager();
+        $admin->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'view donations',
+            'guard_name' => 'web',
+        ]));
+        $admin->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'manage donations',
+            'guard_name' => 'web',
+        ]));
+
+        [$active] = $this->statusItems();
+        $category = $this->category($admin, $active, 'Education');
+        $project = Project::query()->create(
+            $this->projectData($admin, $category, $active, $active)
+        );
+
+        $paymentStatuses = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'payment-status'],
+            ['name' => 'Payment Status', 'is_active' => true]
+        );
+        foreach ([
+            'pending' => 'Pending',
+            'received' => 'Received',
+            'rejected' => 'Rejected',
+            'submitted' => 'Awaiting admin review',
+            'awaiting_collection' => 'Awaiting cash collection',
+        ] as $key => $label) {
+            MasterDataItem::query()->firstOrCreate(
+                ['master_data_category_id' => $paymentStatuses->id, 'key' => $key],
+                ['value' => $label, 'label' => $label, 'is_active' => true]
+            );
+        }
+        $currencyCategory = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'currency'],
+            ['name' => 'Currency', 'is_active' => true]
+        );
+        MasterDataItem::query()->firstOrCreate(
+            ['master_data_category_id' => $currencyCategory->id, 'key' => 'mmk'],
+            ['value' => 'MMK', 'label' => 'Myanmar Kyat', 'is_active' => true]
+        );
+
+        $donor = User::factory()->create();
+        $donor->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'donate',
+            'guard_name' => 'web',
+        ]));
+        $donor->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'view own donations',
+            'guard_name' => 'web',
+        ]));
+
+        $this->actingAs($donor)
+            ->post(route('donations.pledge', $project), [
+                'amount' => 35000,
+                'payment_method' => 'kpay',
+                'transaction_reference' => 'KP-TEST-123',
+                'payment_screenshot' => UploadedFile::fake()->image('kpay-proof.png'),
+            ])
+            ->assertRedirect(route('donations.mine'))
+            ->assertSessionHas('status');
+
+        $donation = Donation::query()->with('status', 'paymentRecord.media')->firstOrFail();
+        $this->assertSame('pending', $donation->status?->key);
+        $this->assertSame('submitted', $donation->paymentRecord?->status?->key);
+        $this->assertSame('KP-TEST-123', $donation->paymentRecord?->transaction_reference);
+        Storage::disk('private')->assertExists($donation->paymentRecord->media->first()->url);
+        $originalProofPath = $donation->paymentRecord->media->first()->url;
+        $this->actingAs($donor)
+            ->get(route('donations.mine'))
+            ->assertOk()
+            ->assertSee('My donations')
+            ->assertSee('href="' . route('donations.mine') . '"', false)
+            ->assertSee('My Donations')
+            ->assertSee('KPay')
+            ->assertSee('Awaiting admin review');
+
+        $detailUrl = route('role.donations.show', [
+            'roleSlug' => $roleSlug,
+            'id' => $donation->id,
+        ]);
+        $this->actingAs($admin)
+            ->get(route('role.donations.index', ['roleSlug' => $roleSlug]))
+            ->assertOk()
+            ->assertSee('Donation submissions')
+            ->assertSee($donation->donation_code)
+            ->assertSee('Review');
+
+        $this->actingAs($admin)
+            ->get($detailUrl)
+            ->assertOk()
+            ->assertSee('aria-label="Back to donations"', false)
+            ->assertSee('href="' . route('role.donations.index', ['roleSlug' => $roleSlug]) . '"', false)
+            ->assertSee('KP-TEST-123')
+            ->assertSee('Payment screenshots')
+            ->assertSee('Testing workflow only');
+
+        $this->from($detailUrl)
+            ->patch(route('role.donations.reject', [
+                'roleSlug' => $roleSlug,
+                'donation' => $donation,
+            ]))
+            ->assertRedirect($detailUrl)
+            ->assertSessionHasErrors('review_note');
+
+        $rejectionNote = 'Please provide a matching transaction reference.';
+        $this->from($detailUrl)
+            ->patch(route('role.donations.reject', [
+                'roleSlug' => $roleSlug,
+                'donation' => $donation,
+            ]), ['review_note' => $rejectionNote])
+            ->assertRedirect($detailUrl);
+
+        $donation->refresh()->load('status', 'paymentRecord');
+        $this->assertSame('rejected', $donation->status?->key);
+        $this->assertSame('rejected', $donation->paymentRecord?->status?->key);
+        $this->assertSame($admin->id, $donation->reviewed_by);
+        $this->assertNotNull($donation->reviewed_at);
+        $this->assertSame($rejectionNote, $donation->review_note);
+        $this->assertDatabaseHas('donation_reviews', [
+            'donation_id' => $donation->id,
+            'decision' => 'rejected',
+            'reviewed_by' => $admin->id,
+            'review_note' => $rejectionNote,
+        ]);
+
+        $this->actingAs($donor)
+            ->get(route('donations.mine'))
+            ->assertOk()
+            ->assertSee('Rejected')
+            ->assertSee($rejectionNote)
+            ->assertSee('Resubmit');
+
+        $this->get(route('donations.resubmit.create', $donation))
+            ->assertOk()
+            ->assertSee($rejectionNote)
+            ->assertSee('Update and resubmit');
+
+        $this->post(route('donations.resubmit', $donation), [
+            'amount' => 35000,
+            'payment_method' => 'wavepay',
+            'transaction_reference' => 'WP-TEST-456',
+            'payment_screenshot' => UploadedFile::fake()->image('wavepay-proof.png'),
+        ])
+            ->assertRedirect(route('donations.mine'))
+            ->assertSessionHas('status');
+
+        $donation->refresh()->load('status', 'paymentRecord.media');
+        $this->assertSame('pending', $donation->status?->key);
+        $this->assertSame('submitted', $donation->paymentRecord?->status?->key);
+        $this->assertSame('WP-TEST-456', $donation->paymentRecord?->transaction_reference);
+        $this->assertCount(2, $donation->paymentRecord->media);
+        Storage::disk('private')->assertExists($originalProofPath);
+        Storage::disk('private')->assertExists($donation->paymentRecord->media->last()->url);
+        $this->assertNull($donation->reviewed_by);
+        $this->assertNull($donation->reviewed_at);
+        $this->assertNull($donation->review_note);
+        $this->assertSame(1, $donation->reviews()->count());
+        $this->actingAs($donor)
+            ->get(route('donations.mine'))
+            ->assertOk()
+            ->assertSee($rejectionNote)
+            ->assertSee('View 1 review');
+
+        $approvalNote = 'Approved in the testing workflow.';
+        $this->actingAs($admin)
+            ->patch(route('role.donations.approve', [
+                'roleSlug' => $roleSlug,
+                'donation' => $donation,
+            ]), ['review_note' => $approvalNote])
+            ->assertRedirect();
+
+        $donation->refresh()->load('status', 'paymentRecord');
+        $this->assertSame('received', $donation->status?->key);
+        $this->assertSame('received', $donation->paymentRecord?->status?->key);
+        $this->assertSame($admin->id, $donation->reviewed_by);
+        $this->assertNotNull($donation->reviewed_at);
+        $this->assertSame($approvalNote, $donation->review_note);
+        $this->assertNull($donation->paymentRecord?->verified_by);
+        $this->assertSame(2, $donation->reviews()->count());
+        $this->assertDatabaseHas('donation_reviews', [
+            'donation_id' => $donation->id,
+            'decision' => 'approved',
+            'reviewed_by' => $admin->id,
+            'review_note' => $approvalNote,
+        ]);
+
+        $this->get($detailUrl)
+            ->assertOk()
+            ->assertSee('Review history')
+            ->assertSee($rejectionNote)
+            ->assertSee($approvalNote)
+            ->assertSee('Received');
+
+        $this->actingAs($donor)
+            ->post(route('donations.pledge', $project), [
+                'amount' => 15000,
+                'payment_method' => 'cash',
+            ])
+            ->assertRedirect(route('donations.mine'))
+            ->assertSessionHas('status', 'Donation submitted and awaiting cash review (testing workflow only).');
+
+        $cashDonation = Donation::query()->where('id', '!=', $donation->id)->with('paymentRecord')->firstOrFail();
+        $this->assertSame('awaiting_collection', $cashDonation->paymentRecord?->status?->key);
+        $this->assertNull($cashDonation->paymentRecord?->transaction_reference);
+
+        $cashDetailUrl = route('role.donations.show', [
+            'roleSlug' => $roleSlug,
+            'id' => $cashDonation->id,
+        ]);
+        $this->actingAs($admin)
+            ->from($cashDetailUrl)
+            ->patch(route('role.donations.confirm', [
+                'roleSlug' => $roleSlug,
+                'donation' => $cashDonation,
+            ]))
+            ->assertRedirect($cashDetailUrl);
+
+        $cashDonation->refresh()->load('status', 'paymentRecord');
+        $this->assertSame('received', $cashDonation->status?->key);
+        $this->assertSame('received', $cashDonation->paymentRecord?->status?->key);
     }
 
     private function projectManager(): array

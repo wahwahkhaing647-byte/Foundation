@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AddressLocationController;
 use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\DonationController;
 use App\Http\Controllers\Web\FinancialAssistanceApplicationController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
@@ -40,10 +41,20 @@ Route::get('/projects/{id}', [ProjectController::class, 'show'])
     ->name('public.projects.show');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/projects/{project}/donate', [DonationController::class, 'create'])
+        ->whereNumber('project')->name('donations.create');
+    Route::post('/projects/{project}/donate', [DonationController::class, 'pledge'])
+        ->whereNumber('project')->name('donations.pledge');
+    Route::get('/my-donations', [DonationController::class, 'mine'])->name('donations.mine');
+    Route::get('/my-donations/{donation}/resubmit', [DonationController::class, 'resubmitPage'])
+        ->whereNumber('donation')->name('donations.resubmit.create');
+    Route::post('/my-donations/{donation}/resubmit', [DonationController::class, 'resubmit'])
+        ->whereNumber('donation')->name('donations.resubmit');
+
     Route::get('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'createPage'])
         ->defaults('blade_view', 'user.financial-assistance-applications.create')
         ->name('financial-assistance-applications.create');
-    Route::post('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'submit'])
+    Route::post('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'store'])
         ->name('financial-assistance-applications.store');
 
     Route::get('/role-applications', [RoleRequestApplicationController::class, 'index'])
@@ -81,15 +92,20 @@ Route::middleware('auth')->group(function () {
                 ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
                 ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                 ->name('review');
-            Route::get('/{application}/edit', 'editPage')
+            Route::get('/review/{id}', 'show')
+                ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                ->defaults('blade_view', 'admin.financial-assistance-applications.show')
+                ->name('review.show');
+            Route::get('/{id}/edit', 'editPage')
                 ->defaults('blade_view', 'user.financial-assistance-applications.edit')
                 ->name('edit');
-            Route::put('/{application}', 'updateOwn')->name('update');
+            Route::put('/{id}', 'update')->name('update');
+            Route::post('/{id}/payment-selection', 'savePaymentSelection')->name('payment-selection');
             Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                 ->name('documents.download');
             Route::patch('/{application}/approve', 'approve')->name('approve');
             Route::patch('/{application}/reject', 'reject')->name('reject');
-            Route::get('/{application}', 'show')
+            Route::get('/{id}', 'show')
                 ->defaults('blade_view', 'user.financial-assistance-applications.show')
                 ->name('show');
         });
@@ -202,6 +218,22 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::delete('/{id}', 'destroy')->name('destroy');
             });
 
+        Route::prefix('donations')
+            ->name('donations.')
+            ->controller(DonationController::class)
+            ->group(function () {
+                Route::get('/', 'index')->middleware('can:view donations')
+                    ->defaults('blade_view', 'admin.donations.index')->name('index');
+                Route::get('/{id}', 'show')->whereNumber('id')->middleware('can:view donations')
+                    ->defaults('blade_view', 'admin.donations.show')->name('show');
+                Route::patch('/{donation}/approve', 'approve')->whereNumber('donation')
+                    ->middleware('can:manage donations')->name('approve');
+                Route::patch('/{donation}/reject', 'reject')->whereNumber('donation')
+                    ->middleware('can:manage donations')->name('reject');
+                Route::patch('/{donation}/confirm', 'confirm')->whereNumber('donation')
+                    ->middleware('can:manage donations')->name('confirm');
+            });
+
         // User Management
         Route::prefix('users')
             ->name('users.')
@@ -273,11 +305,15 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
                     ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                     ->name('review');
+                Route::get('/review/{id}', 'show')
+                    ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                    ->defaults('blade_view', 'admin.financial-assistance-applications.show')
+                    ->name('review.show');
                 Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                     ->name('documents.download');
                 Route::patch('/{application}/approve', 'approve')->name('approve');
                 Route::patch('/{application}/reject', 'reject')->name('reject');
-                Route::get('/{application}', 'show')
+                Route::get('/{id}', 'show')
                     ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                     ->name('show');
             });

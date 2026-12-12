@@ -1,12 +1,21 @@
 @extends('layouts.public')
 
-@php($application = $application ?? ($data ?? null))
-@php($project = $project ?? $application?->project)
+@php
+    $application = $application ?? ($data ?? null);
+    $project = $project ?? $application?->project;
+@endphp
 
 @section('title', $application ? 'Edit Financial Assistance Application' : 'Apply for Financial Assistance')
 
 @section('content')
-@php($isEditing = $application !== null)
+@php
+    $isEditing = $application !== null;
+    $applicationHomeAddress = filled($homeAddressText ?? null)
+        ? $homeAddressText
+        : ($application?->home_address ?? '');
+    $hasAddressForApplication = filled($applicationHomeAddress);
+    $returnToProfileForm = request()->getRequestUri();
+@endphp
 <section class="bg-[#f5f8f6] pb-5 pt-2 sm:pb-8 sm:pt-3">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <a href="{{ $isEditing
@@ -37,7 +46,6 @@
                 ? route('financial-assistance-applications.update', $application)
                 : route('financial-assistance-applications.store', ['project' => $project]) }}" method="POST"
                 enctype="multipart/form-data"
-                onsubmit="document.getElementById('current_situation').value = document.getElementById('reason').value"
                 class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
                 @csrf
                 @if ($isEditing)
@@ -72,12 +80,9 @@
                             <div class="sm:col-span-2">
                                 <label for="reason" class="mb-1.5 block text-sm font-semibold text-slate-700">Why do you need assistance? <span class="text-rose-600">*</span></label>
                                 <textarea id="reason" name="reason" rows="3" minlength="10" maxlength="5000" required
-                                    oninput="document.getElementById('current_situation').value = this.value"
                                     class="w-full resize-y rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('reason', $application->reason ?? '') }}</textarea>
                                 @error('reason')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
-                            <input id="current_situation" name="current_situation" type="hidden"
-                                value="{{ old('current_situation', old('reason', $application->current_situation ?? $application->reason ?? '')) }}">
                         </div>
                     </section>
 
@@ -93,17 +98,29 @@
                                 @error('contact_phone')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
                             <div class="sm:col-span-2">
-                                <label for="home_address" class="mb-1.5 block text-sm font-semibold text-slate-700">Home address <span class="text-rose-600">*</span></label>
-                                <textarea id="home_address" rows="2" readonly
-                                    class="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-5 text-slate-700">{{ $homeAddressText ?? ($application->home_address ?? '') }}</textarea>
-                                <input type="hidden" name="home_address" value="{{ $homeAddressText ?? ($application->home_address ?? '') }}">
-                                @error('home_address')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+                                <p class="mb-1.5 text-sm font-semibold text-slate-700">Home address <span class="text-rose-600">*</span></p>
+                                @if ($hasAddressForApplication)
+                                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-5 text-slate-700" aria-label="Home address from your profile">
+                                    {{ $applicationHomeAddress }}
+                                </div>
+                                <input type="hidden" name="home_address" value="{{ $applicationHomeAddress }}">
                                 @if (!empty($profileAddress))
-                                <a href="{{ route('profile.edit', ['edit_address' => $profileAddress->getKey()]) }}#address-form"
+                                <a href="{{ route('profile.edit', ['edit_address' => $profileAddress->getKey(), 'return_to' => $returnToProfileForm]) }}#address-form"
                                     class="mt-1.5 inline-flex text-xs font-semibold text-[#1F4730] underline underline-offset-4">
                                     Update your Profile address
                                 </a>
                                 @endif
+                                @else
+                                <div class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                                    No address is saved in your profile yet. Add one to continue with your application.
+                                </div>
+                                <a href="{{ route('profile.edit', ['add_address' => 1, 'return_to' => $returnToProfileForm]) }}#address-form"
+                                    class="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1F4730] underline underline-offset-4">
+                                    Add your address to your Profile
+                                    <x-icon name="arrow-right" class="h-4 w-4" />
+                                </a>
+                                @endif
+                                @error('home_address')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
                         </div>
                     </section>
@@ -154,14 +171,31 @@
                         <x-icon name="arrow-right" class="h-4 w-4" />
                     </x-primary-button>
                     @else
-                    <button type="button" disabled
-                        class="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-slate-300 px-5 py-3 text-sm font-semibold text-white">
+                    <a href="{{ route('profile.edit', ['add_address' => 1, 'return_to' => $returnToProfileForm]) }}#address-form"
+                        class="inline-flex items-center gap-2 rounded-xl bg-[#1F4730] px-5 py-3 text-sm font-semibold text-white hover:bg-[#163923]">
                         Add an address to continue
-                    </button>
+                        <x-icon name="arrow-right" class="h-4 w-4" />
+                    </a>
                     @endif
                 </div>
             </form>
         </div>
     </div>
 </section>
+@if (! $hasAddressForApplication)
+    <script>
+        sessionStorage.setItem(
+            'financial-assistance-address-return-to',
+            window.location.pathname + window.location.search
+        );
+    </script>
+@endif
+@if ($hasAddressForApplication)
+    <script>
+        if (sessionStorage.getItem('financial-assistance-address-reload') === '1') {
+            sessionStorage.removeItem('financial-assistance-address-reload');
+            window.location.reload();
+        }
+    </script>
+@endif
 @endsection

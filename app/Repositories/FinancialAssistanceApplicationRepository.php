@@ -38,7 +38,9 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
 
     public function getReviewApplications(): LengthAwarePaginator
     {
-        return $this->model->latest()
+        return $this->model
+            ->with(['project', 'user', 'status', 'media'])
+            ->latest()
             ->paginate($this->perPage())
             ->withQueryString();
     }

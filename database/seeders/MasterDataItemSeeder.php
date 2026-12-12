@@ -20,6 +20,11 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
                 ['key' => 'archived', 'value' => 'Archived', 'label' => 'Archived'],
             ],
+            'financial-assistance-application-status' => [
+                ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
+                ['key' => 'approved', 'value' => 'Approved', 'label' => 'Approved'],
+                ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
+            ],
 
             'order-status'    => [
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
@@ -53,6 +58,10 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
                 ['key' => 'processing', 'value' => 'Processing', 'label' => 'Processing'],
                 ['key' => 'paid', 'value' => 'Paid', 'label' => 'Paid'],
+                ['key' => 'received', 'value' => 'Received', 'label' => 'Received'],
+                ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
+                ['key' => 'submitted', 'value' => 'Awaiting admin review', 'label' => 'Awaiting admin review'],
+                ['key' => 'awaiting_collection', 'value' => 'Awaiting cash collection', 'label' => 'Awaiting cash collection'],
                 ['key' => 'failed', 'value' => 'Failed', 'label' => 'Failed'],
                 ['key' => 'cancelled', 'value' => 'Cancelled', 'label' => 'Cancelled'],
                 ['key' => 'refunded', 'value' => 'Refunded', 'label' => 'Refunded'],

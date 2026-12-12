@@ -127,6 +127,19 @@
             </a>
         @endif
 
+        @if ((auth()->user()->can('view donations') || auth()->user()->can('manage donations')) && \Illuminate\Support\Facades\Route::has('role.donations.index'))
+            <a href="{{ route('role.donations.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                title="Donations"
+                @class([
+                    'flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                    'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.donations.*'),
+                    'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.donations.*'),
+                ])>
+                <x-icon name="heart-handshake" class="h-4 w-4 shrink-0" />
+                <span title="Donations">Donations</span>
+            </a>
+        @endif
+
         @if (auth()->user()->can('manage users') && \Illuminate\Support\Facades\Route::has('role.users.index'))
             <a href="{{ route('role.users.index', ['roleSlug' => request()->route('roleSlug')]) }}"
                 title="User Management"

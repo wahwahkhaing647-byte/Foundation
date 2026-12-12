@@ -2,7 +2,7 @@
         mobileMenuOpen: false,
         accountOpen: false
     }" class="sticky top-0 z-50 w-full border-b border-slate-200 bg-white shadow-sm">
-    <div class="mx-auto flex h-20 max-w-[1440px] items-center justify-between gap-8 px-6 sm:px-8 lg:px-12">
+    <div class="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-8 px-6 sm:px-8 lg:px-12">
         {{-- Brand --}}
         <a href="{{ route('home') }}" class="group flex shrink-0 items-center gap-3" aria-label="Foundation home">
 
@@ -117,6 +117,12 @@
                     </a>
                     @endcan
 
+                    <a href="{{ route('donations.mine') }}"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-[#1F4730]">
+                        <x-icon name="hand-heart" class="h-5 w-5" />
+                        My Donations
+                    </a>
+
                     @can('review assistance applications')
                     <a href="{{ route('financial-assistance-applications.review') }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-[#1F4730]">
@@ -221,6 +227,12 @@
                     My Aid
                 </a>
                 @endcan
+
+                <a href="{{ route('donations.mine') }}"
+                    class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
+                    <x-icon name="hand-heart" class="h-5 w-5" />
+                    My Donations
+                </a>
 
                 @can('create', \App\Models\RoleRequestApplication::class)
                 <a href="{{ route('role-applications.index') }}"

@@ -3,6 +3,17 @@
 @section('title', 'My profile')
 
 @section('content')
+@php
+    $returnTo = request()->query('return_to');
+    $returnPath = is_string($returnTo) ? parse_url($returnTo, PHP_URL_PATH) : null;
+    $isAssistanceForm = is_string($returnTo)
+        && str_starts_with($returnTo, '/')
+        && ! str_starts_with($returnTo, '//')
+        && parse_url($returnTo, PHP_URL_HOST) === null
+        && is_string($returnPath)
+        && (preg_match('#^/projects/\d+/financial-assistance/apply$#', $returnPath)
+            || preg_match('#^/financial-assistance-applications/\d+/edit$#', $returnPath));
+@endphp
 <style>
     @keyframes profile-rise-in {
         from { opacity: 0; transform: translateY(12px); }
@@ -45,6 +56,13 @@
         <div role="status" class="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
             <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />
             <p>Profile image removed successfully.</p>
+        </div>
+    @endif
+
+    @if (in_array(session('success'), ['Address saved.', 'Address updated.'], true))
+        <div role="status" aria-live="polite" class="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            <x-icon name="check-circle" class="h-5 w-5 shrink-0" />
+            <p>{{ session('success') }} Your application form is updating with this address.</p>
         </div>
     @endif
 
@@ -104,8 +122,9 @@
 
 
     {{-- Saved addresses --}}
-    <section class="profile-rise-in profile-delay-2 surface-card mb-4 p-4 transition-shadow duration-300 hover:shadow-md sm:p-5"
-             x-data="{ addressFormOpen: {{ (old('_address_form') || request()->filled('edit_address')) ? 'true' : 'false' }} }">
+    <section data-address-profile data-address-saved="{{ in_array(session('success'), ['Address saved.', 'Address updated.'], true) ? 'true' : 'false' }}"
+             class="profile-rise-in profile-delay-2 surface-card mb-4 p-4 transition-shadow duration-300 hover:shadow-md sm:p-5"
+             x-data="{ addressFormOpen: {{ (old('_address_form') || request()->filled('edit_address') || request()->filled('add_address')) ? 'true' : 'false' }} }">
 
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -198,6 +217,9 @@
                 @endif
 
                 <input type="hidden" name="_address_form" value="1">
+                @if ($isAssistanceForm)
+                    <input type="hidden" data-assistance-return-to name="return_to" value="{{ $returnTo }}">
+                @endif
 
                 @include('addresses._form', [
                     'address' => $address,
@@ -244,4 +266,25 @@
         </section>
     </div>
 </section>
+<script>
+    (() => {
+        const addressSection = document.querySelector('[data-address-profile]');
+        const addressForm = addressSection?.querySelector('form[action*="/addresses"]');
+        const returnField = addressForm?.querySelector('[data-assistance-return-to]');
+        const returnKey = 'financial-assistance-address-return-to';
+
+        if (returnField && addressForm) {
+            addressForm.addEventListener('submit', () => {
+                sessionStorage.setItem(returnKey, returnField.value);
+            });
+        }
+
+        const returnToApplication = sessionStorage.getItem(returnKey);
+        if (returnToApplication && addressSection?.dataset.addressSaved === 'true') {
+            sessionStorage.removeItem(returnKey);
+            sessionStorage.setItem('financial-assistance-address-reload', '1');
+            window.setTimeout(() => window.location.replace(returnToApplication), 1800);
+        }
+    })();
+</script>
 @endsection

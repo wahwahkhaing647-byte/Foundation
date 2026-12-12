@@ -4,6 +4,32 @@
 @section('description', 'System-wide overview and administrative control.')
 
 @section('content')
+@php
+    $cardsByLabel = collect($summaryCards)->keyBy('label');
+    $dashboardCards = collect([
+        'Total projects',
+        'Active projects',
+        'Total users',
+        'Pending role applications',
+    ])->map(fn ($label) => $cardsByLabel->get($label))->filter()->values();
+
+    $totalProjects = (int) data_get($cardsByLabel->get('Total projects'), 'value', 0);
+    $activeProjects = (int) data_get($cardsByLabel->get('Active projects'), 'value', 0);
+    $totalCategories = (int) data_get($cardsByLabel->get('Total categories'), 'value', 0);
+    $totalUsers = (int) data_get($cardsByLabel->get('Total users'), 'value', 0);
+    $pendingRoleApplications = (int) data_get($cardsByLabel->get('Pending role applications'), 'value', 0);
+    $inactiveProjects = max(0, $totalProjects - $activeProjects);
+    $activeProjectPercent = $totalProjects > 0
+        ? min(100, (int) round($activeProjects / $totalProjects * 100))
+        : 0;
+    $chartMetrics = [
+        ['label' => 'Projects', 'value' => $totalProjects, 'color' => 'bg-emerald-600'],
+        ['label' => 'Categories', 'value' => $totalCategories, 'color' => 'bg-sky-600'],
+        ['label' => 'Users', 'value' => $totalUsers, 'color' => 'bg-amber-500'],
+        ['label' => 'Pending applications', 'value' => $pendingRoleApplications, 'color' => 'bg-violet-500'],
+    ];
+    $chartMaximum = max(1, collect($chartMetrics)->max('value'));
+@endphp
 <section class="min-h-full space-y-4 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:p-5">
     <section class="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-[#163923] via-[#1f4730] to-[#286544] px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7 sm:py-6"
         aria-labelledby="dashboard-overview-heading">
@@ -14,14 +40,14 @@
             <div class="max-w-2xl">
                 <p class="text-sm font-medium text-emerald-100/75">{{ now()->format('l, F j, Y') }}</p>
                 <h2 id="dashboard-overview-heading" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                    Welcome back, {{ auth()->user()->first_name ?: auth()->user()->name }}
+                    System Overview
                 </h2>
                 <p class="mt-2 max-w-xl text-sm leading-6 text-emerald-50/80">
-                    Here is a clear overview of your foundation workspace and the latest activity.
+                    Monitor projects, users, and applications across the foundation.
                 </p>
                 <span class="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-emerald-50 backdrop-blur">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_0_3px_rgba(110,231,183,0.15)]"></span>
-                    {{ \Illuminate\Support\Str::headline($activeRole->name ?? 'Administrator') }} workspace
+                    Administrative dashboard
                 </span>
             </div>
 
@@ -36,8 +62,8 @@
         </div>
     </section>
 
-    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="System totals">
-        @foreach ($summaryCards as $card)
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key system totals">
+        @foreach ($dashboardCards as $card)
             <article class="surface-card group relative overflow-hidden border-slate-200/80 p-5">
                 <span class="absolute inset-x-0 top-0 h-0.5 origin-left scale-x-0 bg-emerald-600 transition-transform duration-300 group-hover:scale-x-100"></span>
                 <div class="flex items-start justify-between gap-4">
@@ -60,6 +86,57 @@
                 </div>
             </article>
         @endforeach
+    </section>
+
+    <section class="grid gap-4 xl:grid-cols-5" aria-label="Dashboard charts">
+        <article class="surface-card p-5 sm:p-6 xl:col-span-3">
+            <div class="mb-5">
+                <h2 class="text-sm font-semibold text-slate-900">System activity</h2>
+                <p class="mt-1 text-xs text-slate-500">Current totals across key areas</p>
+            </div>
+            <div class="space-y-5" role="img" aria-label="Bar chart showing totals for projects, categories, users, and pending applications">
+                @foreach ($chartMetrics as $metric)
+                    @php($barWidth = (int) round($metric['value'] / $chartMaximum * 100))
+                    <div class="grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-3">
+                        <span class="truncate text-sm text-slate-600">{{ $metric['label'] }}</span>
+                        <span class="h-3 overflow-hidden rounded-full bg-slate-100">
+                            <span class="block h-full rounded-full {{ $metric['color'] }}" style="width: {{ $barWidth }}%"></span>
+                        </span>
+                        <span class="text-right text-sm font-semibold tabular-nums text-slate-800">{{ number_format($metric['value']) }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </article>
+
+        <article class="surface-card p-5 sm:p-6 xl:col-span-2">
+            <div class="mb-5">
+                <h2 class="text-sm font-semibold text-slate-900">Project status</h2>
+                <p class="mt-1 text-xs text-slate-500">Active and inactive projects</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-6 sm:justify-start">
+                <div class="relative h-36 w-36 shrink-0 rounded-full"
+                    role="img"
+                    aria-label="{{ $activeProjects }} active and {{ $inactiveProjects }} inactive projects"
+                    style="background: conic-gradient(#059669 0% {{ $activeProjectPercent }}%, #e2e8f0 {{ $activeProjectPercent }}% 100%)">
+                    <div class="absolute inset-3 flex flex-col items-center justify-center rounded-full bg-white">
+                        <span class="text-3xl font-semibold tabular-nums text-slate-900">{{ number_format($totalProjects) }}</span>
+                        <span class="text-xs text-slate-500">projects</span>
+                    </div>
+                </div>
+                <dl class="space-y-3">
+                    <div class="flex items-center gap-2">
+                        <span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>
+                        <dt class="text-sm text-slate-600">Active</dt>
+                        <dd class="ml-auto font-semibold tabular-nums text-slate-900">{{ number_format($activeProjects) }}</dd>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="h-2.5 w-2.5 rounded-full bg-slate-200"></span>
+                        <dt class="text-sm text-slate-600">Inactive</dt>
+                        <dd class="ml-auto font-semibold tabular-nums text-slate-900">{{ number_format($inactiveProjects) }}</dd>
+                    </div>
+                </dl>
+            </div>
+        </article>
     </section>
 
     @if (auth()->user()->can('viewAny', \App\Models\Category::class)

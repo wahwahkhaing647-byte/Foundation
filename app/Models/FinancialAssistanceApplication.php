@@ -16,10 +16,15 @@ class FinancialAssistanceApplication extends BaseModel
         'home_address',
         'family_member_count',
         'reason',
-        'current_situation',
         'reviewed_by',
         'reviewed_at',
         'review_note',
+        'payment_method',
+        'payment_provider',
+        'payment_account_holder',
+        'payment_account_number',
+        'collection_date',
+        'collection_instructions',
     ];
 
     protected $casts = [
@@ -31,6 +36,8 @@ class FinancialAssistanceApplication extends BaseModel
         'family_member_count' => 'integer',
         'reviewed_by'         => 'integer',
         'reviewed_at'         => 'datetime',
+        'collection_date'     => 'date',
+        'payment_account_number' => 'encrypted',
     ];
 
     public function project(): BelongsTo
@@ -56,5 +63,15 @@ class FinancialAssistanceApplication extends BaseModel
     public function media(): MorphMany
     {
         return $this->morphMany(Media::class, 'mediable');
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return (int) $this->user_id === (int) $user->id;
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status?->key === 'pending';
     }
 }

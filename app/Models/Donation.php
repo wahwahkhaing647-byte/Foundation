@@ -2,6 +2,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 class Donation extends BaseModel
 {
@@ -13,6 +16,9 @@ class Donation extends BaseModel
         'status_id',
         'donated_at',
         'confirmed_at',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
     ];
 
     protected function casts(): array
@@ -21,7 +27,18 @@ class Donation extends BaseModel
             'amount'       => 'decimal:2',
             'donated_at'   => 'datetime',
             'confirmed_at' => 'datetime',
+            'reviewed_by'  => 'integer',
+            'reviewed_at'  => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        static::creating(static function (Donation $donation): void {
+            $donation->donation_code ??= 'DON-' . Str::upper(Str::random(12));
+        });
     }
 
     public function user(): BelongsTo
@@ -33,4 +50,25 @@ class Donation extends BaseModel
     {
         return $this->belongsTo(Project::class);
     }
+
+    public function status(): BelongsTo
+    {
+        return $this->belongsTo(MasterDataItem::class, 'status_id');
+    }
+
+    public function paymentRecord(): HasOne
+    {
+        return $this->hasOne(DonationPayment::class);
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(DonationReview::class)->orderByDesc('reviewed_at')->orderByDesc('id');
+    }
+
 }

@@ -42,6 +42,14 @@
             <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
                 <div class="flex min-h-[4.5rem] items-center gap-4 px-4 sm:px-6 lg:px-8">
                     @if ($workspaceLayout)
+                        @hasSection('nav-back-url')
+                            <a href="@yield('nav-back-url')"
+                                aria-label="@yield('nav-back-label', 'Go back')"
+                                title="@yield('nav-back-label', 'Go back')"
+                                class="icon-button shrink-0">
+                                <x-icon name="arrow-left" class="h-5 w-5" />
+                            </a>
+                        @endif
                         <button
                             type="button"
                             @click="sidebarOpen = !sidebarOpen"

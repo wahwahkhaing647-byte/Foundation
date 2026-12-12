@@ -45,6 +45,7 @@ class FinancialAssistanceApplicationTest extends TestCase
                 ],
             ])
             ->assertRedirect()
+            ->assertSessionHas('success', 'Created successfully')
             ->assertSessionHasNoErrors();
 
         $application = FinancialAssistanceApplication::query()
@@ -63,7 +64,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($user)
             ->get(route('financial-assistance-applications.show', $application))
             ->assertOk()
-            ->assertSee('Your financial assistance application was submitted.')
+            ->assertSee('Created successfully')
             ->assertSee('MMK 1,250.00');
 
         $this->actingAs($user)
@@ -128,8 +129,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($applicant)
             ->get(route('financial-assistance-applications.show', $application))
             ->assertOk()
-            ->assertSee($application->home_address)
-            ->assertSee('Current situation');
+            ->assertSee($application->home_address);
 
         $this->actingAs($otherUser)
             ->get(route('financial-assistance-applications.show', $application))
@@ -206,7 +206,6 @@ class FinancialAssistanceApplicationTest extends TestCase
         $updated = [
             ...$this->validApplication(),
             'requested_amount' => '1750.00',
-            'current_situation' => 'Our household has recently lost its main source of income.',
         ];
         $this->actingAs($applicant)
             ->get(route('financial-assistance-applications.edit', $application))
@@ -214,16 +213,15 @@ class FinancialAssistanceApplicationTest extends TestCase
             ->assertSee('1250.00');
 
         $this->put(route('financial-assistance-applications.update', $application), $updated)
-            ->assertRedirect(route('financial-assistance-applications.show', $application));
+            ->assertRedirect(route('financial-assistance-applications.show', $application))
+            ->assertSessionHas('success', 'Updated successfully');
 
         $this->get(route('financial-assistance-applications.show', $application))
             ->assertOk()
-            ->assertSee('Your financial assistance application was updated.')
-            ->assertSee('Our household has recently lost its main source of income.');
+            ->assertSee('Updated successfully');
         $this->assertDatabaseHas('financial_assistance_applications', [
             'id' => $application->id,
             'requested_amount' => '1750.00',
-            'current_situation' => $updated['current_situation'],
         ]);
     }
 
@@ -349,7 +347,6 @@ class FinancialAssistanceApplicationTest extends TestCase
             'home_address' => '123 Example Street, Sample City',
             'family_member_count' => 3,
             'reason' => 'We need support to cover essential education costs.',
-            'current_situation' => 'My family is currently experiencing financial hardship.',
         ];
     }
 }

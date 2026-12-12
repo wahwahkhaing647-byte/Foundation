@@ -95,11 +95,12 @@ $applyUrl = auth()->guest()
                 </dl>
 
                 <div class="mt-8 flex flex-wrap gap-3 border-t border-slate-200 pt-6">
-                    <button type="button" disabled
-                        title="{{ $donationsOpen ? 'Donation checkout is not configured' : 'Donations are closed' }}"
-                        class="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-800 px-5 py-3 text-sm font-semibold text-emerald-900 opacity-60">
+                    <x-donations.form
+                        :project="$data"
+                        class="min-h-11 rounded-xl border border-emerald-800 bg-white px-5 py-3 text-sm text-emerald-900 hover:bg-emerald-50 disabled:hover:bg-white"
+                    >
                         Donate
-                    </button>
+                    </x-donations.form>
                     @if ($applicationsOpen && $applyUrl)
                     <a href="{{ $applyUrl }}"
                         class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">

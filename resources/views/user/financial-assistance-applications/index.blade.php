@@ -32,45 +32,47 @@
         </div>
 
         @if ($applications->isNotEmpty())
-            <div class="mt-6 grid gap-4 lg:grid-cols-2">
-                @foreach ($applications as $application)
-                    <article class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03] transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md sm:p-6">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-emerald-800">
-                                    Application #{{ $application->getKey() }}
-                                </p>
-                                <h2 class="mt-1 truncate text-lg font-bold text-slate-900">
-                                    {{ $application->project?->name ?? 'Project unavailable' }}
-                                </h2>
-                            </div>
-                            <span @class([
-                                'inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-semibold',
-                                'bg-amber-100 text-amber-900' => $application->status?->key === 'pending',
-                                'bg-emerald-100 text-emerald-900' => $application->status?->key === 'approved',
-                                'bg-rose-100 text-rose-900' => $application->status?->key === 'rejected',
-                                'bg-slate-100 text-slate-700' => ! in_array($application->status?->key, ['pending', 'approved', 'rejected'], true),
-                            ])>{{ $application->status?->label ?? 'Unknown status' }}</span>
-                        </div>
-
-                        <dl class="mt-5 grid grid-cols-2 gap-4 border-y border-slate-100 py-4">
-                            <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Requested</dt>
-                                <dd class="mt-1 text-base font-bold text-slate-900">{{ $currency->format($application->requested_amount) }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Submitted</dt>
-                                <dd class="mt-1 text-sm font-medium text-slate-700">{{ $application->created_at?->format('M j, Y') ?? 'Date unavailable' }}</dd>
-                            </div>
-                        </dl>
-
-                        <a href="{{ route('financial-assistance-applications.show', $application) }}"
-                            class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#1F4730] transition group-hover:text-emerald-800">
-                            View application
-                            <x-icon name="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5" />
-                        </a>
-                    </article>
-                @endforeach
+            <div class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[48rem] table-fixed text-left">
+                        <caption class="sr-only">Your financial assistance applications</caption>
+                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <tr>
+                                <th scope="col" class="w-[34%] px-5 py-3 sm:px-6">Application</th>
+                                <th scope="col" class="w-[17%] px-4 py-3">Status</th>
+                                <th scope="col" class="w-[19%] px-4 py-3">Requested amount</th>
+                                <th scope="col" class="w-[16%] px-4 py-3">Submitted</th>
+                                <th scope="col" class="w-[14%] px-5 py-3 text-right sm:px-6">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach ($applications as $application)
+                                <tr class="transition hover:bg-emerald-50/40">
+                                    <td class="px-5 py-4 sm:px-6">
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-800">Application #{{ $application->getKey() }}</p>
+                                        <p class="mt-1 truncate font-semibold text-slate-900">{{ $application->project?->name ?? 'Project unavailable' }}</p>
+                                    </td>
+                                    <td class="px-4 py-4">
+                                        <span @class([
+                                            'inline-flex rounded-full px-3 py-1 text-xs font-semibold',
+                                            'bg-amber-100 text-amber-900' => $application->status?->key === 'pending',
+                                            'bg-emerald-100 text-emerald-900' => $application->status?->key === 'approved',
+                                            'bg-rose-100 text-rose-900' => $application->status?->key === 'rejected',
+                                            'bg-slate-100 text-slate-700' => ! in_array($application->status?->key, ['pending', 'approved', 'rejected'], true),
+                                        ])>{{ $application->status?->label ?? 'Unknown status' }}</span>
+                                    </td>
+                                    <td class="whitespace-nowrap px-4 py-4 text-sm font-semibold text-slate-900">{{ $currency->format($application->requested_amount) }}</td>
+                                    <td class="whitespace-nowrap px-4 py-4 text-sm text-slate-600">{{ $application->created_at?->format('M j, Y') ?? 'Date unavailable' }}</td>
+                                    <td class="px-5 py-4 text-right sm:px-6">
+                                        <a href="{{ route('financial-assistance-applications.show', $application) }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1F4730] hover:text-emerald-800">
+                                            View <x-icon name="arrow-right" class="h-4 w-4" />
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             @if ($applications->hasPages())

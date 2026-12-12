@@ -121,14 +121,12 @@ $applyUrl = $showProjectActions
         ])>
             @if ($showProjectActions)
                 <div class="grid grid-cols-2 gap-2">
-                    <button
-                        type="button"
-                        disabled
-                        title="{{ $donationsOpen ? 'Donation checkout is not configured' : 'Donations are closed' }}"
-                        class="inline-flex min-h-8 items-center justify-center rounded-lg bg-emerald-900 px-2 py-1 text-[11px] font-semibold text-white opacity-70 transition hover:bg-emerald-800 sm:text-xs"
+                    <x-donations.form
+                        :project="$project"
+                        class="min-h-8 w-full rounded-lg px-2 py-1 text-[11px] sm:text-xs"
                     >
                         Donate
-                    </button>
+                    </x-donations.form>
                     @if ($applyUrl)
                         <a
                             href="{{ $applyUrl }}"
