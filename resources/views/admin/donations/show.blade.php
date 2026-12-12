@@ -19,11 +19,6 @@ $paymentStatus = $donation->paymentRecord?->status?->key;
 </div>
 @endif
 
-<div class="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-    <x-icon name="shield" class="mt-0.5 h-5 w-5 shrink-0" />
-    <p><strong>Testing workflow only.</strong> Approving this record changes its status to Received; it does not verify a real-world payment.</p>
-</div>
-
 <div class="space-y-5">
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 p-5 sm:p-6">

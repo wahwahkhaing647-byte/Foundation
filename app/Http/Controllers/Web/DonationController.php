@@ -30,23 +30,23 @@ class DonationController extends Controller
         return view('user.donations.create', compact('project'));
     }
 
-    public function pledge(DonationsRequest $request, Project $project): RedirectResponse
+    public function userStore(DonationsRequest $request, Project $project): RedirectResponse
     {
         $this->authorize('create', Donation::class);
         $project = $this->projects->findPubliclyVisible($project->id);
         abort_unless($project, 404);
 
-        $donation = $this->donations->pledge($request->user(), $project, $request->validated());
+        $donation = $this->donations->store($request->user(), $project, $request->validated());
 
-        return redirect()->route('donations.mine')->with(
-            'status',
-            $donation->paymentRecord?->method === 'cash'
-                ? 'Donation submitted and awaiting cash review (testing workflow only).'
-                : 'Donation and payment details submitted for admin review (testing workflow only).'
-        );
+        $messageKey = $donation->paymentRecord?->method === 'cash'
+            ? 'DONATION_CASH_SUBMITTED'
+            : 'DONATION_SUBMITTED';
+
+        return redirect()->route('donations.mine')
+            ->with('status', $this->donationMessage($messageKey));
     }
 
-    public function mine(Request $request): View
+    public function userDonationHistory(Request $request): View
     {
         $this->authorize('viewAny', Donation::class);
 
@@ -55,7 +55,7 @@ class DonationController extends Controller
         ]);
     }
 
-    public function resubmitPage(Donation $donation): View
+    public function userResubmitPage(Donation $donation): View
     {
         $this->authorize('resubmit', $donation);
         $donation = $this->donations->findForReview($donation->id);
@@ -63,22 +63,13 @@ class DonationController extends Controller
         return view('user.donations.resubmit', compact('donation'));
     }
 
-    public function resubmit(DonationsRequest $request, Donation $donation): RedirectResponse
+    public function userResubmit(DonationsRequest $request, Donation $donation): RedirectResponse
     {
         $this->authorize('resubmit', $donation);
         $this->donations->resubmit($donation, $request->validated());
 
         return redirect()->route('donations.mine')
-            ->with('status', 'Donation resubmitted for admin review (testing workflow only).');
-    }
-
-    public function show($id): View
-    {
-        $donationId = request()->route('id') ?? $id;
-        $donation = $this->donations->findForReview((int) $donationId);
-        $this->authorize('view', $donation);
-
-        return view('admin.donations.show', ['data' => $donation]);
+            ->with('status', $this->donationMessage('DONATION_RESUBMITTED'));
     }
 
     public function approve(DonationReviewRequest $request, string $roleSlug, string $donation): RedirectResponse
@@ -89,7 +80,7 @@ class DonationController extends Controller
             $request->validated('review_note')
         );
 
-        return back()->with('status', 'Donation approved and marked received (testing workflow only).');
+        return back()->with('status', $this->donationMessage('DONATION_APPROVED'));
     }
 
     public function reject(DonationReviewRequest $request, string $roleSlug, string $donation): RedirectResponse
@@ -100,7 +91,7 @@ class DonationController extends Controller
             $request->validated('review_note')
         );
 
-        return back()->with('status', 'Donation rejected. The donor can update and resubmit it.');
+        return back()->with('status', $this->donationMessage('DONATION_REJECTED'));
     }
 
     public function confirm(string $roleSlug, string $donation): RedirectResponse
@@ -108,6 +99,11 @@ class DonationController extends Controller
         $this->authorize('manage', Donation::class);
         $this->donations->confirm($this->donations->findById((int) $donation), request()->user());
 
-        return back()->with('status', 'Donation approved and marked received (testing workflow only).');
+        return back()->with('status', $this->donationMessage('DONATION_APPROVED'));
+    }
+
+    private function donationMessage(string $key): string
+    {
+        return $this->customMessages->getMessage($this->customVariables->get($key));
     }
 }

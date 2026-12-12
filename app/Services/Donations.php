@@ -3,7 +3,6 @@ namespace App\Services;
 
 use App\Contracts\DonationInterface;
 use App\Contracts\DonationPaymentInterface;
-use App\Contracts\DonationReviewInterface;
 use App\Models\Donation;
 use App\Models\DonationPayment;
 use App\Models\DonationReview;
@@ -21,8 +20,7 @@ class Donations extends Common
 {
     public function __construct(
         private readonly DonationInterface $donations,
-        private readonly DonationPaymentInterface $payments,
-        private readonly DonationReviewInterface $reviews
+        private readonly DonationPaymentInterface $payments
     ) {
         parent::__construct($donations);
     }
@@ -30,11 +28,6 @@ class Donations extends Common
     public function search(array $filters): LengthAwarePaginator
     {
         return $this->donations->search($filters);
-    }
-
-    public function allByRole(?string $role = null): LengthAwarePaginator
-    {
-        return $this->donations->search([]);
     }
 
     public function forUser(User $user): LengthAwarePaginator
@@ -47,7 +40,12 @@ class Donations extends Common
         return $this->donations->findForReview($id);
     }
 
-    public function pledge(User $user, Project $project, array $data): Donation
+    public function findById(int $id): Donation
+    {
+        return $this->donations->findForReview($id);
+    }
+
+    public function store(User $user, Project $project, array $data): Donation
     {
         abort_unless($project->isDonationOpen(), 403, 'Donations are closed for this project.');
 
@@ -160,8 +158,7 @@ class Donations extends Common
                 ]);
             }
 
-            $this->reviews->create([
-                'donation_id' => $donationId,
+            $donation->reviews()->create([
                 'reviewed_by' => $reviewer->id,
                 'decision' => $decision,
                 'review_note' => $note,

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\AdminDashboardAccess;
 use Database\Seeders\MasterDataCategorySeeder;
 use Database\Seeders\MasterDataItemSeeder;
+use Database\Seeders\MessageSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -731,6 +732,7 @@ class ProjectManagementTest extends TestCase
     public function test_donation_review_rejection_resubmission_and_cash_collection_are_recorded(): void
     {
         Storage::fake('private');
+        $this->seed(MessageSeeder::class);
 
         [$admin, $roleSlug] = $this->projectManager();
         $admin->givePermissionTo(Permission::query()->firstOrCreate([
@@ -826,7 +828,9 @@ class ProjectManagementTest extends TestCase
             ->assertSee('href="' . route('role.donations.index', ['roleSlug' => $roleSlug]) . '"', false)
             ->assertSee('KP-TEST-123')
             ->assertSee('Payment screenshots')
-            ->assertSee('Testing workflow only');
+            ->assertDontSee('Testing workflow only')
+            ->assertSee('Approve and mark received')
+            ->assertSee('Reject and return to donor');
 
         $this->from($detailUrl)
             ->patch(route('role.donations.reject', [
@@ -923,7 +927,9 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Review history')
             ->assertSee($rejectionNote)
             ->assertSee($approvalNote)
-            ->assertSee('Received');
+            ->assertSee('Received')
+            ->assertDontSee('Approve and mark received')
+            ->assertDontSee('Reject and return to donor');
 
         $this->actingAs($donor)
             ->post(route('donations.pledge', $project), [

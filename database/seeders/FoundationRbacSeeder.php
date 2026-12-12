@@ -129,8 +129,10 @@ class FoundationRbacSeeder extends Seeder
                     'review assistance applications',
 
                     'view donations',
+                    'manage donations',
 
                     'view payments',
+                    'verify payments',
 
                     'view funds',
 
@@ -210,8 +212,8 @@ class FoundationRbacSeeder extends Seeder
                     ['email' => $email],
                     [
                         'first_name' => $firstName,
-                        'last_name' => $lastName,
-                        'password' => Hash::make(LocalRbacSeeder::PASSWORD),
+                        'last_name'  => $lastName,
+                        'password'   => Hash::make(LocalRbacSeeder::PASSWORD),
                     ]
                 );
 

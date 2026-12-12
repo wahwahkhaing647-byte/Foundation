@@ -2,7 +2,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -21,26 +20,6 @@ return new class extends Migration
 
             $table->index(['method', 'status']);
         });
-
-        $categoryId = DB::table('master_data_categories')
-            ->where('key', 'payment-status')
-            ->value('id');
-
-        if ($categoryId) {
-            $timestamp = now();
-
-            DB::table('master_data_items')->updateOrInsert(
-                ['master_data_category_id' => $categoryId, 'key' => 'received'],
-                [
-                    'value' => 'Received',
-                    'label' => 'Received',
-                    'sort_order' => 4,
-                    'is_active' => true,
-                    'created_at' => $timestamp,
-                    'updated_at' => $timestamp,
-                ]
-            );
-        }
     }
 
     public function down(): void

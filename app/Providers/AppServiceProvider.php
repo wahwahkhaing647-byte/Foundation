@@ -7,7 +7,6 @@ use App\Contracts\CommonTableInterface;
 use App\Contracts\FinancialAssistanceApplicationInterface;
 use App\Contracts\DonationInterface;
 use App\Contracts\DonationPaymentInterface;
-use App\Contracts\DonationReviewInterface;
 use App\Contracts\MasterDataCategoryInterface;
 use App\Contracts\MasterDataItemInterface;
 use App\Contracts\MediaInterface;
@@ -25,7 +24,6 @@ use App\Repositories\CommonTableRepository;
 use App\Repositories\FinancialAssistanceApplicationRepository;
 use App\Repositories\DonationRepository;
 use App\Repositories\DonationPaymentRepository;
-use App\Repositories\DonationReviewRepository;
 use App\Repositories\MasterDataCategoryRepository;
 use App\Repositories\MasterDataItemRepository;
 use App\Repositories\MediaRepository;
@@ -51,7 +49,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FinancialAssistanceApplicationInterface::class, FinancialAssistanceApplicationRepository::class);
         $this->app->bind(DonationInterface::class, DonationRepository::class);
         $this->app->bind(DonationPaymentInterface::class, DonationPaymentRepository::class);
-        $this->app->bind(DonationReviewInterface::class, DonationReviewRepository::class);
         $this->app->bind(roleInterface::class, roleRepository::class);
         $this->app->bind(
             RoleAssignmentInterface::class,

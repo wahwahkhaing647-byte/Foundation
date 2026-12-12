@@ -43,12 +43,12 @@ Route::get('/projects/{id}', [ProjectController::class, 'show'])
 Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/donate', [DonationController::class, 'create'])
         ->whereNumber('project')->name('donations.create');
-    Route::post('/projects/{project}/donate', [DonationController::class, 'pledge'])
+    Route::post('/projects/{project}/donate', [DonationController::class, 'userStore'])
         ->whereNumber('project')->name('donations.pledge');
-    Route::get('/my-donations', [DonationController::class, 'mine'])->name('donations.mine');
-    Route::get('/my-donations/{donation}/resubmit', [DonationController::class, 'resubmitPage'])
+    Route::get('/my-donations', [DonationController::class, 'userDonationHistory'])->name('donations.mine');
+    Route::get('/my-donations/{donation}/resubmit', [DonationController::class, 'userResubmitPage'])
         ->whereNumber('donation')->name('donations.resubmit.create');
-    Route::post('/my-donations/{donation}/resubmit', [DonationController::class, 'resubmit'])
+    Route::post('/my-donations/{donation}/resubmit', [DonationController::class, 'userResubmit'])
         ->whereNumber('donation')->name('donations.resubmit');
 
     Route::get('/projects/{project}/financial-assistance/apply', [FinancialAssistanceApplicationController::class, 'createPage'])
