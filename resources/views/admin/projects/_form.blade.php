@@ -74,7 +74,7 @@ $currentImage = isset($project)
                     <x-crud.field name="name" label="Project name" :value="$project->name ?? ''"
                         placeholder="Enter a concise project name" :is-required="true" x-bind:required="step === 1"
                         maxlength="200" />
-                    <x-crud.field name="target_fund_amount" label="Target fund amount ({{ $currency->code() }})"
+                    <x-crud.field name="target_fund_amount" label="Fundraising goal amount ({{ $currency->code() }})"
                         type="number" :value="$project->target_fund_amount ?? '1000'" placeholder="1000"
                         :is-required="true" x-bind:required="step === 1" min="1000" step="1000" />
                     <x-crud.field name="description" label="Description" type="textarea"

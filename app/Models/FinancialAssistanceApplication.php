@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,18 +26,24 @@ class FinancialAssistanceApplication extends BaseModel
         'payment_account_number',
         'collection_date',
         'collection_instructions',
+        'disbursed_at',
+        'disbursed_by',
+        'received_at',
     ];
 
     protected $casts = [
-        'project_id'          => 'integer',
-        'user_id'             => 'integer',
-        'status_id'           => 'integer',
-        'requested_amount'    => 'decimal:2',
-        'approved_amount'     => 'decimal:2',
+        'project_id' => 'integer',
+        'user_id' => 'integer',
+        'status_id' => 'integer',
+        'requested_amount' => 'decimal:2',
+        'approved_amount' => 'decimal:2',
         'family_member_count' => 'integer',
-        'reviewed_by'         => 'integer',
-        'reviewed_at'         => 'datetime',
-        'collection_date'     => 'date',
+        'reviewed_by' => 'integer',
+        'reviewed_at' => 'datetime',
+        'disbursed_at' => 'datetime',
+        'disbursed_by' => 'integer',
+        'received_at' => 'datetime',
+        'collection_date' => 'date',
         'payment_account_number' => 'encrypted',
     ];
 
@@ -58,6 +65,11 @@ class FinancialAssistanceApplication extends BaseModel
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function disburser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disbursed_by');
     }
 
     public function media(): MorphMany

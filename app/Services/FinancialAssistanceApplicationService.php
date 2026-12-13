@@ -23,7 +23,8 @@ class FinancialAssistanceApplicationService extends Common
     public function __construct(
         FinancialAssistanceApplicationInterface $repository,
         private readonly Projects $projects,
-        private readonly CurrencyService $currency
+        private readonly CurrencyService $currency,
+        private readonly ProjectFundTotals $fundTotals
     ) {
         parent::__construct($repository);
         $this->applicationRepository = $repository;
@@ -227,7 +228,51 @@ class FinancialAssistanceApplicationService extends Common
         ?string $note = null,
         ?float $approvedAmount = null
     ): FinancialAssistanceApplication {
-        return $this->review($id, $reviewer, 'approved', $note, $approvedAmount);
+        if ($approvedAmount === null) {
+            throw ValidationException::withMessages([
+                'approved_amount' => 'An approved amount is required.',
+            ]);
+        }
+
+        $application = $this->applicationRepository->findById($id);
+        $approvedCents = $this->fundTotals->toCents($approvedAmount);
+
+        return DB::transaction(function () use ($id, $reviewer, $note, $application, $approvedCents) {
+            $project = $this->applicationRepository->lockProject((int) $application->project_id);
+            $lockedApplication = $this->applicationRepository->findForUpdate($id);
+            $lockedApplication->load('status.category');
+
+            if (
+                $lockedApplication->status?->key !== 'pending'
+                || $lockedApplication->status?->category?->key !== 'financial-assistance-application-status'
+            ) {
+                throw ValidationException::withMessages([
+                    'approved_amount' => 'Only pending applications can be approved.',
+                ]);
+            }
+
+            if ($approvedCents > $this->fundTotals->toCents($lockedApplication->requested_amount)) {
+                throw ValidationException::withMessages([
+                    'approved_amount' => 'The approved amount cannot exceed the requested amount.',
+                ]);
+            }
+
+            if ($approvedCents > $this->fundTotals->availableBalanceCents($project)) {
+                throw ValidationException::withMessages([
+                    'approved_amount' => 'The approved amount cannot exceed the project funds currently available.',
+                ]);
+            }
+
+            $this->applicationRepository->update($id, [
+                'status_id' => $this->applicationRepository->statusId('approved'),
+                'approved_amount' => $this->fundTotals->fromCents($approvedCents),
+                'reviewed_by' => $reviewer->getKey(),
+                'reviewed_at' => now(),
+                'review_note' => $note,
+            ]);
+
+            return $this->findById($id);
+        });
     }
 
     public function reject(
@@ -254,6 +299,12 @@ class FinancialAssistanceApplicationService extends Common
                 ]);
             }
 
+            if ($application->disbursed_at !== null) {
+                throw ValidationException::withMessages([
+                    'payment_method' => 'Payment details cannot be changed after the administrator has paid.',
+                ]);
+            }
+
             $this->update($id, [
                 'payment_method' => $data['payment_method'],
                 'payment_provider' => $data['payment_provider'] ?? null,
@@ -265,6 +316,76 @@ class FinancialAssistanceApplicationService extends Common
             ]);
 
             return $this->findById($id);
+        });
+    }
+
+    public function markPaid(FinancialAssistanceApplication $application, User $reviewer): void
+    {
+        DB::transaction(function () use ($application, $reviewer): void {
+            $this->applicationRepository->lockProject((int) $application->project_id);
+            $lockedApplication = $this->applicationRepository->findForUpdate(
+                (int) $application->getKey()
+            );
+            $lockedApplication->load('status.category');
+
+            if (
+                $lockedApplication->status?->key !== 'approved'
+                || $lockedApplication->status?->category?->key !== 'financial-assistance-application-status'
+            ) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Only approved applications can be marked as paid.',
+                ]);
+            }
+
+            if ($lockedApplication->disbursed_at !== null) {
+                throw ValidationException::withMessages([
+                    'payment' => 'This application has already been marked as paid.',
+                ]);
+            }
+
+            if (! $this->hasPaymentDetails($lockedApplication)) {
+                throw ValidationException::withMessages([
+                    'payment' => 'The applicant must choose and submit a payment method before payment.',
+                ]);
+            }
+
+            $this->applicationRepository->update((int) $application->getKey(), [
+                'disbursed_at' => now(),
+                'disbursed_by' => $reviewer->getKey(),
+            ]);
+        });
+    }
+
+    public function confirmReceipt(FinancialAssistanceApplication $application, User $user): void
+    {
+        abort_unless($application->isOwnedBy($user), 403);
+
+        DB::transaction(function () use ($application): void {
+            $this->applicationRepository->lockProject((int) $application->project_id);
+            $lockedApplication = $this->applicationRepository->findForUpdate(
+                (int) $application->getKey()
+            );
+            $lockedApplication->load('status.category');
+
+            if (
+                $lockedApplication->status?->key !== 'approved'
+                || $lockedApplication->status?->category?->key !== 'financial-assistance-application-status'
+                || $lockedApplication->disbursed_at === null
+            ) {
+                throw ValidationException::withMessages([
+                    'receipt' => 'You can confirm receipt after the administrator records payment.',
+                ]);
+            }
+
+            if ($lockedApplication->received_at !== null) {
+                throw ValidationException::withMessages([
+                    'receipt' => 'Receipt has already been confirmed for this application.',
+                ]);
+            }
+
+            $this->applicationRepository->update((int) $application->getKey(), [
+                'received_at' => now(),
+            ]);
         });
     }
 
@@ -284,10 +405,9 @@ class FinancialAssistanceApplicationService extends Common
         int $id,
         User $reviewer,
         string $status,
-        ?string $note,
-        ?float $approvedAmount = null
+        ?string $note
     ): FinancialAssistanceApplication {
-        return DB::transaction(function () use ($id, $reviewer, $status, $note, $approvedAmount) {
+        return DB::transaction(function () use ($id, $reviewer, $status, $note) {
             $application = $this->applicationRepository->findForUpdate($id);
 
             $this->ensurePending($application);
@@ -298,10 +418,6 @@ class FinancialAssistanceApplicationService extends Common
                 'reviewed_at' => now(),
                 'review_note' => $note,
             ];
-
-            if ($status === 'approved') {
-                $reviewData['approved_amount'] = $approvedAmount;
-            }
 
             $this->applicationRepository->update($id, $reviewData);
 
@@ -316,6 +432,18 @@ class FinancialAssistanceApplicationService extends Common
                 'application' => 'Only pending applications can be updated or reviewed.',
             ]);
         }
+    }
+
+    private function hasPaymentDetails(FinancialAssistanceApplication $application): bool
+    {
+        if ($application->payment_method === 'transfer') {
+            return filled($application->payment_provider)
+                && filled($application->payment_account_holder)
+                && filled($application->payment_account_number);
+        }
+
+        return $application->payment_method === 'collection'
+            && filled($application->contact_phone);
     }
 
     private function deleteStoredFiles(array $paths): void

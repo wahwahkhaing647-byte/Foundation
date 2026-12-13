@@ -111,11 +111,6 @@ $coverDataUri = $cover?->inlineDataUri();
                 <dd class="text-xs text-slate-500">ID {{ $project->created_by }}</dd>
             </div>
             <div class="border-b border-slate-100 py-2.5">
-                <dt class="text-xs font-medium text-slate-500">Target fund</dt>
-                <dd class="mt-1 text-sm font-bold text-emerald-800">{{ $currency->format($project->target_fund_amount)
-                    }}</dd>
-            </div>
-            <div class="border-b border-slate-100 py-2.5">
                 <dt class="text-xs font-medium text-slate-500">Project status</dt>
                 <dd class="mt-1 flex flex-wrap items-center gap-2">
                     <span @class([ 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold'
@@ -150,6 +145,10 @@ $coverDataUri = $cover?->inlineDataUri();
             </div>
         </dl>
     </section>
+</div>
+
+<div class="mt-4">
+    <x-project-fund-summary :project="$project" :admin="true" />
 </div>
 
 <section class="surface-card mt-4 p-4 sm:p-5" aria-label="Project description">

@@ -4,6 +4,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AddressLocationController;
+use App\Http\Controllers\Web\AssistancePayoutController;
 use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DonationController;
@@ -100,15 +101,23 @@ Route::middleware('auth')->group(function () {
                 ->defaults('blade_view', 'user.financial-assistance-applications.edit')
                 ->name('edit');
             Route::put('/{id}', 'update')->name('update');
-            Route::post('/{id}/payment-selection', 'savePaymentSelection')->name('payment-selection');
+            Route::post('/{id}/payment-selection', [AssistancePayoutController::class, 'savePaymentSelection'])
+                ->name('payment-selection');
+            Route::patch('/{application}/confirm-receipt', [AssistancePayoutController::class, 'confirmReceipt'])
+                ->middleware('can:view,application')
+                ->name('confirm-receipt');
             Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                 ->name('documents.download');
             Route::patch('/{application}/approve', 'approve')->name('approve');
             Route::patch('/{application}/reject', 'reject')->name('reject');
+            Route::patch('/{application}/mark-paid', [AssistancePayoutController::class, 'markPaid'])
+                ->middleware('can:review,application')
+                ->name('mark-paid');
             Route::get('/{id}', 'show')
                 ->defaults('blade_view', 'user.financial-assistance-applications.show')
                 ->name('show');
         });
+
 });
 Route::get('/user', PublicHomeController::class)
     ->middleware(['auth', 'verified'])
@@ -311,8 +320,11 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->name('review.show');
                 Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                     ->name('documents.download');
-                Route::patch('/{application}/approve', 'approve')->name('approve');
+                Route::patch('/{application}/approve', 'approveForRole')->name('approve');
                 Route::patch('/{application}/reject', 'reject')->name('reject');
+                Route::patch('/{application}/mark-paid', [AssistancePayoutController::class, 'markPaidForRole'])
+                    ->middleware('can:review,application')
+                    ->name('mark-paid');
                 Route::get('/{id}', 'show')
                     ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                     ->name('show');

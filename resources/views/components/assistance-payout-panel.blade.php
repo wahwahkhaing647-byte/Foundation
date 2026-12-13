@@ -1,0 +1,92 @@
+<section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+    <div>
+        <h2 class="text-base font-bold text-slate-900">Payment and receipt</h2>
+        <p class="mt-1 text-sm text-slate-500">
+            The approved amount is deducted from the fund when the administrator marks it as paid. Receipt confirmation records delivery only.
+        </p>
+    </div>
+
+    @if (! $application->payment_method)
+        <p class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Waiting for the applicant to choose a payment method.
+        </p>
+    @else
+        <dl class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl bg-slate-50 p-4">
+                <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Payment method</dt>
+                <dd class="mt-1 font-semibold text-slate-900">
+                    {{ $application->payment_method === 'transfer' ? 'Online transfer' : 'In-person collection' }}
+                </dd>
+                @if ($application->payment_method === 'transfer')
+                    <p class="mt-1 text-sm text-slate-600">{{ $application->payment_provider }}</p>
+                    <p class="text-sm text-slate-600">{{ $application->payment_account_holder }}</p>
+                    <p class="break-all text-sm text-slate-600">{{ $application->payment_account_number }}</p>
+                @else
+                    <p class="mt-1 text-sm text-slate-600">{{ $application->contact_phone }}</p>
+                    @if ($application->collection_date)
+                        <p class="text-sm text-slate-600">Preferred date: {{ $application->collection_date->format('M j, Y') }}</p>
+                    @endif
+                    @if ($application->collection_instructions)
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-600">{{ $application->collection_instructions }}</p>
+                    @endif
+                @endif
+            </div>
+            <div class="rounded-xl bg-emerald-50 p-4">
+                <dt class="text-xs font-semibold uppercase tracking-wide text-emerald-900/70">Approved amount</dt>
+                <dd class="mt-1 text-lg font-bold text-emerald-950">{{ $currency->format($application->approved_amount) }}</dd>
+                @if ($application->disbursed_at)
+                    <p class="mt-1 text-sm text-emerald-900">
+                        Paid {{ $application->disbursed_at->format('M j, Y g:i A') }}
+                        @if ($application->disburser)
+                            by {{ $application->disburser->name }}
+                        @endif
+                    </p>
+                @else
+                    <p class="mt-1 text-xs text-emerald-900/70">Not yet paid by the administrator</p>
+                @endif
+                @if ($application->received_at)
+                    <p class="mt-1 text-sm font-semibold text-emerald-900">
+                        Applicant confirmed receipt {{ $application->received_at->format('M j, Y g:i A') }}
+                    </p>
+                @elseif ($application->disbursed_at)
+                    <p class="mt-1 text-sm text-amber-800">Waiting for the applicant to confirm receipt.</p>
+                @endif
+            </div>
+        </dl>
+    @endif
+
+    @if ($admin && $application->payment_method && ! $application->disbursed_at)
+        <form method="POST" action="{{ route(
+            $routePrefix.'financial-assistance-applications.mark-paid',
+            $routeParameters + ['application' => $application]
+        ) }}">
+            @csrf
+            @method('PATCH')
+            @error('payment')<p class="mb-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+            <button type="submit"
+                class="inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                Mark as paid
+            </button>
+        </form>
+    @elseif (! $admin && $application->disbursed_at && ! $application->received_at)
+        <form method="POST" action="{{ route(
+            'financial-assistance-applications.confirm-receipt',
+            ['application' => $application]
+        ) }}">
+            @csrf
+            @method('PATCH')
+            @error('receipt')<p class="mb-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+            <p class="mb-3 text-sm text-slate-600">
+                Confirm only after you have received the full approved amount.
+            </p>
+            <button type="submit"
+                class="inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                I have received the full amount
+            </button>
+        </form>
+    @elseif (! $admin && $application->received_at)
+        <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+            Receipt confirmed on {{ $application->received_at->format('M j, Y g:i A') }}.
+        </p>
+    @endif
+</section>

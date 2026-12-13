@@ -17,7 +17,10 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
 
     protected function action(): string
     {
-        return $this->route()->getActionMethod();
+        return match ($this->route()->getActionMethod()) {
+            'approveForRole' => 'approve',
+            default => $this->route()->getActionMethod(),
+        };
     }
 
     public function authorize(): bool
@@ -48,19 +51,13 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
     public function rules(): array
     {
         if ($this->action() === 'approve') {
-            $application = $this->route('application');
-
-            if (! $application instanceof FinancialAssistanceApplication && is_numeric($application)) {
-                $application = FinancialAssistanceApplication::query()->find($application);
-            }
-
             return [
-                'approved_amount' => array_filter([
+                'approved_amount' => [
                     'required',
                     'numeric',
+                    'decimal:0,2',
                     'gt:0',
-                    $application ? 'lte:'.$application->requested_amount : null,
-                ]),
+                ],
                 'review_note' => ['nullable', 'string', 'max:2000'],
             ];
         }

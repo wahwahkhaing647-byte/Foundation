@@ -8,6 +8,7 @@ use App\Models\MasterDataItem;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class FinancialAssistanceApplicationRepository extends BaseRepository implements FinancialAssistanceApplicationInterface
@@ -98,5 +99,41 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
                 $query->where('key', 'financial-assistance-application-status')
             )
             ->exists();
+    }
+
+    public function approvedAmountForProject(int $projectId): int|float|string
+    {
+        return $this->sumForProjectByStatus($projectId, 'approved', 'approved_amount');
+    }
+
+    public function paidApprovedAmountForProject(int $projectId): int|float|string
+    {
+        return $this->sumForProjectByStatus($projectId, 'approved', 'approved_amount', true);
+    }
+
+    public function pendingRequestedAmountForProject(int $projectId): int|float|string
+    {
+        return $this->sumForProjectByStatus($projectId, 'pending', 'requested_amount');
+    }
+
+    private function sumForProjectByStatus(
+        int $projectId,
+        string $status,
+        string $amountColumn,
+        bool $paidOnly = false
+    ): int|float|string {
+        $query = $this->model->newQuery()
+            ->where('project_id', $projectId)
+            ->whereNotNull($amountColumn)
+            ->whereHas('status', static fn (Builder $query) => $query
+                ->where('key', $status)
+                ->whereHas('category', static fn (Builder $category) => $category
+                    ->where('key', 'financial-assistance-application-status')));
+
+        if ($paidOnly) {
+            $query->whereNotNull('disbursed_at');
+        }
+
+        return $query->sum($amountColumn);
     }
 }

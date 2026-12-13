@@ -59,6 +59,20 @@ class FinancialAssistanceApplicationController extends Controller
     public function approve(
         FinancialAssistanceApplicationServiceRequest $request
     ): RedirectResponse {
+        return $this->approveApplication($request);
+    }
+
+    public function approveForRole(
+        FinancialAssistanceApplicationServiceRequest $request,
+        string $roleSlug
+    ): RedirectResponse {
+        return $this->approveApplication($request, $roleSlug);
+    }
+
+    private function approveApplication(
+        FinancialAssistanceApplicationServiceRequest $request,
+        ?string $roleSlug = null
+    ): RedirectResponse {
         $application = $this->service->approve(
             (int) $request->route('application'),
             $request->user(),
@@ -66,7 +80,7 @@ class FinancialAssistanceApplicationController extends Controller
             (float) $request->validated('approved_amount')
         );
 
-        return $this->redirectToApplication($application);
+        return $this->redirectToReviewApplication($application, $roleSlug);
     }
 
     public function reject(
@@ -133,6 +147,23 @@ class FinancialAssistanceApplicationController extends Controller
                 'success',
                 $this->successMessage('UD_SUCC')
             );
+    }
+
+    private function redirectToReviewApplication(
+        FinancialAssistanceApplication $application,
+        ?string $roleSlug = null
+    ): RedirectResponse {
+        $roleSlug ??= request()->route('roleSlug');
+        $routeName = $roleSlug
+            ? 'role.financial-assistance-applications.review.show'
+            : 'financial-assistance-applications.review.show';
+        $parameters = $roleSlug
+            ? ['roleSlug' => $roleSlug, 'id' => $application->getKey()]
+            : ['id' => $application->getKey()];
+
+        return redirect()
+            ->route($routeName, $parameters)
+            ->with('success', 'Application approved. The amount is reserved until payment is marked as paid.');
     }
 
     private function successMessage(string $key): string

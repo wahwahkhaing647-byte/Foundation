@@ -60,11 +60,6 @@ $applyUrl = auth()->guest()
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Target fund</dt>
-                        <dd class="mt-1 text-sm font-semibold text-slate-900">{{
-                            app(\App\Services\CurrencyService::class)->format($data->target_fund_amount) }}</dd>
-                    </div>
-                    <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Project dates</dt>
                         <dd class="mt-1 text-sm text-slate-700">
                             {{ $data->start_date?->format('M j, Y') ?? 'Not set' }}
@@ -93,6 +88,10 @@ $applyUrl = auth()->guest()
                         </dd>
                     </div>
                 </dl>
+
+                <div class="mt-7">
+                    <x-project-fund-summary :project="$data" />
+                </div>
 
                 <div class="mt-8 flex flex-wrap gap-3 border-t border-slate-200 pt-6">
                     <x-donations.form

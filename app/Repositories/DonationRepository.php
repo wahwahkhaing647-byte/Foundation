@@ -89,4 +89,24 @@ class DonationRepository extends BaseRepository implements DonationInterface
             ->value('id')
             ?? throw new ModelNotFoundException("Donation status [{$key}] not found.");
     }
+
+    public function receivedAmountForProject(int $projectId): int|float|string
+    {
+        return $this->amountForProjectByStatus($projectId, 'received');
+    }
+
+    public function pendingAmountForProject(int $projectId): int|float|string
+    {
+        return $this->amountForProjectByStatus($projectId, 'pending');
+    }
+
+    private function amountForProjectByStatus(int $projectId, string $status): int|float|string
+    {
+        return $this->model->newQuery()
+            ->where('project_id', $projectId)
+            ->whereHas('status', static fn ($query) => $query
+                ->where('key', $status)
+                ->whereHas('category', static fn ($category) => $category->where('key', 'payment-status')))
+            ->sum('amount');
+    }
 }

@@ -117,6 +117,7 @@
                             <div class="mt-4 border-t border-white/15 pt-3">
                                 <p class="text-xs font-bold uppercase tracking-wide text-emerald-100/75">Approved amount</p>
                                 <p class="mt-1 text-xl font-bold">{{ $currency->format($application->approved_amount) }}</p>
+                                <p class="mt-1 text-xs text-emerald-100/75">Allocated once from the project fund</p>
                             </div>
                         @endif
                         <div class="mt-4 border-t border-white/15 pt-3 text-sm text-emerald-50/85">
@@ -131,24 +132,7 @@
                             <p class="mt-1 text-sm text-slate-500">Approve the request or provide a reason for rejection.</p>
                         </div>
 
-                        <form method="POST" action="{{ route(
-                            $applicationRoutePrefix.'financial-assistance-applications.approve',
-                            $applicationRouteParams + ['application' => $application]
-                        ) }}" class="space-y-3">
-                            @csrf
-                            @method('PATCH')
-                            <div>
-                                <label for="approved_amount" class="mb-1.5 block text-sm font-semibold text-slate-700">
-                                    Approved amount <span class="text-rose-600">*</span>
-                                </label>
-                                <input id="approved_amount" name="approved_amount" type="number" min="0.01" max="{{ $application->requested_amount }}" step="0.01" required
-                                    value="{{ old('approved_amount', $application->requested_amount) }}"
-                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-900/10">
-                                <p class="mt-1 text-xs text-slate-500">Cannot exceed the requested amount of {{ $currency->format($application->requested_amount) }}.</p>
-                                @error('approved_amount')<p class="mt-1 text-sm text-rose-600">{{ $message }}</p>@enderror
-                            </div>
-                            <x-primary-button class="w-full justify-center" type="submit">Approve application</x-primary-button>
-                        </form>
+                        <x-assistance-approval-form :application="$application" :currency="$currency" />
 
                         <form method="POST" action="{{ route(
                             $applicationRoutePrefix.'financial-assistance-applications.reject',
@@ -166,6 +150,15 @@
                         </form>
                     </section>
                     @endif
+
+                    @if ($canReview && $application->status?->key === 'approved')
+                        <x-assistance-payout-panel :application="$application" :currency="$currency" :admin="true" />
+                    @endif
+
+                    @if ($canReview && $application->status?->key === 'approved')
+                        <x-assistance-payout-panel :application="$application" :currency="$currency" :admin="true" />
+                    @endif
+
                 </aside>
             </div>
         </div>

@@ -8,6 +8,17 @@
 @php
     $isApproved = $data->status?->key === 'approved';
     $approvedAmount = $data->approved_amount ?? $data->requested_amount;
+    $paymentMethodSelected = filled($data->payment_method);
+    $paymentSent = $data->disbursed_at !== null;
+    $receiptConfirmed = $data->received_at !== null;
+    $steps = [
+        ['Application', 'Completed'],
+        ['Review', 'Approved'],
+        ['Payment method', $paymentMethodSelected ? 'Completed' : 'Current step'],
+        ['Admin payment', $paymentSent ? 'Completed' : ($paymentMethodSelected ? 'Current step' : 'Waiting')],
+        ['Confirm receipt', $receiptConfirmed ? 'Completed' : ($paymentSent ? 'Current step' : 'Waiting')],
+    ];
+    $currentStep = $receiptConfirmed ? count($steps) : ($paymentSent ? 4 : ($paymentMethodSelected ? 3 : 2));
 @endphp
 
 <section class="min-h-[70vh] bg-slate-50 py-6 sm:py-9">
@@ -20,18 +31,18 @@
 
         @if ($isApproved)
             <section class="mb-4 rounded-xl border border-emerald-100 bg-white px-4 py-3 shadow-sm sm:px-6" aria-label="Application progress">
-                <ol class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 sm:gap-2">
-                    @foreach ([['Application', 'Completed'], ['Review', 'Approved'], ['Select payment method', 'Current step'], ['Disbursement', 'Pending']] as [$step, $stepStatus])
+                <ol class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5 sm:gap-2">
+                    @foreach ($steps as $step)
                         <li class="flex min-w-0 items-center gap-2">
                             <span @class([
                                 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-                                'bg-emerald-700 text-white' => $loop->index === 2,
-                                'bg-emerald-100 text-emerald-800' => $loop->index < 2,
-                                'bg-slate-100 text-slate-500' => $loop->index === 3,
-                            ])>{{ $loop->index < 2 ? '✓' : $loop->iteration }}</span>
+                                'bg-emerald-700 text-white' => $loop->index === $currentStep && ! $receiptConfirmed,
+                                'bg-emerald-100 text-emerald-800' => $loop->index < $currentStep,
+                                'bg-slate-100 text-slate-500' => $loop->index > $currentStep,
+                            ])>{{ $loop->index < $currentStep ? '✓' : $loop->iteration }}</span>
                             <span class="min-w-0">
-                                <span @class(['block truncate text-xs font-semibold sm:text-sm', 'text-slate-900' => $loop->index === 2, 'text-slate-700' => $loop->index !== 2])>{{ $step }}</span>
-                                <span class="block text-[10px] text-slate-500 sm:text-xs">{{ $stepStatus }}</span>
+                                <span @class(['block truncate text-xs font-semibold sm:text-sm', 'text-slate-900' => $loop->index === $currentStep && ! $receiptConfirmed, 'text-slate-700' => $loop->index !== $currentStep || $receiptConfirmed])>{{ $step[0] }}</span>
+                                <span class="block text-[10px] text-slate-500 sm:text-xs">{{ $step[1] }}</span>
                             </span>
                         </li>
                     @endforeach
@@ -42,8 +53,26 @@
                 <div class="flex items-center gap-3">
                     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm text-emerald-800">✓</span>
                     <div>
-                        <h1 class="text-sm font-bold text-emerald-950">Your application has been approved!</h1>
-                        <p class="mt-0.5 text-xs text-slate-600">Choose how you would like to receive your assistance.</p>
+                        <h1 class="text-sm font-bold text-emerald-950">
+                            @if ($receiptConfirmed)
+                                Receipt confirmed
+                            @elseif ($paymentSent)
+                                Your payment has been sent
+                            @else
+                                Your application has been approved!
+                            @endif
+                        </h1>
+                        <p class="mt-0.5 text-xs text-slate-600">
+                            @if ($receiptConfirmed)
+                                Thank you for confirming receipt of the full approved amount.
+                            @elseif ($paymentSent)
+                                Please confirm receipt after you receive the full approved amount.
+                            @elseif ($paymentMethodSelected)
+                                Your payment method is saved. The administrator will process the payment.
+                            @else
+                                Choose how you would like to receive the full approved amount.
+                            @endif
+                        </p>
                     </div>
                 </div>
                 <dl class="flex gap-5 text-xs sm:gap-8">
@@ -58,6 +87,14 @@
                 </dl>
             </section>
 
+            @if ($paymentSent)
+                <x-assistance-payout-panel :application="$data" :currency="$currency" />
+            @else
+            @if ($paymentMethodSelected)
+                <p class="mb-3 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                    Your payment details are saved. You may update them until the administrator marks the amount as paid.
+                </p>
+            @endif
             <form method="POST" action="{{ route('financial-assistance-applications.payment-selection', $data) }}" class="space-y-4">
                 @csrf
                 @if ($errors->any())
@@ -136,9 +173,10 @@
             <p class="mt-3 rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">You can change your payment method before the disbursement process begins.</p>
             <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <a href="{{ route('financial-assistance-applications.index') }}" class="inline-flex min-h-9 items-center gap-2 rounded-full border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">← Back</a>
-                <button type="submit" class="inline-flex min-h-9 items-center gap-2 rounded-full bg-emerald-800 px-4 text-xs font-semibold text-white hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2">✓ Submit Selection</button>
+                <button type="submit" class="inline-flex min-h-9 items-center gap-2 rounded-full bg-emerald-800 px-4 text-xs font-semibold text-white hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2">✓ Save Payment Method</button>
             </div>
             </form>
+            @endif
         @else
             <header class="flex flex-wrap items-start justify-between gap-4">
                 <div>

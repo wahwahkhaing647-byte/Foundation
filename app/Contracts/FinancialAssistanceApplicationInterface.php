@@ -24,4 +24,10 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
     public function statusId(string $key): int;
 
     public function isPending(FinancialAssistanceApplication $application): bool;
+
+    public function approvedAmountForProject(int $projectId): int|float|string;
+
+    public function paidApprovedAmountForProject(int $projectId): int|float|string;
+
+    public function pendingRequestedAmountForProject(int $projectId): int|float|string;
 }
