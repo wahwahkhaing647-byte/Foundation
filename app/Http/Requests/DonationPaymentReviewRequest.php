@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Donation;
 use Illuminate\Foundation\Http\FormRequest;
 
-class DonationReviewRequest extends FormRequest
+class DonationPaymentReviewRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -15,10 +15,10 @@ class DonationReviewRequest extends FormRequest
     public function rules(): array
     {
         return match ($this->route()->getActionMethod()) {
-            'approve' => [
+            'verifyPayment' => [
                 'review_note' => ['nullable', 'string', 'max:2000'],
             ],
-            'reject' => [
+            'rejectPayment' => [
                 'review_note' => ['required', 'string', 'min:5', 'max:2000'],
             ],
             default => [],

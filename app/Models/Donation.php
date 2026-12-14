@@ -56,9 +56,14 @@ class Donation extends BaseModel
         return $this->belongsTo(MasterDataItem::class, 'status_id');
     }
 
-    public function paymentRecord(): HasOne
+    public function payments(): HasMany
     {
-        return $this->hasOne(DonationPayment::class);
+        return $this->hasMany(DonationPayment::class);
+    }
+
+    public function latestPayment(): HasOne
+    {
+        return $this->hasOne(DonationPayment::class)->latestOfMany();
     }
 
     public function reviewer(): BelongsTo

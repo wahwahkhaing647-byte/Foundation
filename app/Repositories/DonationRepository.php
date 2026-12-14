@@ -21,8 +21,7 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'user',
             'project',
             'status',
-            'paymentRecord.status',
-            'paymentRecord.media',
+            'latestPayment.status',
         ]);
 
         if (filled($filters['search'] ?? null)) {
@@ -52,8 +51,10 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'status',
             'reviewer',
             'reviews.reviewer',
-            'paymentRecord.status',
-            'paymentRecord.media',
+            'reviews.payment',
+            'payments.status',
+            'payments.media',
+            'payments.verifier',
         ])
             ->where('user_id', $userId)->latest()->paginate(config('pagination.default'))->withQueryString();
     }
@@ -72,9 +73,10 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'status',
             'reviewer',
             'reviews.reviewer',
-            'paymentRecord.status',
-            'paymentRecord.media',
-            'paymentRecord.verifier',
+            'reviews.payment',
+            'payments.status',
+            'payments.media',
+            'payments.verifier',
         ])->findOrFail($id);
     }
 
@@ -90,23 +92,4 @@ class DonationRepository extends BaseRepository implements DonationInterface
             ?? throw new ModelNotFoundException("Donation status [{$key}] not found.");
     }
 
-    public function receivedAmountForProject(int $projectId): int|float|string
-    {
-        return $this->amountForProjectByStatus($projectId, 'received');
-    }
-
-    public function pendingAmountForProject(int $projectId): int|float|string
-    {
-        return $this->amountForProjectByStatus($projectId, 'pending');
-    }
-
-    private function amountForProjectByStatus(int $projectId, string $status): int|float|string
-    {
-        return $this->model->newQuery()
-            ->where('project_id', $projectId)
-            ->whereHas('status', static fn ($query) => $query
-                ->where('key', $status)
-                ->whereHas('category', static fn ($category) => $category->where('key', 'payment-status')))
-            ->sum('amount');
-    }
 }

@@ -3,56 +3,153 @@
 @section('title', 'Contact Us')
 
 @section('content')
-<div class="min-h-full bg-[#a8cbbf] py-8 text-[#1F4730] sm:py-12">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div>
-            <div class="mb-9">
-                <span class="text-xs font-bold uppercase tracking-[.2em] text-emerald-900">We’re here to help</span>
-                <h1 class="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Contact Us</h1>
-                <p class="mt-3 max-w-2xl text-lg text-emerald-950/75">Have a question about our foundation or projects? We’d be glad to hear from you.</p>
-            </div>
+<div class="min-h-full bg-[#E6F4EE] text-[#173F35]">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
+        <div class="grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
+            <div>
+                <header>
+                    <span class="inline-flex rounded-full bg-[#d3eee3] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#176b53]">
+                        We're Here to Help
+                    </span>
+                    <h1 class="mt-3 text-4xl font-bold tracking-tight text-[#173F35] sm:text-5xl">Contact Us</h1>
+                    {{-- <p class="mt-3 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+                        Have a question about our foundation or projects? We'd be glad to hear from you.
+                    </p> --}}
+                </header>
 
-            <div class="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
-                <section>
-                    <h2 class="mb-4 text-2xl font-bold">Get in Touch</h2>
-                    <div class="space-y-4">
-                        <a href="mailto:{{ config('mail.from.address') }}" class="flex min-h-28 items-center gap-5 rounded-3xl border border-white/80 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
-                            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eaf4ef] text-[#1F4730]"><x-icon name="mail" class="h-7 w-7" /></span>
-                            <span class="min-w-0"><span class="block text-sm text-slate-500">Email Address</span><span class="block break-all text-base font-bold text-[#1F4730] sm:text-lg">{{ config('mail.from.address') }}</span></span>
-                        </a>
-                        <div class="flex min-h-28 items-center gap-5 rounded-3xl border border-white/80 bg-white p-5 shadow-sm sm:p-6">
-                            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eaf4ef] text-[#1F4730]"><x-icon name="heart" class="h-7 w-7" /></span>
-                            <span><span class="block text-sm text-slate-500">Our focus</span><span class="block text-base font-bold text-[#1F4730] sm:text-lg">Community support</span></span>
-                        </div>
-                        <div class="flex min-h-28 items-center gap-5 rounded-3xl border border-white/80 bg-white p-5 shadow-sm sm:p-6">
-                            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eaf4ef] text-[#1F4730]"><x-icon name="folder" class="h-7 w-7" /></span>
-                            <span><span class="block text-sm text-slate-500">Project information</span><a href="{{ route('public.projects.index') }}" class="block text-base font-bold text-[#1F4730] underline decoration-emerald-800/30 underline-offset-4 sm:text-lg">Browse current projects</a></span>
-                        </div>
+                <section aria-labelledby="get-in-touch-title" class="mt-8">
+                    <h2 id="get-in-touch-title" class="text-xl font-bold text-[#173F35] sm:text-2xl">Get in Touch</h2>
+                    <p class="mt-1 text-sm text-slate-600">Our team typically responds within 24 hours.</p>
+
+                    <div class="mt-4 space-y-3">
+                        <article class="flex flex-col gap-4 rounded-xl border border-emerald-900/10 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#176b53]">
+                                    <x-icon name="mail" class="h-5 w-5" />
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-xs text-slate-500">Email Address</p>
+                                    <p class="whitespace-nowrap text-sm font-bold text-[#173F35] sm:text-base">{{ config('mail.from.address') }}</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 pl-14 sm:pl-0">
+                                <button type="button" data-copy-email
+                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#173F35]">
+                                    <x-icon name="copy" class="h-4 w-4" />
+                                    <span data-copy-label>Copy Email</span>
+                                </button>
+                                <a href="mailto:{{ config('mail.from.address') }}"
+                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#e6f4ee] px-3 py-2 text-xs font-semibold text-[#173F35] transition hover:bg-[#d3eee3]">
+                                    Send Email <x-icon name="arrow-up-right" class="h-4 w-4" />
+                                </a>
+                            </div>
+                        </article>
+                        <p id="copy-email-status" class="sr-only" role="status" aria-live="polite"></p>
+
+                        <article class="flex min-h-[76px] flex-col gap-3 rounded-xl border border-emerald-900/10 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                            <div class="flex items-center gap-3">
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#176b53]">
+                                    <x-icon name="users" class="h-5 w-5" />
+                                </span>
+                                <div>
+                                    <p class="text-xs text-slate-500">Our Focus</p>
+                                    <h3 class="font-bold text-[#173F35]">Community Support</h3>
+                                </div>
+                            </div>
+                            <span class="ml-14 inline-flex w-fit rounded-md bg-[#e6f4ee] px-2.5 py-1.5 text-xs font-medium text-[#173F35] sm:ml-0">Education &amp; Family Aid</span>
+                        </article>
+
+                        <article class="flex min-h-[76px] flex-col gap-3 rounded-xl border border-emerald-900/10 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                            <div class="flex items-center gap-3">
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#176b53]">
+                                    <x-icon name="clock-3" class="h-5 w-5" />
+                                </span>
+                                <div>
+                                    <p class="text-xs text-slate-500">Project Information</p>
+                                    <h3 class="font-bold text-[#173F35]">General &amp; Grant Inquiries</h3>
+                                </div>
+                            </div>
+                            <span class="ml-14 inline-flex w-fit rounded-md bg-[#e6f4ee] px-2.5 py-1.5 text-xs font-medium text-[#173F35] sm:ml-0">Mon - Fri, 9:00 AM - 5:00 PM</span>
+                        </article>
                     </div>
                 </section>
 
-                <section class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-                    <h2 class="text-2xl font-bold">Send Us a Message</h2>
-                    <p class="mt-2 text-sm leading-6 text-slate-600">Email our team directly and tell us how we can help.</p>
-                    <form action="mailto:{{ config('mail.from.address') }}" method="post" enctype="text/plain" class="mt-6 space-y-4">
+                <details id="contact-faq" class="group mt-4 rounded-xl border border-emerald-800/20 bg-[#d9efe5] p-4 transition open:bg-white sm:p-5">
+                    <summary class="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#176b53]">
+                            <x-icon name="circle-help" class="h-5 w-5" />
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-bold text-[#173F35]">Frequently Asked Questions</span>
+                            <span class="mt-0.5 block text-xs text-slate-600">Looking for instant answers? Check our FAQ Page <span aria-hidden="true">→</span></span>
+                        </span>
+                        <x-icon name="arrow-right" class="h-4 w-4 shrink-0 text-[#176b53] transition-transform group-open:rotate-90" />
+                    </summary>
+                    <div class="mt-4 space-y-4 border-t border-emerald-900/10 pt-4 text-sm">
                         <div>
-                            <label for="contact-name" class="mb-2 block text-sm font-semibold text-slate-700">Full Name</label>
-                            <input id="contact-name" type="text" autocomplete="name" placeholder="Enter your name" class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15">
+                            <h3 class="font-semibold text-[#173F35]">How can I support a project?</h3>
+                            <p class="mt-1 leading-5 text-slate-600">Browse current <a class="font-semibold text-[#176b53] underline underline-offset-2" href="{{ route('public.projects.index') }}">projects</a> to learn about ways to contribute.</p>
                         </div>
                         <div>
-                            <label for="contact-email" class="mb-2 block text-sm font-semibold text-slate-700">Email Address</label>
-                            <input id="contact-email" type="email" autocomplete="email" placeholder="Enter your email" class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15">
+                            <h3 class="font-semibold text-[#173F35]">How do I ask about a grant?</h3>
+                            <p class="mt-1 leading-5 text-slate-600">Choose “Grant Application” in the message form and our team will follow up.</p>
                         </div>
-                        <div>
-                            <label for="contact-message" class="mb-2 block text-sm font-semibold text-slate-700">Message</label>
-                            <textarea id="contact-message" rows="5" placeholder="Write your message here..." class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15"></textarea>
-                        </div>
-                        <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-5 py-3 text-base font-semibold text-white transition hover:bg-[#163923]">
-                            <x-icon name="mail" class="h-5 w-5" /> Email Our Team
-                        </button>
-                    </form>
-                </section>
+                    </div>
+                </details>
             </div>
+
+            <section aria-labelledby="send-message-title" class="rounded-2xl border border-white/80 bg-white p-5 shadow-lg shadow-emerald-950/5 sm:p-7 lg:p-8">
+                <h2 id="send-message-title" class="text-2xl font-bold tracking-tight text-[#173F35]">Send Us a Message</h2>
+                <p class="mt-1 text-sm leading-6 text-slate-600">Email our team directly and tell us how we can help.</p>
+
+                <div class="mt-4 flex flex-wrap gap-2" aria-label="Choose a message topic">
+                    @foreach (['General Inquiry', 'Donation Support', 'Grant Application', 'Volunteering'] as $topic)
+                        <button type="button" data-contact-topic="{{ $topic }}" aria-pressed="false"
+                            class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-400 hover:bg-[#f1faf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#173F35]">
+                            {{ $topic }}
+                        </button>
+                    @endforeach
+                </div>
+
+                <form action="mailto:{{ config('mail.from.address') }}" method="post" enctype="text/plain"
+                    class="mt-5 space-y-3.5" data-contact-form data-recipient="{{ config('mail.from.address') }}">
+                    <div>
+                        <label for="contact-name" class="mb-1.5 block text-sm font-semibold text-slate-800">Full Name</label>
+                        <input id="contact-name" name="name" type="text" autocomplete="name" required placeholder="Enter your name"
+                            class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
+                    </div>
+                    <div>
+                        <label for="contact-email" class="mb-1.5 block text-sm font-semibold text-slate-800">Email Address</label>
+                        <input id="contact-email" name="email" type="email" autocomplete="email" required placeholder="Enter your email"
+                            class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
+                    </div>
+                    <div>
+                        <label for="contact-subject" class="mb-1.5 block text-sm font-semibold text-slate-800">Subject</label>
+                        <select id="contact-subject" name="subject" required
+                            class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
+                            <option value="" selected disabled>What is this regarding?</option>
+                            @foreach (['General Inquiry', 'Donation Support', 'Grant Application', 'Volunteering'] as $topic)
+                                <option value="{{ $topic }}">{{ $topic }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="contact-message" class="mb-1.5 block text-sm font-semibold text-slate-800">Message</label>
+                        <textarea id="contact-message" name="message" rows="3" required placeholder="Enter your message here..."
+                            class="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15"></textarea>
+                    </div>
+
+                    <div class="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
+                        <button type="submit" data-contact-submit
+                            class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#173F35] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#105946] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#173F35] focus-visible:ring-offset-2">
+                            Send Message <x-icon name="arrow-up-right" class="h-4 w-4" />
+                        </button>
+                        <p class="text-xs leading-5 text-slate-500">By submitting, you agree to our privacy policy.</p>
+                    </div>
+                    <p data-contact-status class="hidden rounded-lg bg-[#e6f4ee] px-3 py-2 text-sm text-[#173F35]" role="status" aria-live="polite"></p>
+                    <a data-contact-fallback class="hidden text-sm font-semibold text-[#176b53] underline underline-offset-2">Open email draft</a>
+                </form>
+            </section>
         </div>
     </div>
 </div>

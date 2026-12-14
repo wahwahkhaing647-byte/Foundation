@@ -60,6 +60,12 @@
 }
 
 @layer components {
+    button[data-contact-topic][aria-pressed="true"] {
+        border-color: #173f35;
+        background-color: #e6f4ee;
+        color: #173f35;
+    }
+
     .sidebar-label {
         @apply mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500;
     }

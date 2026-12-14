@@ -1,7 +1,6 @@
 @extends('layouts.public')
 @section('title', $data->name)
 
-
 @section('content')
 @php
 $donationsOpen = $data->isDonationOpen();
@@ -16,105 +15,191 @@ $applyUrl = auth()->guest()
 ? route('financial-assistance-applications.create', ['project' => $data])
 : null);
 @endphp
+@inject('fundTotals', 'App\Services\ProjectFundTotals')
+@inject('currency', 'App\Services\CurrencyService')
+@php($summary = $fundTotals->summary($data))
 
-<section class="bg-[#f5f8f6] py-10 sm:py-14">
+<section class="bg-[#f5f8f6] py-8 sm:py-10">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <a href="{{ route('public.projects.index') }}"
-            class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-900">
-            <x-icon name="arrow-left" class="h-4 w-4" />
-            All projects
-        </a>
-
-        <article class="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-            @if ($coverDataUri)
-            <img src="{{ $coverDataUri }}" alt="Cover image for {{ $data->name }}"
-                class="max-h-[32rem] w-full bg-emerald-50 object-cover">
-            @else
-            <div class="flex aspect-[16/7] items-center justify-center bg-gradient-to-br from-emerald-100 via-emerald-50 to-teal-100 text-emerald-800"
-                aria-hidden="true">
-                <x-icon name="layers" class="h-16 w-16 opacity-60" />
+        <nav class="mb-6 flex items-center justify-between gap-4" aria-label="Project breadcrumb">
+            <a href="{{ route('public.projects.index') }}"
+                class="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:text-emerald-800">
+                <x-icon name="arrow-left" class="h-4 w-4" />
+                Back to All Projects
+            </a>
+            <div class="hidden items-center gap-2 text-sm sm:flex">
+                <span class="text-slate-500">Projects</span>
+                <span class="text-slate-300">›</span>
+                <span class="font-semibold text-slate-700">{{ $data->category?->name ?? 'Community Support' }}</span>
+                <span class="text-slate-300">›</span>
+                <span class="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-bold text-slate-600">{{ $data->project_code }}</span>
             </div>
-            @endif
+        </nav>
 
-            <div class="p-6 sm:p-10">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900">
-                        {{ $data->category?->name }}
-                    </span>
-                    <span class="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">
-                        {{ $data->status?->label ?? $data->status?->value ?? 'Active' }}
-                    </span>
-                </div>
-
-                <h1 class="mt-5 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                    {{ $data->name }}
-                </h1>
-                <p class="mt-5 whitespace-pre-line text-base leading-7 text-slate-700">
-                    {{ $data->description ?: 'More information about this project will be available soon.' }}
-                </p>
-
-                <dl class="mt-8 grid gap-4 border-t border-slate-200 pt-7 sm:grid-cols-2 lg:grid-cols-3">
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Project code</dt>
-                        <dd class="mt-1 font-mono text-sm font-semibold text-slate-900">{{ $data->project_code }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Project dates</dt>
-                        <dd class="mt-1 text-sm text-slate-700">
-                            {{ $data->start_date?->format('M j, Y') ?? 'Not set' }}
-                            <span class="text-slate-400">to</span>
-                            {{ $data->end_date?->format('M j, Y') ?? 'Not set' }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Donations</dt>
-                        <dd class="mt-1 text-sm font-semibold text-slate-700">
-                            {{ $donationsOpen ? 'Open' : 'Closed' }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Applications</dt>
-                        <dd class="mt-1 text-sm font-semibold text-slate-700">
-                            {{ $applicationsOpen ? 'Open' : 'Closed' }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Application window</dt>
-                        <dd class="mt-1 text-sm text-slate-700">
-                            {{ $data->application_start_date?->format('M j, Y') ?? 'Not set' }}
-                            <span class="text-slate-400">to</span>
-                            {{ $data->application_deadline?->format('M j, Y') ?? 'Not set' }}
-                        </dd>
-                    </div>
-                </dl>
-
-                <div class="mt-7">
-                    <x-project-fund-summary :project="$data" />
-                </div>
-
-                <div class="mt-8 flex flex-wrap gap-3 border-t border-slate-200 pt-6">
-                    <x-donations.form
-                        :project="$data"
-                        class="min-h-11 rounded-xl border border-emerald-800 bg-white px-5 py-3 text-sm text-emerald-900 hover:bg-emerald-50 disabled:hover:bg-white"
-                    >
-                        Donate
-                    </x-donations.form>
-                    @if ($applicationsOpen && $applyUrl)
-                    <a href="{{ $applyUrl }}"
-                        class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
-                        Apply
-                    </a>
+        <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div class="grid lg:grid-cols-2">
+                <div class="relative min-h-[340px] overflow-hidden lg:min-h-[390px]">
+                    @if ($coverDataUri)
+                        <img src="{{ $coverDataUri }}" alt="Cover image for {{ $data->name }}"
+                            class="absolute inset-0 h-full w-full object-cover">
                     @else
-                    <button type="button" disabled
-                        title="{{ $applicationsOpen ? 'Sign in with an account that can submit assistance applications' : 'Applications are closed' }}"
-                        class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-900 px-5 py-3 text-sm font-semibold text-white opacity-50">
-                        Apply
-                    </button>
+                        <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#dceadf] via-[#eef4ef] to-[#bfd8c8] text-emerald-800">
+                            <x-icon name="layers" class="h-20 w-20 opacity-50" />
+                        </div>
                     @endif
+
+                    <div class="absolute left-5 top-5 flex items-center gap-2">
+                        <span class="rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-sm">
+                            {{ $data->category?->name ?? 'Community Support' }}
+                        </span>
+                        <span class="rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm">
+                            <span class="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-200"></span>{{ $donationsOpen ? 'Active' : 'Closed' }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex min-w-0 flex-col justify-center px-6 py-8 sm:px-10 lg:px-12">
+                    <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-emerald-700">
+                        <x-icon name="house" class="h-4 w-4" />
+                        Shelter &amp; Safety Grant
+                    </div>
+                    <h1 class="mt-4 max-w-xl text-3xl font-extrabold leading-[1.08] tracking-tight text-slate-950 sm:text-[40px]">
+                        {{ $data->name }}
+                    </h1>
+                    <p class="mt-5 max-w-xl text-[15px] leading-7 text-slate-600">
+                        {{ $data->description ?: 'Helping families rebuild safe homes after storms and other emergencies, with priority given to households with children and older adults.' }}
+                    </p>
+
+                    <div class="mt-7">
+                        <div class="flex items-end justify-between gap-4 text-xs">
+                            <span class="font-bold text-slate-600">Current Funding Progress</span>
+                            <span class="font-extrabold text-emerald-700">{{ number_format($summary['progress'], 1) }}% Funded</span>
+                        </div>
+                        <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-200">
+                            <div class="h-full rounded-full bg-emerald-600" style="width: {{ $summary['progress'] }}%"></div>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-xs text-slate-600">
+                            <span>Raised: <strong class="text-slate-900">{{ $currency->format($summary['income']) }}</strong></span>
+                            <span>Goal: <strong class="text-slate-900">{{ $currency->format($summary['goal']) }}</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="mt-7 grid grid-cols-2 gap-3">
+                        <x-donations.form
+                            :project="$data"
+                            class="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#176b67] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#125d59]"
+                        >
+                            <x-icon name="heart" class="mr-2 h-4 w-4" />
+                            Donate Now
+                        </x-donations.form>
+                        @if ($applicationsOpen && $applyUrl)
+                            <a href="{{ $applyUrl }}"
+                                class="inline-flex min-h-12 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-3 text-sm font-extrabold text-slate-800 transition hover:bg-emerald-100">
+                                <x-icon name="file-text" class="mr-2 h-4 w-4" />
+                                Apply for Assistance
+                            </a>
+                        @else
+                            <button type="button" disabled
+                                class="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-bold text-slate-400">
+                                <x-icon name="file-text" class="mr-2 h-4 w-4" />
+                                Apply for Assistance
+                            </button>
+                        @endif
+                    </div>
+                    <p class="mt-4 text-center text-[11px] text-slate-400">
+                        100% of verified donations are tracked transparently in the Project Fund ledger below.
+                    </p>
                 </div>
             </div>
+
+            <dl class="grid gap-3 border-t border-slate-200 bg-[#f5f8f6] px-0 py-5"
+                style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+                <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-slate-400"><x-icon name="file-text" class="h-5 w-5" /></span>
+                        <div><dt class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Project Code</dt><dd class="mt-2 text-sm font-extrabold text-slate-800">{{ $data->project_code }}</dd></div>
+                    </div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-emerald-700"><x-icon name="clock-3" class="h-5 w-5" /></span>
+                        <div><dt class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Project Dates</dt><dd class="mt-2 text-sm font-extrabold leading-5 text-slate-800">{{ $data->start_date?->format('M j, Y') ?? '—' }} – {{ $data->end_date?->format('M j, Y') ?? '—' }}</dd></div>
+                    </div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-emerald-700"><x-icon name="clock-3" class="h-5 w-5" /></span>
+                        <div><dt class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Donations</dt><dd class="mt-2 text-sm font-extrabold text-emerald-700"><span class="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500"></span>{{ $donationsOpen ? 'Open' : 'Closed' }}</dd></div>
+                    </div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-emerald-700"><x-icon name="check-circle" class="h-5 w-5" /></span>
+                        <div><dt class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Applications</dt><dd class="mt-2 text-sm font-extrabold text-emerald-700"><span class="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500"></span>{{ $applicationsOpen ? 'Open' : 'Closed' }}</dd></div>
+                    </div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-amber-500"><x-icon name="clock-3" class="h-5 w-5" /></span>
+                        <div><dt class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Application Window</dt><dd class="mt-2 text-sm font-extrabold leading-5 text-slate-800">{{ $data->application_start_date?->format('M j, Y') ?? '—' }} – {{ $data->application_deadline?->format('M j, Y') ?? '—' }}</dd></div>
+                    </div>
+                </div>
+            </dl>
         </article>
+
+        <div class="mt-6">
+                <section class="rounded-2xl border border-slate-200 bg-white p-6">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <h2 class="text-2xl font-extrabold text-slate-950">Project Fund</h2>
+                            <p class="mt-2 max-w-lg text-sm leading-6 text-slate-500">Assistance reduces the fund balance when the administrator marks it as paid. Approved amounts awaiting payment are reserved.</p>
+                        </div>
+                        <span class="shrink-0 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">{{ number_format($summary['progress'], 1) }}% of goal funded</span>
+                    </div>
+                    <div class="mt-5 h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div class="h-full rounded-full bg-emerald-600" style="width: {{ $summary['progress'] }}%"></div>
+                    </div>
+                    <div class="mt-3 flex items-center justify-between text-xs">
+                        <span class="text-slate-500">Verified Income: <strong class="text-slate-800">{{ $currency->format($summary['income']) }}</strong></span>
+                        <span class="text-slate-500">Target Goal: <strong class="text-slate-800">{{ $currency->format($summary['goal']) }}</strong></span>
+                    </div>
+
+                    <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 shadow-sm">
+                            <dt class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-emerald-700">Fundraising Goal</dt>
+                            <dd class="mt-2 text-xl font-extrabold text-slate-950">{{ $currency->format($summary['goal']) }}</dd>
+                            <p class="mt-1 text-xs text-slate-500">Project target, not the available balance</p>
+                        </div>
+                        <div class="rounded-xl border border-sky-200 bg-sky-50 px-5 py-5 shadow-sm">
+                            <dt class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-sky-700">Verified Donation Income</dt>
+                            <dd class="mt-2 text-xl font-extrabold text-slate-950">{{ $currency->format($summary['income']) }}</dd>
+                            <p class="mt-1 text-xs text-slate-500">Confirmed donation contributions</p>
+                        </div>
+                        <div class="rounded-xl border border-amber-200 bg-amber-50 px-5 py-5 shadow-sm">
+                            <dt class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-amber-700">Assistance Paid</dt>
+                            <dd class="mt-2 text-xl font-extrabold text-slate-950">{{ $currency->format($summary['paid_assistance']) }}</dd>
+                            <p class="mt-1 text-xs text-slate-500">Deducted when payment is marked paid</p>
+                        </div>
+                        <div class="rounded-xl border border-violet-200 bg-violet-50 px-5 py-5 shadow-sm">
+                            <div class="flex items-center justify-between gap-2">
+                                <dt class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-violet-700">Available for Approval</dt>
+                                <span class="rounded-full bg-violet-100 px-2 py-1 text-[10px] font-bold text-violet-700">Ready</span>
+                            </div>
+                            <dd class="mt-2 text-xl font-extrabold text-slate-950">{{ $currency->format($summary['available_balance']) }}</dd>
+                            <p class="mt-1 text-xs text-slate-500">Donations received less all approved assistance</p>
+                        </div>
+                    </dl>
+
+                    <div class="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
+                        <p class="flex items-center gap-2 text-xs text-slate-500"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Real-time ledger synced with Foundation treasury approvals.</p>
+                        <x-donations.form :project="$data" class="inline-flex h-11 items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-700 px-4 text-sm font-extrabold text-white transition hover:bg-emerald-800">
+                            Contribute to This Fund
+                            <x-icon name="arrow-right" class="h-4 w-4" />
+                        </x-donations.form>
+                    </div>
+                </section>
+            </div>
+        </div>
     </div>
 </section>
 @endsection

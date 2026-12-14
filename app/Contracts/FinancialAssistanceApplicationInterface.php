@@ -29,5 +29,9 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
 
     public function paidApprovedAmountForProject(int $projectId): int|float|string;
 
+    public function approvedAmountAcrossProjects(): int|float|string;
+
+    public function paidApprovedAmountAcrossProjects(): int|float|string;
+
     public function pendingRequestedAmountForProject(int $projectId): int|float|string;
 }

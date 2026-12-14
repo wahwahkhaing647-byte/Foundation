@@ -2,33 +2,32 @@
 
 namespace App\Services;
 
-use App\Contracts\DonationInterface;
+use App\Contracts\DonationPaymentInterface;
 use App\Contracts\FinancialAssistanceApplicationInterface;
 use App\Models\Project;
 
 class ProjectFundTotals
 {
     public function __construct(
-        private readonly DonationInterface $donations,
+        private readonly DonationPaymentInterface $payments,
         private readonly FinancialAssistanceApplicationInterface $applications
     ) {}
 
     public function summary(Project $project): array
     {
-        $receivedCents = $this->toCents($this->donations->receivedAmountForProject((int) $project->getKey()));
+        $incomeCents = $this->toCents($this->payments->verifiedDonationIncome((int) $project->getKey()));
+        $pendingIncomeCents = $this->toCents($this->payments->pendingDonationPayments((int) $project->getKey()));
         $approvedCents = $this->toCents($this->applications->approvedAmountForProject((int) $project->getKey()));
         $paidCents = $this->toCents($this->applications->paidApprovedAmountForProject((int) $project->getKey()));
         $awaitingPaymentCents = $approvedCents - $paidCents;
         $goalCents = $this->toCents($project->target_fund_amount);
-        $fundBalanceCents = $receivedCents - $paidCents;
-        $availableCents = $receivedCents - $approvedCents;
+        $fundBalanceCents = $incomeCents - $paidCents;
+        $availableCents = $incomeCents - $approvedCents;
 
         return [
             'goal' => $this->fromCents($goalCents),
-            'received' => $this->fromCents($receivedCents),
-            'pending_donations' => $this->fromCents($this->toCents(
-                $this->donations->pendingAmountForProject((int) $project->getKey())
-            )),
+            'income' => $this->fromCents($incomeCents),
+            'pending_donations' => $this->fromCents($pendingIncomeCents),
             'pending_assistance' => $this->fromCents($this->toCents(
                 $this->applications->pendingRequestedAmountForProject((int) $project->getKey())
             )),
@@ -38,15 +37,33 @@ class ProjectFundTotals
             'fund_balance' => $this->fromCents($fundBalanceCents),
             'available_balance' => $this->fromCents($availableCents),
             'progress' => $goalCents > 0
-                ? min(100, max(0, ($receivedCents / $goalCents) * 100))
+                ? min(100, max(0, ($incomeCents / $goalCents) * 100))
                 : 0,
+        ];
+    }
+
+    public function globalSummary(): array
+    {
+        $incomeCents = $this->toCents($this->payments->verifiedDonationIncome());
+        $pendingIncomeCents = $this->toCents($this->payments->pendingDonationPayments());
+        $approvedCents = $this->toCents($this->applications->approvedAmountAcrossProjects());
+        $paidCents = $this->toCents($this->applications->paidApprovedAmountAcrossProjects());
+
+        return [
+            'income' => $this->fromCents($incomeCents),
+            'pending_donations' => $this->fromCents($pendingIncomeCents),
+            'paid_assistance' => $this->fromCents($paidCents),
+            'approved_assistance' => $this->fromCents($approvedCents),
+            'awaiting_payment' => $this->fromCents($approvedCents - $paidCents),
+            'fund_balance' => $this->fromCents($incomeCents - $paidCents),
+            'available_balance' => $this->fromCents($incomeCents - $approvedCents),
         ];
     }
 
     public function availableBalanceCents(Project $project): int
     {
         $receivedCents = $this->toCents(
-            $this->donations->receivedAmountForProject((int) $project->getKey())
+            $this->payments->verifiedDonationIncome((int) $project->getKey())
         );
         $approvedCents = $this->toCents(
             $this->applications->approvedAmountForProject((int) $project->getKey())

@@ -21,7 +21,7 @@
             </header>
 
             <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-                Testing workflow only. Admin approval does not verify a real-world payment.
+                Donations are added to fund income only after an administrator verifies a full payment.
             </div>
 
             @if (session('status'))
@@ -64,7 +64,9 @@
                             <tbody class="divide-y divide-slate-100">
                                 @foreach ($donations as $donation)
                                     @php
-                                        $paymentStatus = $donation->paymentRecord?->status?->key;
+                                        $paymentAttempts = $donation->payments->sortByDesc('id');
+                                        $latestPayment = $paymentAttempts->first();
+                                        $paymentStatus = $latestPayment?->status?->key;
                                         $donationStatus = $donation->status?->key;
                                     @endphp
                                     <tr class="transition hover:bg-emerald-50/40">
@@ -78,14 +80,29 @@
                                             {{ $currency->format($donation->amount) }}
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-4 text-sm text-slate-700">
-                                            {{ $donation->paymentRecord?->method_label ?? 'Not selected' }}
+                                            {{ $latestPayment?->method_label ?? 'Not selected' }}
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-4">
                                             <x-donations.status-badge
                                                 type="payment"
                                                 :status="$paymentStatus"
-                                                :label="$donation->paymentRecord?->status_label ?? '—'"
+                                                :label="$latestPayment?->status_label ?? '—'"
                                             />
+                                            @if ($paymentAttempts->count() > 1)
+                                                <details class="mt-2 text-xs">
+                                                    <summary class="cursor-pointer font-semibold text-emerald-800">
+                                                        {{ $paymentAttempts->count() }} payment attempts
+                                                    </summary>
+                                                    <ol class="mt-2 space-y-2">
+                                                        @foreach ($paymentAttempts as $attempt)
+                                                            <li class="text-slate-600">
+                                                                #{{ $attempt->id }} · {{ $attempt->method_label }} ·
+                                                                {{ $attempt->status_label }} · {{ $currency->format($attempt->amount) }}
+                                                            </li>
+                                                        @endforeach
+                                                    </ol>
+                                                </details>
+                                            @endif
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-4">
                                             <x-donations.status-badge

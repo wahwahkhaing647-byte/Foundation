@@ -235,12 +235,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->defaults('blade_view', 'admin.donations.index')->name('index');
                 Route::get('/{id}', 'show')->whereNumber('id')->middleware('can:view donations')
                     ->defaults('blade_view', 'admin.donations.show')->name('show');
-                Route::patch('/{donation}/approve', 'approve')->whereNumber('donation')
-                    ->middleware('can:manage donations')->name('approve');
-                Route::patch('/{donation}/reject', 'reject')->whereNumber('donation')
-                    ->middleware('can:manage donations')->name('reject');
-                Route::patch('/{donation}/confirm', 'confirm')->whereNumber('donation')
-                    ->middleware('can:manage donations')->name('confirm');
+                Route::patch('/payments/{payment}/verify', 'verifyPayment')->whereNumber('payment')
+                    ->middleware('can:manage donations')->name('payments.verify');
+                Route::patch('/payments/{payment}/reject', 'rejectPayment')->whereNumber('payment')
+                    ->middleware('can:manage donations')->name('payments.reject');
             });
 
         // User Management

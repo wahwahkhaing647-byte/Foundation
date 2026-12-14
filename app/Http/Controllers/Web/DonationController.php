@@ -2,7 +2,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\DonationReviewRequest;
+use App\Http\Requests\DonationPaymentReviewRequest;
 use App\Http\Requests\DonationsRequest;
 use App\Models\Donation;
 use App\Models\Project;
@@ -38,7 +38,7 @@ class DonationController extends Controller
 
         $donation = $this->donations->store($request->user(), $project, $request->validated());
 
-        $messageKey = $donation->paymentRecord?->method === 'cash'
+        $messageKey = $request->validated('payment_method') === 'cash'
             ? 'DONATION_CASH_SUBMITTED'
             : 'DONATION_SUBMITTED';
 
@@ -72,34 +72,34 @@ class DonationController extends Controller
             ->with('status', $this->donationMessage('DONATION_RESUBMITTED'));
     }
 
-    public function approve(DonationReviewRequest $request, string $roleSlug, string $donation): RedirectResponse
+    public function verifyPayment(
+        DonationPaymentReviewRequest $request,
+        string $roleSlug,
+        string $payment
+    ): RedirectResponse
     {
-        $this->donations->approve(
-            (int) $donation,
+        $this->donations->verifyPayment(
+            (int) $payment,
             $request->user(),
             $request->validated('review_note')
         );
 
-        return back()->with('status', $this->donationMessage('DONATION_APPROVED'));
+        return back()->with('status', $this->donationMessage('DONATION_PAYMENT_VERIFIED'));
     }
 
-    public function reject(DonationReviewRequest $request, string $roleSlug, string $donation): RedirectResponse
+    public function rejectPayment(
+        DonationPaymentReviewRequest $request,
+        string $roleSlug,
+        string $payment
+    ): RedirectResponse
     {
-        $this->donations->reject(
-            (int) $donation,
+        $this->donations->rejectPayment(
+            (int) $payment,
             $request->user(),
             $request->validated('review_note')
         );
 
-        return back()->with('status', $this->donationMessage('DONATION_REJECTED'));
-    }
-
-    public function confirm(string $roleSlug, string $donation): RedirectResponse
-    {
-        $this->authorize('manage', Donation::class);
-        $this->donations->confirm($this->donations->findById((int) $donation), request()->user());
-
-        return back()->with('status', $this->donationMessage('DONATION_APPROVED'));
+        return back()->with('status', $this->donationMessage('DONATION_PAYMENT_REJECTED'));
     }
 
     private function donationMessage(string $key): string

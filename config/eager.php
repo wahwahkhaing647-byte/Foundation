@@ -131,9 +131,10 @@ return [
                 'user:id,first_name,middle_name,last_name,email',
                 'project:id,name,project_code',
                 'status:id,master_data_category_id,key,value,label',
-                'paymentRecord.media',
-                'paymentRecord.status',
-                'paymentRecord.verifier:id,first_name,middle_name,last_name,email',
+                'latestPayment.status',
+                'payments.status',
+                'payments.media',
+                'payments.verifier:id,first_name,middle_name,last_name,email',
             ],
         ],
 

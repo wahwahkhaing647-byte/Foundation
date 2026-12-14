@@ -62,7 +62,7 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
         return $query
             ->orderByDesc('projects.created_at')
             ->orderByDesc('projects.id')
-            ->paginate(16)
+            ->paginate(8)
             ->withQueryString();
     }
 

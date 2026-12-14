@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
 class DashboardReportService
 {
     public function __construct(
-        private RoleRequestApplicationService $roleApplicationService
+        private RoleRequestApplicationService $roleApplicationService,
+        private ProjectFundTotals $fundTotals
     ) {}
 
     /**
@@ -25,6 +26,8 @@ class DashboardReportService
         $canManageRoles            = $user->can('manage roles');
         $canManagePermissions      = $user->can('manage permissions');
         $canReviewRoleApplications = $user->can('review role applications');
+        $canViewFundSummary        = $user->can('manage donations')
+            || $user->can('review assistance applications');
         $canViewCategories         = $user->can('viewAny', Category::class);
         $canViewProjects           = $user->can('viewAny', Project::class);
         $pendingApplications       = collect();
@@ -129,6 +132,9 @@ class DashboardReportService
             'canManageRoles'            => $canManageRoles,
             'canManagePermissions'      => $canManagePermissions,
             'canReviewRoleApplications' => $canReviewRoleApplications,
+            'financialSummary'          => $canViewFundSummary
+                ? $this->fundTotals->globalSummary()
+                : null,
             'summaryCards'              => $summaryCards,
             'pendingApplications'       => $pendingApplications,
             'pendingApplicationCount'   => $pendingApplicationCount,

@@ -11,6 +11,7 @@ class DonationReview extends BaseModel
 
     protected $fillable = [
         'donation_id',
+        'donation_payment_id',
         'reviewed_by',
         'decision',
         'review_note',
@@ -35,10 +36,21 @@ class DonationReview extends BaseModel
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    public function payment(): BelongsTo
+    {
+        return $this->belongsTo(DonationPayment::class, 'donation_payment_id');
+    }
+
     public function getDecisionLabelAttribute(): string
     {
+        if ($this->donation_payment_id !== null) {
+            return $this->decision === self::DECISION_APPROVED
+                ? 'Payment verified'
+                : 'Payment rejected';
+        }
+
         return match ($this->decision) {
-            self::DECISION_APPROVED => 'Approved (test)',
+            self::DECISION_APPROVED => 'Approved',
             self::DECISION_REJECTED => 'Rejected',
             default => ucfirst($this->decision),
         };

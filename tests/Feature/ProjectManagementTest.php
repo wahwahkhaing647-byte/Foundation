@@ -696,6 +696,37 @@ class ProjectManagementTest extends TestCase
 
     }
 
+    public function test_public_project_index_paginates_and_preserves_category_filter(): void
+    {
+        [$admin] = $this->projectManager();
+        [$active] = $this->statusItems();
+        $category = $this->category($admin, $active, 'Education');
+
+        foreach (range(1, 5) as $number) {
+            $project = Project::query()->create(
+                $this->projectData($admin, $category, $active, $active)
+            );
+            $project->update(['name' => "Pagination project {$number}"]);
+        }
+
+        $this->get(route('public.projects.index', ['category' => $category->id]))
+            ->assertOk()
+            ->assertSee('Pagination project 5')
+            ->assertSee('Pagination project 2')
+            ->assertDontSee('Pagination project 1')
+            ->assertSee('of 5 projects')
+            ->assertSee('category='.$category->id, false)
+            ->assertSee('page=2', false);
+
+        $this->get(route('public.projects.index', [
+            'category' => $category->id,
+            'page' => 2,
+        ]))
+            ->assertOk()
+            ->assertSee('Pagination project 1')
+            ->assertDontSee('Pagination project 2');
+    }
+
     public function test_public_project_cards_show_reusable_donation_form_to_donors(): void
     {
         [$admin] = $this->projectManager();
@@ -795,12 +826,13 @@ class ProjectManagementTest extends TestCase
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status');
 
-        $donation = Donation::query()->with('status', 'paymentRecord.media')->firstOrFail();
+        $donation = Donation::query()->with('status', 'payments.status', 'payments.media')->firstOrFail();
+        $firstPayment = $donation->payments->firstOrFail();
         $this->assertSame('pending', $donation->status?->key);
-        $this->assertSame('submitted', $donation->paymentRecord?->status?->key);
-        $this->assertSame('KP-TEST-123', $donation->paymentRecord?->transaction_reference);
-        Storage::disk('private')->assertExists($donation->paymentRecord->media->first()->url);
-        $originalProofPath = $donation->paymentRecord->media->first()->url;
+        $this->assertSame('submitted', $firstPayment->status?->key);
+        $this->assertSame('KP-TEST-123', $firstPayment->transaction_reference);
+        Storage::disk('private')->assertExists($firstPayment->media->first()->url);
+        $originalProofPath = $firstPayment->media->first()->url;
         $this->actingAs($donor)
             ->get(route('donations.mine'))
             ->assertOk()
@@ -827,30 +859,30 @@ class ProjectManagementTest extends TestCase
             ->assertSee('aria-label="Back to donations"', false)
             ->assertSee('href="' . route('role.donations.index', ['roleSlug' => $roleSlug]) . '"', false)
             ->assertSee('KP-TEST-123')
-            ->assertSee('Payment screenshots')
+            ->assertSee('Payment attempts')
             ->assertDontSee('Testing workflow only')
-            ->assertSee('Approve and mark received')
-            ->assertSee('Reject and return to donor');
+            ->assertSee('Verify full payment')
+            ->assertSee('Reject this attempt');
 
         $this->from($detailUrl)
-            ->patch(route('role.donations.reject', [
+            ->patch(route('role.donations.payments.reject', [
                 'roleSlug' => $roleSlug,
-                'donation' => $donation,
+                'payment' => $firstPayment,
             ]))
             ->assertRedirect($detailUrl)
             ->assertSessionHasErrors('review_note');
 
         $rejectionNote = 'Please provide a matching transaction reference.';
         $this->from($detailUrl)
-            ->patch(route('role.donations.reject', [
+            ->patch(route('role.donations.payments.reject', [
                 'roleSlug' => $roleSlug,
-                'donation' => $donation,
+                'payment' => $firstPayment,
             ]), ['review_note' => $rejectionNote])
             ->assertRedirect($detailUrl);
 
-        $donation->refresh()->load('status', 'paymentRecord');
+        $donation->refresh()->load('status', 'payments.status');
         $this->assertSame('rejected', $donation->status?->key);
-        $this->assertSame('rejected', $donation->paymentRecord?->status?->key);
+        $this->assertSame('rejected', $donation->payments->firstOrFail()->status?->key);
         $this->assertSame($admin->id, $donation->reviewed_by);
         $this->assertNotNull($donation->reviewed_at);
         $this->assertSame($rejectionNote, $donation->review_note);
@@ -882,13 +914,15 @@ class ProjectManagementTest extends TestCase
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status');
 
-        $donation->refresh()->load('status', 'paymentRecord.media');
+        $donation->refresh()->load('status', 'payments.status', 'payments.media');
+        $latestPayment = $donation->payments->sortByDesc('id')->firstOrFail();
         $this->assertSame('pending', $donation->status?->key);
-        $this->assertSame('submitted', $donation->paymentRecord?->status?->key);
-        $this->assertSame('WP-TEST-456', $donation->paymentRecord?->transaction_reference);
-        $this->assertCount(2, $donation->paymentRecord->media);
+        $this->assertSame('submitted', $latestPayment->status?->key);
+        $this->assertSame('WP-TEST-456', $latestPayment->transaction_reference);
+        $this->assertCount(2, $donation->payments);
+        $this->assertCount(1, $latestPayment->media);
         Storage::disk('private')->assertExists($originalProofPath);
-        Storage::disk('private')->assertExists($donation->paymentRecord->media->last()->url);
+        Storage::disk('private')->assertExists($latestPayment->media->first()->url);
         $this->assertNull($donation->reviewed_by);
         $this->assertNull($donation->reviewed_at);
         $this->assertNull($donation->review_note);
@@ -899,21 +933,21 @@ class ProjectManagementTest extends TestCase
             ->assertSee($rejectionNote)
             ->assertSee('View 1 review');
 
-        $approvalNote = 'Approved in the testing workflow.';
+        $approvalNote = 'Full payment matched and verified.';
         $this->actingAs($admin)
-            ->patch(route('role.donations.approve', [
+            ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => $roleSlug,
-                'donation' => $donation,
+                'payment' => $latestPayment,
             ]), ['review_note' => $approvalNote])
             ->assertRedirect();
 
-        $donation->refresh()->load('status', 'paymentRecord');
+        $donation->refresh()->load('status', 'payments.status');
         $this->assertSame('received', $donation->status?->key);
-        $this->assertSame('received', $donation->paymentRecord?->status?->key);
+        $this->assertSame('received', $latestPayment->fresh()->status?->key);
         $this->assertSame($admin->id, $donation->reviewed_by);
         $this->assertNotNull($donation->reviewed_at);
         $this->assertSame($approvalNote, $donation->review_note);
-        $this->assertNull($donation->paymentRecord?->verified_by);
+        $this->assertSame($admin->id, $latestPayment->fresh()->verified_by);
         $this->assertSame(2, $donation->reviews()->count());
         $this->assertDatabaseHas('donation_reviews', [
             'donation_id' => $donation->id,
@@ -921,6 +955,12 @@ class ProjectManagementTest extends TestCase
             'reviewed_by' => $admin->id,
             'review_note' => $approvalNote,
         ]);
+        $this->actingAs($admin)
+            ->patch(route('role.donations.payments.verify', [
+                'roleSlug' => $roleSlug,
+                'payment' => $latestPayment,
+            ]))
+            ->assertSessionHasErrors('payment');
 
         $this->get($detailUrl)
             ->assertOk()
@@ -928,8 +968,8 @@ class ProjectManagementTest extends TestCase
             ->assertSee($rejectionNote)
             ->assertSee($approvalNote)
             ->assertSee('Received')
-            ->assertDontSee('Approve and mark received')
-            ->assertDontSee('Reject and return to donor');
+            ->assertDontSee('Verify full payment')
+            ->assertDontSee('Reject this attempt');
 
         $this->actingAs($donor)
             ->post(route('donations.pledge', $project), [
@@ -937,11 +977,12 @@ class ProjectManagementTest extends TestCase
                 'payment_method' => 'cash',
             ])
             ->assertRedirect(route('donations.mine'))
-            ->assertSessionHas('status', 'Donation submitted and awaiting cash review (testing workflow only).');
+            ->assertSessionHas('status', 'Donation and cash payment submitted. An administrator will confirm receipt.');
 
-        $cashDonation = Donation::query()->where('id', '!=', $donation->id)->with('paymentRecord')->firstOrFail();
-        $this->assertSame('awaiting_collection', $cashDonation->paymentRecord?->status?->key);
-        $this->assertNull($cashDonation->paymentRecord?->transaction_reference);
+        $cashDonation = Donation::query()->where('id', '!=', $donation->id)->with('payments.status')->firstOrFail();
+        $cashPayment = $cashDonation->payments->firstOrFail();
+        $this->assertSame('awaiting_collection', $cashPayment->status?->key);
+        $this->assertNull($cashPayment->transaction_reference);
 
         $cashDetailUrl = route('role.donations.show', [
             'roleSlug' => $roleSlug,
@@ -949,15 +990,15 @@ class ProjectManagementTest extends TestCase
         ]);
         $this->actingAs($admin)
             ->from($cashDetailUrl)
-            ->patch(route('role.donations.confirm', [
+            ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => $roleSlug,
-                'donation' => $cashDonation,
+                'payment' => $cashPayment,
             ]))
             ->assertRedirect($cashDetailUrl);
 
-        $cashDonation->refresh()->load('status', 'paymentRecord');
+        $cashDonation->refresh()->load('status', 'payments.status');
         $this->assertSame('received', $cashDonation->status?->key);
-        $this->assertSame('received', $cashDonation->paymentRecord?->status?->key);
+        $this->assertSame('received', $cashPayment->fresh()->status?->key);
     }
 
     private function projectManager(): array

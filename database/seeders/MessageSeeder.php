@@ -14,11 +14,13 @@ class MessageSeeder extends Seeder
             ['name' => 'updated_successfully', 'message' => 'Updated successfully'],
             ['name' => 'deleted_successfully', 'message' => 'Deleted successfully'],
             ['name' => 'action_failed', 'message' => 'An error occurred while performing the action'],
-            ['name' => 'donation_submitted', 'message' => 'Donation and payment details submitted for admin review (testing workflow only).'],
-            ['name' => 'donation_cash_submitted', 'message' => 'Donation submitted and awaiting cash review (testing workflow only).'],
-            ['name' => 'donation_resubmitted', 'message' => 'Donation resubmitted for admin review (testing workflow only).'],
-            ['name' => 'donation_approved', 'message' => 'Donation approved and marked received (testing workflow only).'],
-            ['name' => 'donation_rejected', 'message' => 'Donation rejected. The donor can update and resubmit it.'],
+            ['name' => 'donation_submitted', 'message' => 'Donation and payment details submitted for admin verification.'],
+            ['name' => 'donation_cash_submitted', 'message' => 'Donation and cash payment submitted. An administrator will confirm receipt.'],
+            ['name' => 'donation_resubmitted', 'message' => 'New full-payment attempt submitted for admin verification.'],
+            ['name' => 'donation_approved', 'message' => 'Payment verified and donation recorded as received.'],
+            ['name' => 'donation_rejected', 'message' => 'Donation payment rejected. The donor can submit a new payment attempt.'],
+            ['name' => 'donation_payment_verified', 'message' => 'Payment verified. The full donation amount is now included in fund income.'],
+            ['name' => 'donation_payment_rejected', 'message' => 'Payment rejected. The donor can submit a new payment attempt.'],
         ], ['name'], ['message']);
 
         Cache::forget('custom_ui_messages');

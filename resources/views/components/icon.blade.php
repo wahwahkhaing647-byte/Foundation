@@ -68,6 +68,12 @@
         @case('file-text')
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>
             @break
+        @case('copy')
+            <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+            @break
+        @case('circle-help')
+            <circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+            @break
         @case('arrow-right')
             <path d="M5 12h14M12 5l7 7-7 7"/>
             @break
@@ -79,6 +85,18 @@
             @break
         @case('check')
             <path d="m5 12 4 4L19 6"/>
+            @break
+        @case('graduation-cap')
+            <path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 11.5v5c2.7 2 7.3 2 10 0v-5"/><path d="M21 9v6"/>
+            @break
+        @case('house')
+            <path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/>
+            @break
+        @case('stethoscope')
+            <path d="M6 3v5a6 6 0 0 0 12 0V3"/><path d="M6 3H4M18 3h2"/><path d="M12 14v3a4 4 0 0 0 8 0v-2"/><circle cx="20" cy="13" r="2"/>
+            @break
+        @case('coins')
+            <ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3 1.5 0 2.9-.2 4-.6"/>
             @break
         @case('x')
             <path d="m18 6-12 12M6 6l12 12"/>

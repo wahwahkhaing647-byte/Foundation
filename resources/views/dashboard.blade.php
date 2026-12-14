@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@inject('currency', 'App\Services\CurrencyService')
 
 @section('title', \Illuminate\Support\Str::headline($activeRole->name ?? 'Admin') . ' Dashboard')
 @section('description', 'System-wide overview and administrative control.')
@@ -87,6 +88,47 @@
             </article>
         @endforeach
     </section>
+
+    @if ($financialSummary)
+        <section class="surface-card p-5 sm:p-6" aria-labelledby="fund-summary-heading">
+            <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 id="fund-summary-heading" class="text-sm font-semibold text-slate-900">Fund overview</h2>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Verified donation income and assistance payouts across all projects. Expenses are not included.
+                    </p>
+                </div>
+                @if (\Illuminate\Support\Facades\Route::has('role.donations.index'))
+                    <a href="{{ route('role.donations.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                        class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950">
+                        Review donations
+                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                    </a>
+                @endif
+            </div>
+            <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach ([
+                    ['label' => 'Verified donation income', 'value' => $financialSummary['income'], 'tone' => 'emerald'],
+                    ['label' => 'Assistance paid (outflow)', 'value' => $financialSummary['paid_assistance'], 'tone' => 'amber'],
+                    ['label' => 'Fund balance', 'value' => $financialSummary['fund_balance'], 'tone' => 'blue'],
+                    ['label' => 'Available for approval', 'value' => $financialSummary['available_balance'], 'tone' => 'violet'],
+                    ['label' => 'Donation payments awaiting verification', 'value' => $financialSummary['pending_donations'], 'tone' => 'amber'],
+                    ['label' => 'Approved assistance awaiting payment', 'value' => $financialSummary['awaiting_payment'], 'tone' => 'blue'],
+                ] as $fundCard)
+                    <div @class([
+                        'rounded-xl p-4',
+                        'bg-emerald-50' => $fundCard['tone'] === 'emerald',
+                        'bg-amber-50' => $fundCard['tone'] === 'amber',
+                        'bg-sky-50' => $fundCard['tone'] === 'blue',
+                        'bg-violet-50' => $fundCard['tone'] === 'violet',
+                    ])>
+                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-600">{{ $fundCard['label'] }}</dt>
+                        <dd class="mt-2 text-xl font-bold tabular-nums text-slate-950">{{ $currency->format($fundCard['value']) }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </section>
+    @endif
 
     <section class="grid gap-4 xl:grid-cols-5" aria-label="Dashboard charts">
         <article class="surface-card p-5 sm:p-6 xl:col-span-3">

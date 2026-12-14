@@ -68,7 +68,7 @@ class Donations extends Common
                     $this->storePaymentScreenshot($payment, $data['payment_screenshot'], $storedPaths);
                 }
 
-                return $donation->refresh()->load(['user', 'project', 'status', 'paymentRecord.media']);
+                return $donation->refresh()->load(['user', 'project', 'status', 'payments.status', 'payments.media']);
             });
         });
     }
@@ -80,18 +80,9 @@ class Donations extends Common
                 $donation = $this->donations->findForUpdate($donation->id);
                 $this->ensureRejected($donation);
 
-                $payment = $this->payments->findForDonationForUpdate($donation->id);
-
-                if (! $payment) {
-                    throw ValidationException::withMessages([
-                        'donation' => 'This rejected donation cannot be resubmitted because its payment details are missing.',
-                    ]);
-                }
-
-                $this->payments->update($payment->id, [
+                $payment = $this->payments->create([
+                    'donation_id' => $donation->id,
                     ...$this->paymentAttributes($data),
-                    'verified_by' => null,
-                    'verified_at' => null,
                 ]);
 
                 $this->donations->update($donation->id, [
@@ -112,61 +103,91 @@ class Donations extends Common
         });
     }
 
-    public function approve(int $donationId, User $reviewer, ?string $note = null): Donation
+    public function verifyPayment(int $paymentId, User $reviewer, ?string $note = null): DonationPayment
     {
-        return $this->review($donationId, $reviewer, DonationReview::DECISION_APPROVED, $note);
-    }
+        return DB::transaction(function () use ($paymentId, $reviewer, $note): DonationPayment {
+            $payment = $this->payments->findForUpdate($paymentId);
+            $donation = $this->donations->findForUpdate((int) $payment->donation_id);
+            $this->ensurePendingPayment($payment, $donation);
 
-    public function reject(int $donationId, User $reviewer, string $note): Donation
-    {
-        return $this->review($donationId, $reviewer, DonationReview::DECISION_REJECTED, $note);
-    }
-
-    public function confirm(Donation $donation, User $reviewer): Donation
-    {
-        return $this->approve($donation->id, $reviewer);
-    }
-
-    private function review(int $donationId, User $reviewer, string $decision, ?string $note): Donation
-    {
-        return DB::transaction(function () use ($donationId, $reviewer, $decision, $note): Donation {
-            $donation = $this->donations->findForUpdate($donationId);
-
-            if ((int) $donation->status_id !== $this->donations->statusId('pending')) {
+            if ($payment->amount !== $donation->amount) {
                 throw ValidationException::withMessages([
-                    'donation' => 'Only pending donations can be reviewed.',
+                    'payment' => 'Only a full payment matching the donation amount can be verified.',
+                ]);
+            }
+
+            if ($this->payments->hasVerifiedPaymentForDonation((int) $donation->getKey())) {
+                throw ValidationException::withMessages([
+                    'payment' => 'This donation already has a verified payment.',
                 ]);
             }
 
             $reviewedAt = now();
-            $status = $decision === DonationReview::DECISION_APPROVED ? 'received' : 'rejected';
-
-            $this->donations->update($donation->id, [
-                'status_id' => $this->donations->statusId($status),
-                'confirmed_at' => $decision === DonationReview::DECISION_APPROVED ? $reviewedAt : null,
-                'reviewed_by' => $reviewer->id,
+            $this->payments->update($paymentId, [
+                'status_id' => $this->payments->statusId('received'),
+                'verified_by' => $reviewer->getKey(),
+                'verified_at' => $reviewedAt,
+            ]);
+            $this->donations->update((int) $donation->getKey(), [
+                'status_id' => $this->donations->statusId('received'),
+                'confirmed_at' => $reviewedAt,
+                'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => $reviewedAt,
                 'review_note' => $note,
             ]);
-
-            $payment = $this->payments->findForDonationForUpdate($donationId);
-            if ($payment) {
-                $this->payments->update($payment->id, [
-                    'status_id' => $this->payments->statusId($status),
-                    'verified_by' => null,
-                    'verified_at' => null,
-                ]);
-            }
-
             $donation->reviews()->create([
-                'reviewed_by' => $reviewer->id,
-                'decision' => $decision,
+                'donation_payment_id' => $paymentId,
+                'reviewed_by' => $reviewer->getKey(),
+                'decision' => DonationReview::DECISION_APPROVED,
                 'review_note' => $note,
                 'reviewed_at' => $reviewedAt,
             ]);
 
-            return $this->donations->findForReview($donationId);
+            return $this->payments->findForUpdate($paymentId);
         });
+    }
+
+    public function rejectPayment(int $paymentId, User $reviewer, string $note): DonationPayment
+    {
+        return DB::transaction(function () use ($paymentId, $reviewer, $note): DonationPayment {
+            $payment = $this->payments->findForUpdate($paymentId);
+            $donation = $this->donations->findForUpdate((int) $payment->donation_id);
+            $this->ensurePendingPayment($payment, $donation);
+            $reviewedAt = now();
+            $this->payments->update($paymentId, [
+                'status_id' => $this->payments->statusId('rejected'),
+                'verified_by' => null,
+                'verified_at' => null,
+            ]);
+            $this->donations->update((int) $donation->getKey(), [
+                'status_id' => $this->donations->statusId('rejected'),
+                'confirmed_at' => null,
+                'reviewed_by' => $reviewer->getKey(),
+                'reviewed_at' => $reviewedAt,
+                'review_note' => $note,
+            ]);
+            $donation->reviews()->create([
+                'donation_payment_id' => $paymentId,
+                'reviewed_by' => $reviewer->getKey(),
+                'decision' => DonationReview::DECISION_REJECTED,
+                'review_note' => $note,
+                'reviewed_at' => $reviewedAt,
+            ]);
+
+            return $this->payments->findForUpdate($paymentId);
+        });
+    }
+
+    private function ensurePendingPayment(DonationPayment $payment, Donation $donation): void
+    {
+        if (
+            ! in_array($payment->status?->key, ['submitted', 'awaiting_collection'], true)
+            || $donation->status?->key !== 'pending'
+        ) {
+            throw ValidationException::withMessages([
+                'payment' => 'Only pending payment attempts can be reviewed.',
+            ]);
+        }
     }
 
     private function ensureRejected(Donation $donation): void
@@ -199,6 +220,7 @@ class Donations extends Common
     private function paymentAttributes(array $data): array
     {
         return [
+            'amount' => $data['amount'],
             'method' => $data['payment_method'],
             'transaction_reference' => $data['transaction_reference'] ?? null,
             'status_id' => $this->payments->statusId(

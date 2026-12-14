@@ -6,11 +6,172 @@
 
 @php
 $categories = ($publicCategories ?? collect());
-$ongoingItems = ($publicProjects ?? collect());
+$ongoingItems = ($publicProjects ?? collect())->take(4);
 $completedItems = $completedProjects ?? collect();
+$categoryCount = $categories->count();
 @endphp
 
-<div x-data="{ activeCategory: 'all' }" class="min-h-screen bg-[#F5F3ED] text-[#26332F]">
+<div x-data="{
+    activeCategory: 'all',
+    categoryCount: {{ $categoryCount }},
+    activeSlide: 0,
+    slidePosition: 0,
+    cloneCount: 0,
+    slideStep: 0,
+    dragStartX: 0,
+    dragDelta: 0,
+    isDragging: false,
+    hasDragged: false,
+    suppressClick: false,
+    isAnimating: false,
+    isHovered: false,
+    autoPlayTimer: null,
+    resumeTimer: null,
+    resizeHandler: null,
+    init() {
+        this.$nextTick(() => {
+            const track = this.$refs.categoryTrack;
+            const cards = Array.from(track.children);
+
+            if (cards.length > 1) {
+                this.cloneCount = Math.min(4, cards.length);
+                track.prepend(...cards.slice(-this.cloneCount).map(card => card.cloneNode(true)));
+                track.append(...cards.slice(0, this.cloneCount).map(card => card.cloneNode(true)));
+                this.slidePosition = this.cloneCount;
+            }
+
+            this.resizeHandler = () => {
+                this.isAnimating = false;
+                this.isDragging = false;
+                this.dragDelta = 0;
+                this.slidePosition = this.cloneCount + this.activeSlide;
+                this.measureSlide();
+            };
+            window.addEventListener('resize', this.resizeHandler);
+            this.measureSlide();
+            this.scheduleAutoPlay();
+        });
+    },
+    destroy() {
+        window.removeEventListener('resize', this.resizeHandler);
+        window.clearTimeout(this.autoPlayTimer);
+        window.clearTimeout(this.resumeTimer);
+    },
+    measureSlide() {
+        const card = this.$refs.categoryTrack.children[this.slidePosition];
+        if (!card) return;
+
+        const gap = parseFloat(window.getComputedStyle(this.$refs.categoryTrack).columnGap) || 0;
+        this.slideStep = card.getBoundingClientRect().width + gap;
+    },
+    slideBy(amount, manual = true) {
+        if (manual) this.pauseAfterInteraction();
+        if (this.categoryCount < 2 || this.isAnimating) return;
+
+        this.isAnimating = true;
+        this.slidePosition += amount;
+        this.activeSlide = (this.activeSlide + amount + this.categoryCount) % this.categoryCount;
+    },
+    goToSlide(index) {
+        this.pauseAfterInteraction();
+        if (index === this.activeSlide) return;
+
+        this.isAnimating = true;
+        this.activeSlide = index;
+        this.slidePosition = this.cloneCount + index;
+    },
+    finishSlide(event) {
+        if (event.propertyName !== 'transform') return;
+
+        if (this.slidePosition >= this.cloneCount + this.categoryCount) {
+            this.isAnimating = false;
+            this.slidePosition = this.cloneCount;
+        } else if (this.slidePosition < this.cloneCount) {
+            this.isAnimating = false;
+            this.slidePosition = this.cloneCount + this.categoryCount - 1;
+        } else {
+            this.isAnimating = false;
+        }
+    },
+    scheduleAutoPlay() {
+        if (this.categoryCount < 2 || this.isHovered || this.autoPlayTimer) return;
+
+        this.autoPlayTimer = window.setTimeout(() => {
+            this.autoPlayTimer = null;
+            if (this.isHovered) return;
+            this.slideBy(1, false);
+            this.scheduleAutoPlay();
+        }, 3500);
+    },
+    pauseAutoPlay() {
+        window.clearTimeout(this.autoPlayTimer);
+        this.autoPlayTimer = null;
+    },
+    pauseAfterInteraction() {
+        this.pauseAutoPlay();
+        window.clearTimeout(this.resumeTimer);
+        this.resumeTimer = window.setTimeout(() => {
+            this.resumeTimer = null;
+            if (!this.isHovered) this.scheduleAutoPlay();
+        }, 3500);
+    },
+    onMouseEnter() {
+        this.isHovered = true;
+        this.pauseAutoPlay();
+    },
+    onMouseLeave() {
+        this.isHovered = false;
+        if (!this.resumeTimer) this.scheduleAutoPlay();
+    },
+    startDrag(event) {
+        if (event.button !== undefined && event.button !== 0) return;
+
+        this.isDragging = true;
+        this.hasDragged = false;
+        this.dragStartX = event.clientX;
+        this.dragDelta = 0;
+    },
+    moveDrag(event) {
+        if (!this.isDragging) return;
+
+        this.dragDelta = event.clientX - this.dragStartX;
+        if (Math.abs(this.dragDelta) > 5 && !this.hasDragged) {
+            this.hasDragged = true;
+            this.pauseAfterInteraction();
+            this.isAnimating = false;
+            if (event.currentTarget.setPointerCapture) {
+                event.currentTarget.setPointerCapture(event.pointerId);
+            }
+        }
+        if (this.hasDragged && event.cancelable) event.preventDefault();
+    },
+    endDrag() {
+        if (!this.isDragging) return;
+
+        const delta = this.dragDelta;
+        this.isDragging = false;
+
+        if (this.hasDragged) {
+            this.suppressClick = true;
+            window.setTimeout(() => this.suppressClick = false, 400);
+        }
+
+        if (Math.abs(delta) > 50 && this.categoryCount > 1) {
+            this.dragDelta = 0;
+            this.slideBy(delta < 0 ? 1 : -1);
+        } else if (this.hasDragged) {
+            this.dragDelta = 0;
+            this.isAnimating = true;
+        } else {
+            this.dragDelta = 0;
+        }
+    },
+    guardCardClick(event) {
+        if (!this.suppressClick) return;
+        event.preventDefault();
+        event.stopPropagation();
+    }
+}" class="min-h-screen bg-[#F5F3ED] text-[#26332F]">
     {{-- =========================================================
     RICH FOREST HERO SECTION
     ========================================================= --}}
@@ -72,123 +233,124 @@ $completedItems = $completedProjects ?? collect();
     {{-- =========================================================
     CATEGORIES & FILTER BAR (COLOR-CODED)
     ========================================================= --}}
-    <section id="categories" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 bg-emerald-200/55">
-        <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <section id="categories" @mouseenter="onMouseEnter()" @mouseleave="onMouseLeave()" class="bg-emerald-200/55 py-7 sm:py-8">
+        <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div>
-                <span
-                    class="inline-block rounded-full bg-emerald-800 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
+                <span class="inline-flex rounded-full bg-[#173F35] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white">
                     Support Pillars
                 </span>
-                <h2 class="mt-2 text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl">
-                    Categories
-                </h2>
-                <p class="mt-1 text-sm text-emerald-900/80">
-                    Explore support areas and the projects within each one.
-                </p>
+                <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-[#173F35]">Categories</h2>
+                <p class="mt-2 text-sm text-[#173F35]/75">Explore support areas and the projects within each one.</p>
             </div>
 
-        </div>
-
-        <div class="mt-7 grid auto-rows-[380px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
-            @forelse ($categories as $cat)
-            @php($categoryDescription = $cat->description ?: 'Explore active projects in this support category.')
-            @php($categoryImage = $cat->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg',
-            'image/png', 'image/webp'], true)))
-
-            <article x-data="{ descriptionOpen: false }" @click="activeCategory = '{{ $cat->id }}'" :class="activeCategory === '{{ $cat->id }}'
-                ? 'ring-2 ring-emerald-700 bg-emerald-50'
-                : 'ring-1 ring-emerald-900/15 bg-white'"
-                class="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-                @if ($categoryImage)
-                <img src="{{ route('categories.image', ['id' => $cat->id, 'v' => $categoryImage->cacheVersion()]) }}"
-                    alt="Cover image for {{ $cat->name }}" loading="lazy"
-                    class="h-40 w-full shrink-0 bg-emerald-50 object-cover">
-                @else
+            <div
+                @pointerdown="startDrag($event)"
+                @pointermove="moveDrag($event)"
+                @pointerup="endDrag()"
+                @pointercancel="endDrag()"
+                @click.capture="guardCardClick($event)"
+                class="mt-6 overflow-hidden px-2 touch-pan-y"
+            >
                 <div
-                    class="flex h-40 w-full shrink-0 items-center justify-center bg-gradient-to-br from-emerald-100 via-emerald-50 to-teal-100 text-emerald-800">
-                    <x-icon name="layers" class="h-10 w-10 opacity-60" />
-                </div>
-                @endif
+                    x-ref="categoryTrack"
+                    @transitionend.self="finishSlide($event)"
+                    :style="'transform: translate3d(' + (-slidePosition * slideStep + dragDelta) + 'px, 0, 0); transition: ' + (isAnimating && !isDragging ? 'transform 0.45s ease-in-out' : 'none')"
+                    class="flex gap-4"
+                >
+                @forelse ($categories as $cat)
+                    @php
+                        $name = strtolower($cat->name);
+                        $categoryImage = $cat->media->first(fn ($media) => in_array(
+                            $media->mime_type,
+                            ['image/jpeg', 'image/png', 'image/webp'],
+                            true
+                        ));
+                        $categoryCopy = match (true) {
+                            str_contains($name, 'education') => [
+                                'icon' => 'graduation-cap',
+                                'description' => 'Providing essential educational aid, school supplies, scholarships, and learning resource support for students.',
+                            ],
+                            str_contains($name, 'emergency') => [
+                                'icon' => 'house',
+                                'description' => 'Rapid assistance for families recovering from unexpected emergencies, shelter repair, and urgent household aid.',
+                            ],
+                            str_contains($name, 'health') => [
+                                'icon' => 'stethoscope',
+                                'description' => 'Connecting individuals and vulnerable families with essential medical care, treatment, health supplies, and wellness resources.',
+                            ],
+                            str_contains($name, 'living') || str_contains($name, 'expense') => [
+                                'icon' => 'coins',
+                                'description' => 'Short-term financial support for essential household costs, food security, and immediate living assistance during crises.',
+                            ],
+                            default => [
+                                'icon' => 'layers',
+                                'description' => $cat->description ?: 'Explore active projects in this support category.',
+                            ],
+                        };
+                    @endphp
 
-                {{-- Card Content --}}
-                <div class="flex min-h-0 flex-1 flex-col p-4">
+                    <article
+                        @click="activeCategory = '{{ $cat->id }}'"
+                        :class="activeCategory === '{{ $cat->id }}' ? 'border-[#173F35] ring-1 ring-[#173F35]/10' : 'border-slate-200/80'"
+                        class="flex h-[280px] min-w-0 shrink-0 basis-full cursor-pointer flex-col items-center rounded-2xl border bg-white px-4 pb-3 pt-5 text-center shadow-[0_8px_24px_rgba(23,63,53,0.07)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(23,63,53,0.12)] sm:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_3rem)/4)]"
+                    >
+                        @if ($categoryImage)
+                            <img src="{{ route('categories.image', ['id' => $cat->id, 'v' => $categoryImage->cacheVersion()]) }}"
+                                alt="{{ $cat->name }}"
+                                loading="lazy"
+                                class="h-14 w-14 shrink-0 rounded-full border-4 border-white bg-[#D1FAE5] object-cover shadow-[0_4px_14px_rgba(23,63,53,0.12)]">
+                        @else
+                            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#D1FAE5] text-[#173F35]">
+                                <x-icon :name="$categoryCopy['icon']" class="h-7 w-7" />
+                            </span>
+                        @endif
 
-                    {{-- Icon and Project Count --}}
-                    <div class="flex items-center justify-between gap-2">
-                        <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 transition group-hover:bg-emerald-800 group-hover:text-white">
-                            <x-icon name="layers" class="h-4 w-4" />
-                        </div>
-
-                        <span
-                            class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                        <span class="mt-2 rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#173F35]">
                             {{ $cat->active_projects_count }}
                             {{ \Illuminate\Support\Str::plural('project', $cat->active_projects_count) }}
                         </span>
-                    </div>
 
-                    {{-- Category Name --}}
-                    <h3 class="mt-1 h-12 line-clamp-2 text-lg font-bold leading-snug text-slate-900">
-                        {{ $cat->name }}
-                    </h3>
+                        <h3 class="mt-2 min-h-8 text-base font-extrabold leading-snug text-[#173F35]">
+                            {{ $cat->name }}
+                        </h3>
 
-                    <p class="mt-1 h-10 line-clamp-2 text-sm leading-5 text-slate-600">
-                        {{ $categoryDescription }}
-                    </p>
-
-                    @if (\Illuminate\Support\Str::length($categoryDescription) > 100)
-                    <button type="button" @click.stop="descriptionOpen = true"
-                        class="mt-1 inline-flex h-4 items-center gap-1 self-end text-xs font-bold text-emerald-800 transition hover:gap-2 hover:text-emerald-700">
-                        See more
-
-                    </button>
-                    @endif
-
-                    <div class="mt-auto flex w-full justify-end border-t border-emerald-900/10 pt-3">
+                        <p class="mt-1 line-clamp-3 min-h-14 text-sm leading-5 text-slate-600">
+                            {{ $categoryCopy['description'] }}
+                        </p>
 
                         <a href="{{ route('public.projects.index', ['category' => $cat->id]) }}"
-                            class="inline-flex items-center gap-2  text-xs font-bold text-emerald-900 transition group-hover:gap-3 group-hover:underline">
+                            class="mt-auto inline-flex items-center gap-2 border-t border-slate-100 pt-3 text-sm font-extrabold text-[#173F35] transition hover:gap-3 hover:text-emerald-700"
+                            @click.stop>
                             Explore Projects
-                            <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                            <x-icon name="arrow-right" class="h-4 w-4" />
                         </a>
-
-                    </div>
-
+                    </article>
+                @empty
+                    <p class="w-full shrink-0 rounded-2xl border border-dashed border-[#173F35]/20 bg-white p-6 text-center text-sm text-slate-600">
+                        No active categories are currently available.
+                    </p>
+                @endforelse
                 </div>
-            </article>
-            @if (\Illuminate\Support\Str::length($categoryDescription) > 100)
-            <template x-teleport="body">
-                <div x-show="descriptionOpen" x-transition.opacity @click.self="descriptionOpen = false"
-                    @keydown.escape.window="descriptionOpen = false"
-                    class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" role="dialog"
-                    aria-modal="true" aria-labelledby="category-description-{{ $cat->id }}">
-                    <section class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
-                        <div class="flex items-start justify-between gap-4">
-                            <h2 id="category-description-{{ $cat->id }}" class="text-xl font-bold text-slate-900">
-                                {{ $cat->name }}
-                            </h2>
-                            <button type="button" @click="descriptionOpen = false"
-                                class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                                aria-label="Close description">
-                                <x-icon name="x" class="h-5 w-5" />
-                            </button>
-                        </div>
-                        <p
-                            class="mt-4 max-h-[60vh] overflow-y-auto whitespace-pre-line text-sm leading-6 text-slate-700">
-                            {{ $categoryDescription }}
-                        </p>
-                    </section>
-                </div>
-            </template>
-            @endif
-            @empty
-            <p
-                class="col-span-full rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center text-sm text-slate-600">
-                No active categories are currently available.
-            </p>
-            @endforelse
+            </div>
+
+            <button type="button" aria-label="Previous categories" @click="slideBy(-1)"
+                class="absolute left-2 top-[58%] hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#173F35]/30 bg-white text-[#173F35] shadow-sm transition hover:border-[#173F35] hover:bg-[#ECFDF5] lg:flex">
+                <x-icon name="arrow-left" class="h-5 w-5" />
+            </button>
+            <button type="button" aria-label="Next categories" @click="slideBy(1)"
+                class="absolute right-2 top-[58%] hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#173F35]/30 bg-white text-[#173F35] shadow-sm transition hover:border-[#173F35] hover:bg-[#ECFDF5] lg:flex">
+                <x-icon name="arrow-right" class="h-5 w-5" />
+            </button>
+
+            <div class="mt-6 flex items-center justify-center gap-2" aria-label="Category pages">
+                @foreach ($categories as $category)
+                    <button type="button" @click="goToSlide({{ $loop->index }})"
+                        :class="activeSlide === {{ $loop->index }} ? 'w-5 bg-[#173F35]' : 'w-2.5 bg-[#173F35]/25'"
+                        class="h-2.5 rounded-full transition-all"
+                        aria-label="Show category {{ $loop->iteration }}"></button>
+                @endforeach
+            </div>
         </div>
-
     </section>
 
 

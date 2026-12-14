@@ -7,7 +7,7 @@
             </p>
         </div>
         <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
-            {{ number_format($summary['progress'], 1) }}% of goal received
+            {{ number_format($summary['progress'], 1) }}% of goal funded
         </span>
     </div>
 
@@ -25,14 +25,14 @@
             <p class="mt-1 text-xs text-emerald-900/70">Project target, not the available balance</p>
         </div>
         <div class="rounded-xl bg-slate-50 p-4">
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Donations received</dt>
-            <dd class="mt-1 text-lg font-bold text-slate-950">{{ $currency->format($summary['received']) }}</dd>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Verified donation income</dt>
+            <dd class="mt-1 text-lg font-bold text-slate-950">{{ $currency->format($summary['income']) }}</dd>
         </div>
         @if ($admin)
             <div class="rounded-xl bg-amber-50 p-4">
-                <dt class="text-xs font-semibold uppercase tracking-wide text-amber-900/70">Pending donations</dt>
+                <dt class="text-xs font-semibold uppercase tracking-wide text-amber-900/70">Donation payments awaiting verification</dt>
                 <dd class="mt-1 text-lg font-bold text-amber-950">{{ $currency->format($summary['pending_donations']) }}</dd>
-                <p class="mt-1 text-xs text-amber-900/70">Not included in received funds</p>
+                <p class="mt-1 text-xs text-amber-900/70">Not included in fund income</p>
             </div>
             <div class="rounded-xl bg-sky-50 p-4">
                 <dt class="text-xs font-semibold uppercase tracking-wide text-sky-900/70">Pending assistance requests</dt>

@@ -80,9 +80,9 @@
                     </td>
                     <td class="block px-2 py-2 lg:table-cell lg:px-4 lg:py-4">
                         <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 lg:hidden">Payment</span>
-                        <p class="text-sm font-medium text-slate-800">{{ $donation->paymentRecord?->method_label ?? 'Not
+                        <p class="text-sm font-medium text-slate-800">{{ $donation->latestPayment?->method_label ?? 'Not
                             recorded' }}</p>
-                        <p class="mt-1 text-xs text-slate-500">{{ $donation->paymentRecord?->status_label ?? 'Legacy
+                        <p class="mt-1 text-xs text-slate-500">{{ $donation->latestPayment?->status_label ?? 'Legacy
                             donation' }}</p>
                     </td>
                     <td class="block px-2 py-2 lg:table-cell lg:whitespace-nowrap lg:px-4 lg:py-4">

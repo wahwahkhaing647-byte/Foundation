@@ -143,6 +143,24 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Approve');
     }
 
+    public function test_dashboard_shows_financial_totals_to_donation_managers(): void
+    {
+        $user = $this->createAdminUser();
+        $user->roles()->firstOrFail()->givePermissionTo(
+            Permission::create(['name' => 'manage donations', 'guard_name' => 'web'])
+        );
+
+        $this->actingAs($user)
+            ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertSee('Verified donation income')
+            ->assertSee('Assistance paid (outflow)')
+            ->assertSee('Fund balance')
+            ->assertSee('Available for approval')
+            ->assertSee('Donation payments awaiting verification')
+            ->assertSee('Approved assistance awaiting payment');
+    }
+
     public function test_dashboard_only_shows_statistics_allowed_by_the_users_permissions(): void
     {
         $permission = Permission::create(['name' => 'manage roles', 'guard_name' => 'web']);

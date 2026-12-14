@@ -42,6 +42,9 @@
             @yield('content')
         </main>
 
+        @hasSection('public-footer')
+            @yield('public-footer')
+        @else
         {{-- Footer --}}
         <footer class="bg-[#163322] text-emerald-50">
             <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -113,6 +116,7 @@
                 </div>
             </div>
         </footer>
+        @endif
 
     </div>
     <script>

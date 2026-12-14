@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Donation;
+use App\Models\DonationPayment;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
@@ -27,13 +28,14 @@ class ProjectFundTotalsTest extends TestCase
 
         $this->donate($project, $donor, $statuses['donation_received'], '600.00');
         $this->donate($project, $donor, $statuses['donation_pending'], '125.00');
+        $this->donate($project, $donor, $statuses['donation_rejected'], '250.00');
         $this->application($project, User::factory()->create(), $statuses['application_approved'], '500.00', '500.00');
         $this->application($project, User::factory()->create(), $statuses['application_pending'], '300.00');
 
         $summary = app(ProjectFundTotals::class)->summary($project);
 
         $this->assertSame('1000.00', $summary['goal']);
-        $this->assertSame('600.00', $summary['received']);
+        $this->assertSame('600.00', $summary['income']);
         $this->assertSame('125.00', $summary['pending_donations']);
         $this->assertSame('300.00', $summary['pending_assistance']);
         $this->assertSame('500.00', $summary['approved_assistance']);
@@ -41,6 +43,10 @@ class ProjectFundTotalsTest extends TestCase
         $this->assertSame('500.00', $summary['awaiting_payment']);
         $this->assertSame('600.00', $summary['fund_balance']);
         $this->assertSame('100.00', $summary['available_balance']);
+        $globalSummary = app(ProjectFundTotals::class)->globalSummary();
+        $this->assertSame('600.00', $globalSummary['income']);
+        $this->assertSame('600.00', $globalSummary['fund_balance']);
+        $this->assertSame('100.00', $globalSummary['available_balance']);
 
         $this->get(route('public.projects.show', ['id' => $project->getKey()]))
             ->assertOk()
@@ -288,6 +294,8 @@ class ProjectFundTotalsTest extends TestCase
         $categoryActive = $this->masterItem($categoryStatusCategory, 'active');
         $donationReceived = $this->masterItem($paymentStatusCategory, 'received');
         $donationPending = $this->masterItem($paymentStatusCategory, 'pending');
+        $donationSubmitted = $this->masterItem($paymentStatusCategory, 'submitted');
+        $donationRejected = $this->masterItem($paymentStatusCategory, 'rejected');
         $applicationPending = $this->masterItem($applicationStatusCategory, 'pending');
         $applicationApproved = $this->masterItem($applicationStatusCategory, 'approved');
         MasterDataItem::query()->firstOrCreate(
@@ -317,6 +325,8 @@ class ProjectFundTotalsTest extends TestCase
             [
                 'donation_received' => $donationReceived,
                 'donation_pending' => $donationPending,
+                'donation_submitted' => $donationSubmitted,
+                'donation_rejected' => $donationRejected,
                 'application_pending' => $applicationPending,
                 'application_approved' => $applicationApproved,
             ],
@@ -325,12 +335,32 @@ class ProjectFundTotalsTest extends TestCase
 
     private function donate(Project $project, User $donor, MasterDataItem $status, string $amount): void
     {
-        Donation::query()->create([
+        $donation = Donation::query()->create([
             'user_id' => $donor->getKey(),
             'project_id' => $project->getKey(),
             'amount' => $amount,
             'status_id' => $status->getKey(),
             'donated_at' => now(),
+        ]);
+        $paymentStatusKey = match ($status->key) {
+            'received' => 'received',
+            'rejected' => 'rejected',
+            default => 'submitted',
+        };
+        $paymentStatusId = $paymentStatusKey === $status->key
+            ? $status->getKey()
+            : MasterDataCategory::query()
+                ->where('key', 'payment-status')
+                ->firstOrFail()
+                ->items()
+                ->where('key', $paymentStatusKey)
+                ->value('id');
+
+        DonationPayment::query()->create([
+            'donation_id' => $donation->getKey(),
+            'amount' => $amount,
+            'method' => 'kpay',
+            'status_id' => $paymentStatusId,
         ]);
     }
 

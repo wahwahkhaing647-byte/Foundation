@@ -18,6 +18,7 @@ class DonationPayment extends BaseModel
 
     protected $fillable = [
         'donation_id',
+        'amount',
         'method',
         'transaction_reference',
         'status_id',
@@ -28,6 +29,7 @@ class DonationPayment extends BaseModel
     protected function casts(): array
     {
         return [
+            'amount' => 'decimal:2',
             'verified_at' => 'datetime',
         ];
     }

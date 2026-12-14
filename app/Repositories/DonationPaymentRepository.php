@@ -6,6 +6,7 @@ use App\Contracts\DonationPaymentInterface;
 use App\Models\DonationPayment;
 use App\Models\MasterDataCategory;
 use App\Models\Media;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class DonationPaymentRepository extends BaseRepository implements DonationPaymentInterface
@@ -15,12 +16,12 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
         parent::__construct('DonationPayment');
     }
 
-    public function findForDonationForUpdate(int $donationId): ?DonationPayment
+    public function findForUpdate(int $paymentId): DonationPayment
     {
         return $this->model->newQuery()
-            ->where('donation_id', $donationId)
+            ->with(['status.category', 'donation'])
             ->lockForUpdate()
-            ->first();
+            ->findOrFail($paymentId);
     }
 
     public function statusId(string $key): int
@@ -40,5 +41,39 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
         $payment = $this->model->newQuery()->findOrFail($paymentId);
 
         return $payment->media()->create($data);
+    }
+
+    public function hasVerifiedPaymentForDonation(int $donationId): bool
+    {
+        return $this->model->newQuery()
+            ->where('donation_id', $donationId)
+            ->whereHas('status', static fn (Builder $query) => $query
+                ->where('key', 'received')
+                ->whereHas('category', static fn (Builder $category) => $category
+                    ->where('key', 'payment-status')))
+            ->exists();
+    }
+
+    public function verifiedDonationIncome(?int $projectId = null): int|float|string
+    {
+        return $this->sumForStatus(['received'], $projectId);
+    }
+
+    public function pendingDonationPayments(?int $projectId = null): int|float|string
+    {
+        return $this->sumForStatus(['submitted', 'awaiting_collection'], $projectId);
+    }
+
+    private function sumForStatus(array $statuses, ?int $projectId): int|float|string
+    {
+        return $this->model->newQuery()
+            ->whereHas('status', static fn (Builder $query) => $query
+                ->whereIn('key', $statuses)
+                ->whereHas('category', static fn (Builder $category) => $category
+                    ->where('key', 'payment-status')))
+            ->when($projectId !== null, static fn (Builder $query) => $query
+                ->whereHas('donation', static fn (Builder $donation) => $donation
+                    ->where('project_id', $projectId)))
+            ->sum('amount');
     }
 }

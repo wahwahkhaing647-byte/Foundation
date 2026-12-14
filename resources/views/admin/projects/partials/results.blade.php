@@ -65,6 +65,15 @@
                                         :action="route('role.projects.destroy', ['roleSlug' => request()->route('roleSlug'), 'id' => $project->id])"
                                         :aria-label="'Delete ' . $project->name" title="Delete project?"
                                         message="Projects with submitted assistance applications cannot be deleted." />
+                                @else
+                                    @if (auth()->user()?->can('manage projects'))
+                                        <button type="button" disabled
+                                            class="icon-button cursor-not-allowed text-slate-300"
+                                            aria-label="Cannot delete {{ $project->name }}"
+                                            title="Cannot delete: this project has submitted assistance applications">
+                                            <x-icon name="trash-2" class="h-4 w-4" />
+                                        </button>
+                                    @endif
                                 @endcan
                             </div>
                         </td>

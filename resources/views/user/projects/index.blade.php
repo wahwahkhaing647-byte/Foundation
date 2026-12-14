@@ -69,11 +69,11 @@
         <div class="mt-5 flex items-center justify-end">
             <span class="text-xs text-slate-500">Showing <span
                     x-text="Array.from($el.closest('section').querySelectorAll('[data-project-card]')).filter(card => (projectFilter === 'all' || card.dataset.status === projectFilter) && (!search || card.dataset.search.includes(search.toLowerCase()))).length">{{
-                    $projects->count() }}</span> projects</span>
+                    $projects->count() }}</span> of {{ $projects->total() }} projects</span>
         </div>
 
         <div
-            class="mt-2 grid auto-rows-[300px] grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:auto-rows-[292px] xl:grid-cols-4">
+            class="mt-2 grid auto-rows-[300px] grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:auto-rows-[292px] lg:grid-cols-4">
             @forelse ($projects as $project)
             @php
             $today = now()->startOfDay();
@@ -118,7 +118,7 @@
         </div>
 
         @if ($projects->hasPages())
-        <div class="mt-4">{{ $projects->links() }}</div>
+        <div class="mt-4">{{ $projects->links('vendor.pagination.default') }}</div>
         @endif
     </div>
 </section>

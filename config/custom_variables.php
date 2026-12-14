@@ -16,6 +16,8 @@ return array(
   'DONATION_RESUBMITTED' => 'donation_resubmitted',
   'DONATION_APPROVED' => 'donation_approved',
   'DONATION_REJECTED' => 'donation_rejected',
+  'DONATION_PAYMENT_VERIFIED' => 'donation_payment_verified',
+  'DONATION_PAYMENT_REJECTED' => 'donation_payment_rejected',
   'ACT_FAIL' => 'action_failed',
   'TRUE' => true,
   'FALSE' => false,

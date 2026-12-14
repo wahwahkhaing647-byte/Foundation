@@ -4,6 +4,7 @@
 
 @php
     $isResubmission = $donation !== null;
+    $latestPayment = $donation?->payments?->sortByDesc('id')->first();
     $donationOpen = $project->isDonationOpen() || $isResubmission;
     $canDonate = auth()->user()?->can('donate') ?? false;
     $openOnError = $errors->any()
@@ -16,7 +17,7 @@
     open: @js($openOnError || $autoOpen),
     step: @js($openOnError && old('payment_method') ? 2 : ($isResubmission ? 2 : 1)),
     amount: @js($openOnError ? old('amount') : ($donation?->amount ?? '')),
-    paymentMethod: @js($openOnError ? old('payment_method', '') : ($donation?->paymentRecord?->method ?? ''))
+    paymentMethod: @js($openOnError ? old('payment_method', '') : ($latestPayment?->method ?? ''))
 }">
     @if ($showTrigger)
         <button
@@ -67,7 +68,7 @@
                                 <span class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
                                     <x-icon name="shield" class="h-5 w-5" />
                                 </span>
-                                {{ $isResubmission ? 'Resubmit donation' : 'Donation submission (test)' }}
+                                {{ $isResubmission ? 'Resubmit donation' : 'Donation submission' }}
                             </h2>
                             <p class="mt-4 text-xl font-bold text-slate-950 md:hidden">{{ $project->name }}</p>
                         </div>
@@ -124,7 +125,7 @@
                                             max="9999999999999.99"
                                             step="1"
                                             required
-                                            value="{{ $openOnError ? old('amount') : '' }}"
+                                            value="{{ $openOnError ? old('amount') : ($donation?->amount ?? '') }}"
                                             class="min-w-0 flex-1 border-0 bg-transparent px-3 py-3 text-xl font-semibold text-slate-900 outline-none focus:ring-0"
                                             placeholder="Enter amount"
                                         >
@@ -180,7 +181,7 @@
                                             type="text"
                                             x-bind:required="paymentMethod !== 'cash'"
                                             x-bind:disabled="!paymentMethod || paymentMethod === 'cash'"
-                                            value="{{ $openOnError ? old('transaction_reference') : ($donation?->paymentRecord?->transaction_reference ?? '') }}"
+                                            value="{{ $openOnError ? old('transaction_reference') : ($latestPayment?->transaction_reference ?? '') }}"
                                             class="input-control"
                                             maxlength="255"
                                             placeholder="Enter the transaction reference"
@@ -204,10 +205,10 @@
                                 </div>
 
                                 <p x-show="paymentMethod === 'cash'" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-5 text-amber-900">
-                                    This test submission will be marked as awaiting cash review. No real payment is verified.
+                                    Cash is verified by an administrator after the full donation amount is received.
                                 </p>
 
-                                <p class="text-xs leading-5 text-slate-500">Testing workflow only: admin approval does not verify a real-world payment.</p>
+                                <p class="text-xs leading-5 text-slate-500">Online payments are verified manually by an administrator using the transaction reference and proof.</p>
                                 <button type="submit" :disabled="!paymentMethod" class="btn-primary w-full">
                                     {{ $isResubmission ? 'Resubmit donation' : 'Submit donation for review' }}
                                 </button>

@@ -111,24 +111,37 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         return $this->sumForProjectByStatus($projectId, 'approved', 'approved_amount', true);
     }
 
+    public function approvedAmountAcrossProjects(): int|float|string
+    {
+        return $this->sumForProjectByStatus(null, 'approved', 'approved_amount');
+    }
+
+    public function paidApprovedAmountAcrossProjects(): int|float|string
+    {
+        return $this->sumForProjectByStatus(null, 'approved', 'approved_amount', true);
+    }
+
     public function pendingRequestedAmountForProject(int $projectId): int|float|string
     {
         return $this->sumForProjectByStatus($projectId, 'pending', 'requested_amount');
     }
 
     private function sumForProjectByStatus(
-        int $projectId,
+        ?int $projectId,
         string $status,
         string $amountColumn,
         bool $paidOnly = false
     ): int|float|string {
         $query = $this->model->newQuery()
-            ->where('project_id', $projectId)
             ->whereNotNull($amountColumn)
             ->whereHas('status', static fn (Builder $query) => $query
                 ->where('key', $status)
                 ->whereHas('category', static fn (Builder $category) => $category
                     ->where('key', 'financial-assistance-application-status')));
+
+        if ($projectId !== null) {
+            $query->where('project_id', $projectId);
+        }
 
         if ($paidOnly) {
             $query->whereNotNull('disbursed_at');
