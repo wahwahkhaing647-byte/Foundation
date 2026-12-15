@@ -8,6 +8,7 @@ use App\Models\DonationPayment;
 use App\Models\DonationReview;
 use App\Models\Project;
 use App\Models\User;
+use App\Notifications\AdminResponseNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -208,6 +209,20 @@ class Donations extends Common
                 ]
             );
 
+            $donation->loadMissing('project');
+            $projectName = $donation->project?->name ?? 'your project';
+            $message = "Your donation payment for {$projectName} was verified and accepted.";
+
+            if (filled($note)) {
+                $message .= ' Administrator response: '.$note;
+            }
+
+            $this->notifyDonor(
+                $donation,
+                'Donation payment verified',
+                $message
+            );
+
             return $verifiedPayment;
         });
     }
@@ -253,8 +268,26 @@ class Donations extends Common
                 ]
             );
 
+            $donation->loadMissing('project');
+            $projectName = $donation->project?->name ?? 'your project';
+            $this->notifyDonor(
+                $donation,
+                'Donation payment rejected',
+                "Your donation payment for {$projectName} was rejected. Administrator response: {$note}"
+            );
+
             return $rejectedPayment;
         });
+    }
+
+    private function notifyDonor(Donation $donation, string $title, string $message): void
+    {
+        $donation->loadMissing('user');
+        $donation->user->notify(new AdminResponseNotification(
+            $title,
+            $message,
+            route('donations.mine')
+        ));
     }
 
     private function ensurePendingPayment(DonationPayment $payment, Donation $donation): void

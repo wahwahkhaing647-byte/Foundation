@@ -14,7 +14,7 @@ class InAppNotificationController
             'notifications' => $request->user()
                 ->notifications()
                 ->latest()
-                ->paginate(15),
+                ->paginate(3),
         ]);
     }
 
@@ -26,8 +26,10 @@ class InAppNotificationController
             ->firstOrFail()
             ->markAsRead();
 
+        $page = max(1, $request->integer('page', 1));
+
         return redirect()
-            ->route('notifications.index')
+            ->route('notifications.index', $page > 1 ? ['page' => $page] : [])
             ->with('success', 'Notification marked as read.');
     }
 }

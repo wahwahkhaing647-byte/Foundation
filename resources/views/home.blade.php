@@ -176,7 +176,7 @@ $categoryCount = $categories->count();
     RICH FOREST HERO SECTION
     ========================================================= --}}
     <section
-        class="relative isolate min-h-[500px] overflow-hidden bg-cover bg-center bg-no-repeat text-white sm:min-h-[560px]"
+        class="relative isolate min-h-[500px] w-full overflow-hidden bg-cover bg-center bg-no-repeat text-white sm:min-h-[560px]"
         style="background-image:
         linear-gradient(
             90deg,
@@ -233,7 +233,7 @@ $categoryCount = $categories->count();
     {{-- =========================================================
     CATEGORIES & FILTER BAR (COLOR-CODED)
     ========================================================= --}}
-    <section id="categories" @mouseenter="onMouseEnter()" @mouseleave="onMouseLeave()" class="bg-emerald-200/55 py-7 sm:py-8">
+    <section id="categories" @mouseenter="onMouseEnter()" @mouseleave="onMouseLeave()" class="w-full bg-emerald-200/55 py-7 sm:py-8">
         <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div>
                 <span class="inline-flex rounded-full bg-[#173F35] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white">
@@ -357,7 +357,7 @@ $categoryCount = $categories->count();
     {{-- =========================================================
     ONGOING PROJECTS SECTION
     ========================================================= --}}
-    <section id="ongoing-projects" class="border-y border-emerald-900/15 bg-emerald-200/55 py-14">
+    <section id="ongoing-projects" class="w-full border-y border-emerald-900/15 bg-emerald-200/55 py-14">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
@@ -400,42 +400,44 @@ $categoryCount = $categories->count();
         </div>
     </section>
 
-    <section id="how-it-works" class="mx-auto max-w-7xl bg-emerald-200/55 px-4 py-16 sm:px-6 lg:px-8">
-        <div class="mx-auto max-w-2xl text-center">
-            <span
-                class="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-900">
-                Simple and transparent
-            </span>
-            <h2 class="mt-3 text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">How It Works</h2>
-            <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-                A clear path from joining our community to making a meaningful difference.
-            </p>
-        </div>
+    <section id="how-it-works" class="w-full bg-emerald-200/55 py-16">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="mx-auto max-w-2xl text-center">
+                <span
+                    class="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-900">
+                    Simple and transparent
+                </span>
+                <h2 class="mt-3 text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">How It Works</h2>
+                <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
+                    A clear path from joining our community to making a meaningful difference.
+                </p>
+            </div>
 
-        <div class="mt-10 grid gap-5 md:grid-cols-3">
-            @foreach ([
-            ['number' => '01', 'icon' => 'user-round', 'title' => 'Create your account', 'description' => 'Sign up to
-            explore projects, contribute, or apply to join our team.'],
-            ['number' => '02', 'icon' => 'users', 'title' => 'Choose your path', 'description' => 'Select a role that
-            matches how you would like to support our foundation.'],
-            ['number' => '03', 'icon' => 'check-circle', 'title' => 'Make an impact', 'description' => 'Our team reviews
-            position applications, then approved members can get involved.'],
-            ] as $step)
-            <article class="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-900 text-white">
-                        <x-icon :name="$step['icon']" class="h-5 w-5" />
-                    </span>
-                    <span class="text-sm font-bold tracking-widest text-emerald-700/50">{{ $step['number'] }}</span>
-                </div>
-                <h3 class="mt-5 text-lg font-bold text-emerald-950">{{ $step['title'] }}</h3>
-                <p class="mt-2 text-sm leading-6 text-slate-600">{{ $step['description'] }}</p>
-            </article>
-            @endforeach
+            <div class="mt-10 grid gap-5 md:grid-cols-3">
+                @foreach ([
+                ['number' => '01', 'icon' => 'user-round', 'title' => 'Create your account', 'description' => 'Sign up to
+                explore projects, contribute, or apply to join our team.'],
+                ['number' => '02', 'icon' => 'users', 'title' => 'Choose your path', 'description' => 'Select a role that
+                matches how you would like to support our foundation.'],
+                ['number' => '03', 'icon' => 'check-circle', 'title' => 'Make an impact', 'description' => 'Our team reviews
+                position applications, then approved members can get involved.'],
+                ] as $step)
+                <article class="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-900 text-white">
+                            <x-icon :name="$step['icon']" class="h-5 w-5" />
+                        </span>
+                        <span class="text-sm font-bold tracking-widest text-emerald-700/50">{{ $step['number'] }}</span>
+                    </div>
+                    <h3 class="mt-5 text-lg font-bold text-emerald-950">{{ $step['title'] }}</h3>
+                    <p class="mt-2 text-sm leading-6 text-slate-600">{{ $step['description'] }}</p>
+                </article>
+                @endforeach
+            </div>
         </div>
     </section>
 
-    <section id="join-our-team" class="bg-emerald-200/55 px-4 py-16 text-emerald-950 sm:px-6 lg:px-8">
+    <section id="join-our-team" class="w-full bg-emerald-200/55 px-4 py-16 text-emerald-950 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl">
             <div class="mx-auto max-w-2xl text-center">
                 <span
@@ -498,180 +500,186 @@ $categoryCount = $categories->count();
     ========================================================= --}}
     @if ($completedItems->isNotEmpty())
     <section id="completed-projects"
-        class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 border-emerald-900/15 bg-emerald-200/55">
-        <div>
-            <span
-                class="inline-block rounded-full bg-slate-800 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
-                Archive
-            </span>
-            <h2 class="mt-2 text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl">
-                Completed Projects
-            </h2>
-            <p class="mt-1 text-sm text-emerald-900/80">
-                Previously completed projects and concluded support cycles.
-            </p>
-        </div>
+        class="w-full border-emerald-900/15 bg-emerald-200/55 py-14">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div>
+                <span
+                    class="inline-block rounded-full bg-slate-800 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
+                    Archive
+                </span>
+                <h2 class="mt-2 text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl">
+                    Completed Projects
+                </h2>
+                <p class="mt-1 text-sm text-emerald-900/80">
+                    Previously completed projects and concluded support cycles.
+                </p>
+            </div>
 
-        <div class="mt-6 space-y-3.5">
-            @foreach ($completedItems as $completed)
-            <div
-                class="flex flex-col justify-between gap-4 rounded-2xl border border-emerald-900/15 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
-                <div class="flex items-start gap-4">
-                    <div
-                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-900">
-                        <x-icon name="check-circle" class="h-5 w-5" />
-                    </div>
-
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="text-sm font-bold text-slate-900 sm:text-base">
-                                {{ $completed->title }}
-                            </h3>
-                            <span
-                                class="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
-                                {{ $completed->category }}
-                            </span>
+            <div class="mt-6 space-y-3.5">
+                @foreach ($completedItems as $completed)
+                <div
+                    class="flex flex-col justify-between gap-4 rounded-2xl border border-emerald-900/15 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
+                    <div class="flex items-start gap-4">
+                        <div
+                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-900">
+                            <x-icon name="check-circle" class="h-5 w-5" />
                         </div>
 
-                        <p class="mt-1 text-xs text-slate-600">
-                            {{ $completed->outcome }}
-                        </p>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-sm font-bold text-slate-900 sm:text-base">
+                                    {{ $completed->title }}
+                                </h3>
+                                <span
+                                    class="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                                    {{ $completed->category }}
+                                </span>
+                            </div>
 
-                        <p class="mt-1 text-xs font-semibold text-rose-600">
-                            {{ $completed->note ?? 'Applications are closed for this project.' }}
-                        </p>
+                            <p class="mt-1 text-xs text-slate-600">
+                                {{ $completed->outcome }}
+                            </p>
+
+                            <p class="mt-1 text-xs font-semibold text-rose-600">
+                                {{ $completed->note ?? 'Applications are closed for this project.' }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 sm:text-right">
+                        <div>
+                            <span
+                                class="inline-flex items-center rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-700">
+                                Completed
+                            </span>
+                            <p class="mt-1 text-[11px] text-slate-500">
+                                {{ $completed->period }}
+                            </p>
+                        </div>
                     </div>
                 </div>
-
-                <div class="flex items-center gap-3 sm:text-right">
-                    <div>
-                        <span
-                            class="inline-flex items-center rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-700">
-                            Completed
-                        </span>
-                        <p class="mt-1 text-[11px] text-slate-500">
-                            {{ $completed->period }}
-                        </p>
-                    </div>
-                </div>
+                @endforeach
             </div>
-            @endforeach
         </div>
     </section>
     @endif
     {{-- =========================================================
     ABOUT US SECTION
     ========================================================= --}}
-    <section id="about-us" class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 bg-emerald-200/55">
-        <div
-            class="grid items-center gap-8 rounded-3xl border border-emerald-900/15 bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
+    <section id="about-us" class="w-full bg-emerald-200/55 py-12">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div
+                class="grid items-center gap-8 rounded-3xl border border-emerald-900/15 bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
 
-            {{-- Left: Mission & Story --}}
-            <div class="lg:col-span-7">
-                <span
-                    class="inline-block rounded-full bg-emerald-900 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
-                    About Us
-                </span>
+                {{-- Left: Mission & Story --}}
+                <div class="lg:col-span-7">
+                    <span
+                        class="inline-block rounded-full bg-emerald-900 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
+                        About Us
+                    </span>
 
-                <h2 class="mt-3 text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl">
-                    Direct financial assistance built on clarity and accountability
-                </h2>
+                    <h2 class="mt-3 text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl">
+                        Direct financial assistance built on clarity and accountability
+                    </h2>
 
-                <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-                    Our foundation helps individuals and families who cannot afford essential education, healthcare, or
-                    basic living costs. Instead of complicated intermediaries, we focus on clear eligibility review,
-                    dedicated project funds, and transparent financial tracking.
-                </p>
+                    <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
+                        Our foundation helps individuals and families who cannot afford essential education, healthcare, or
+                        basic living costs. Instead of complicated intermediaries, we focus on clear eligibility review,
+                        dedicated project funds, and transparent financial tracking.
+                    </p>
 
-                <p class="mt-3 text-sm leading-6 text-slate-600">
-                    Every initiative operates with clear start-to-finish tracking and structured approval records so
-                    contributors can see where support goes and applicants receive fair, timely assistance.
-                </p>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">
+                        Every initiative operates with clear start-to-finish tracking and structured approval records so
+                        contributors can see where support goes and applicants receive fair, timely assistance.
+                    </p>
 
-                <div class="mt-6 flex flex-wrap gap-3">
-                    <a href="#ongoing-projects"
-                        class="inline-flex items-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-800 sm:text-sm">
-                        <span>Browse Active Initiatives</span>
-                        <x-icon name="arrow-right" class="h-4 w-4" />
-                    </a>
+                    <div class="mt-6 flex flex-wrap gap-3">
+                        <a href="#ongoing-projects"
+                            class="inline-flex items-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-800 sm:text-sm">
+                            <span>Browse Active Initiatives</span>
+                            <x-icon name="arrow-right" class="h-4 w-4" />
+                        </a>
 
-                    <a href="#cta-banner"
-                        class="inline-flex items-center gap-2 rounded-xl border border-emerald-900/20 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-100 sm:text-sm">
-                        <span>Support or Apply</span>
-                    </a>
+                        <a href="#cta-banner"
+                            class="inline-flex items-center gap-2 rounded-xl border border-emerald-900/20 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-100 sm:text-sm">
+                            <span>Support or Apply</span>
+                        </a>
+                    </div>
                 </div>
+
+                {{-- Right: Core Principles Cards --}}
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5">
+                    <div class="rounded-2xl border border-emerald-900/10 bg-emerald-50/80 p-4">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-900 text-white">
+                            <x-icon name="shield" class="h-4 w-4" />
+                        </div>
+                        <h3 class="mt-3 text-sm font-bold text-emerald-950">
+                            Project-Isolated Funds
+                        </h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-600">
+                            Contributions stay tied to their intended initiatives with clear allocation records.
+                        </p>
+                    </div>
+
+                    <div class="rounded-2xl border border-emerald-900/10 bg-teal-50/80 p-4">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-800 text-white">
+                            <x-icon name="check-circle" class="h-4 w-4" />
+                        </div>
+                        <h3 class="mt-3 text-sm font-bold text-slate-900">
+                            Structured Review
+                        </h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-600">
+                            Requested vs. approved support amounts are reviewed carefully against program capacity.
+                        </p>
+                    </div>
+
+                    <div class="rounded-2xl border border-emerald-900/10 bg-amber-50/80 p-4">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-700 text-white">
+                            <x-icon name="book-open" class="h-4 w-4" />
+                        </div>
+                        <h3 class="mt-3 text-sm font-bold text-slate-900">
+                            Education First
+                        </h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-600">
+                            Helping students stay in school and complete studies without financial interruption.
+                        </p>
+                    </div>
+
+                    <div class="rounded-2xl border border-emerald-900/10 bg-cyan-50/80 p-4">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-800 text-white">
+                            <x-icon name="heart-pulse" class="h-4 w-4" />
+                        </div>
+                        <h3 class="mt-3 text-sm font-bold text-slate-900">
+                            Essential Care Aid
+                        </h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-600">
+                            Supporting urgent medical needs and household stability during difficult periods.
+                        </p>
+                    </div>
+                </div>
+
             </div>
-
-            {{-- Right: Core Principles Cards --}}
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5">
-                <div class="rounded-2xl border border-emerald-900/10 bg-emerald-50/80 p-4">
-                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-900 text-white">
-                        <x-icon name="shield" class="h-4 w-4" />
-                    </div>
-                    <h3 class="mt-3 text-sm font-bold text-emerald-950">
-                        Project-Isolated Funds
-                    </h3>
-                    <p class="mt-1 text-xs leading-5 text-slate-600">
-                        Contributions stay tied to their intended initiatives with clear allocation records.
-                    </p>
-                </div>
-
-                <div class="rounded-2xl border border-emerald-900/10 bg-teal-50/80 p-4">
-                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-800 text-white">
-                        <x-icon name="check-circle" class="h-4 w-4" />
-                    </div>
-                    <h3 class="mt-3 text-sm font-bold text-slate-900">
-                        Structured Review
-                    </h3>
-                    <p class="mt-1 text-xs leading-5 text-slate-600">
-                        Requested vs. approved support amounts are reviewed carefully against program capacity.
-                    </p>
-                </div>
-
-                <div class="rounded-2xl border border-emerald-900/10 bg-amber-50/80 p-4">
-                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-700 text-white">
-                        <x-icon name="book-open" class="h-4 w-4" />
-                    </div>
-                    <h3 class="mt-3 text-sm font-bold text-slate-900">
-                        Education First
-                    </h3>
-                    <p class="mt-1 text-xs leading-5 text-slate-600">
-                        Helping students stay in school and complete studies without financial interruption.
-                    </p>
-                </div>
-
-                <div class="rounded-2xl border border-emerald-900/10 bg-cyan-50/80 p-4">
-                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-800 text-white">
-                        <x-icon name="heart-pulse" class="h-4 w-4" />
-                    </div>
-                    <h3 class="mt-3 text-sm font-bold text-slate-900">
-                        Essential Care Aid
-                    </h3>
-                    <p class="mt-1 text-xs leading-5 text-slate-600">
-                        Supporting urgent medical needs and household stability during difficult periods.
-                    </p>
-                </div>
-            </div>
-
         </div>
     </section>
 
     {{-- =========================================================
     MAKE A DIFFERENCE CTA BANNER
     ========================================================= --}}
-    <section id="cta-banner" class="mx-auto max-w-7xl px-4 pt-2 pb-16 sm:px-6 lg:px-8 bg-emerald-200/55">
-        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <a href="{{ route('register') }}"
-                class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
-                <x-icon name="heart-pulse" class="h-4 w-4 text-emerald-800" />
-                <span>Donate Now</span>
-            </a>
+    <section id="cta-banner" class="w-full bg-emerald-200/55 pt-2 pb-16">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a href="{{ route('register') }}"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
+                    <x-icon name="heart-pulse" class="h-4 w-4 text-emerald-800" />
+                    <span>Donate Now</span>
+                </a>
 
-            <a href="{{ route('register') }}"
-                class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/45 bg-emerald-800/70 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
-                <span>Apply for Assistance</span>
-                <x-icon name="arrow-right" class="h-4 w-4" />
-            </a>
+                <a href="{{ route('register') }}"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/45 bg-emerald-800/70 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                    <span>Apply for Assistance</span>
+                    <x-icon name="arrow-right" class="h-4 w-4" />
+                </a>
+            </div>
         </div>
     </section>
 

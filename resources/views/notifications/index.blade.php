@@ -94,6 +94,7 @@
                 <form method="POST" action="{{ route('notifications.read', $notification->id) }}">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="page" value="{{ $notifications->currentPage() }}">
                     <button type="submit"
                         class="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50">
                         Mark as read
@@ -116,7 +117,12 @@
     @endforelse
 
     @if ($notifications->hasPages())
-    <div>{{ $notifications->links('vendor.pagination.default') }}</div>
+    <div class="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-sm text-slate-500">
+            Showing {{ $notifications->firstItem() }} to {{ $notifications->lastItem() }} of {{ $notifications->total() }} notifications
+        </p>
+        {{ $notifications->links('vendor.pagination.default') }}
+    </div>
     @endif
 </section>
 @endsection

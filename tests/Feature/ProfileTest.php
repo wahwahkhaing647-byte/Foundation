@@ -25,6 +25,36 @@ class ProfileTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_profile_and_password_forms_open_in_dialogs(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/profile')
+            ->assertOk()
+            ->assertSee('Edit Profile')
+            ->assertSee('Change Password')
+            ->assertSee('Personal Information')
+            ->assertSee('My addresses')
+            ->assertSee('Phone Number')
+            ->assertSee('Joined Date')
+            ->assertSee('Add address')
+            ->assertSee('Security &amp; Password', false)
+            ->assertSee('x-ref="addressDialog"', false)
+            ->assertSee('$refs.addressDialog.showModal()', false)
+            ->assertSee('aria-labelledby="address-dialog-title"', false)
+            ->assertSee(route('addresses.store'), false)
+            ->assertSee('aria-label="Change profile photo"', false)
+            ->assertSee('h-24 w-24 shrink-0', false)
+            ->assertSee('overflow-hidden rounded-full border border-emerald-100', false)
+            ->assertDontSee('Change photo')
+            ->assertSee('role="dialog"', false)
+            ->assertSee(route('profile.update'), false)
+            ->assertSee(route('password.update'), false)
+            ->assertSee('$refs.profileDialog.showModal()', false)
+            ->assertSee('$refs.passwordDialog.showModal()', false);
+    }
+
     public function test_profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();
@@ -118,6 +148,11 @@ class ProfileTest extends TestCase
         Storage::disk('private')->assertExists($firstPath);
         $this->get(route('profile.image', $user))->assertOk();
         $this->get(route('profile.image', $otherUser))->assertForbidden();
+        $this->actingAs($user->fresh())
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('class="h-full w-full object-cover"', false)
+            ->assertSee(route('profile.image', ['user' => $user]).'?v='.sha1($firstPath), false);
 
         $this->post(route('profile.image.update'), [
             'image' => UploadedFile::fake()->image('replacement.jpg', 300, 300),
@@ -127,6 +162,11 @@ class ProfileTest extends TestCase
         $this->assertNotSame($firstPath, $replacementPath);
         Storage::disk('private')->assertMissing($firstPath);
         Storage::disk('private')->assertExists($replacementPath);
+        $this->actingAs($user->fresh())
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee(route('profile.image', ['user' => $user]).'?v='.sha1($replacementPath), false)
+            ->assertDontSee('?v='.sha1($firstPath), false);
 
         $this->actingAs($user)
             ->delete(route('profile.image.delete'))

@@ -14,7 +14,6 @@ services:
             - ../config:/var/www/html/backend/config
             - ../database:/var/www/html/backend/database
             - ../resources:/var/www/html/backend/resources
-            - ../public:/var/www/html/backend/public
             - ../storage:/var/www/html/backend/storage
             - ../bootstrap/app.php:/var/www/html/backend/bootstrap/app.php
             - ../bootstrap/providers.php:/var/www/html/backend/bootstrap/providers.php
@@ -49,8 +48,6 @@ services:
             context: ..
             dockerfile: docker/Dockerfile
             target: web
-        volumes:
-            - ../public:/var/www/html/backend/public:ro
 
         ports:
             - "${APP_HTTP_PORT:?APP_HTTP_PORT must be set in project-root .env}:80"

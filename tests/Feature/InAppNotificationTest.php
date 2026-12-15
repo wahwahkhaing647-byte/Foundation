@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\AdminResponseNotification;
 use App\Notifications\AssistanceAdminApprovedNotification;
 use App\Notifications\FundManagerApprovedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,6 +55,65 @@ class InAppNotificationTest extends TestCase
     {
         $this->get(route('notifications.index'))
             ->assertRedirect(route('login'));
+    }
+
+    public function test_admin_response_notification_renders_its_message_and_action_link(): void
+    {
+        $user = User::factory()->create();
+        $user->notify(new AdminResponseNotification(
+            'Application rejected',
+            'Please update the missing information.',
+            route('role-applications.index')
+        ));
+
+        $this->actingAs($user)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('Application rejected')
+            ->assertSee('Please update the missing information.')
+            ->assertSee('href="'.route('role-applications.index').'"', false);
+    }
+
+    public function test_notifications_are_paginated_and_read_actions_keep_the_current_page(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 6) as $number) {
+            $createdAt = now()->addSeconds($number);
+            $user->notifications()->create([
+                'id' => (string) Str::uuid(),
+                'type' => 'test-notification',
+                'data' => [
+                    'title' => "Notification {$number}",
+                    'message' => "Message {$number}",
+                ],
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('Showing 1 to 3 of 6 notifications')
+            ->assertSee('Notification 6')
+            ->assertSee('Notification 4')
+            ->assertDontSee('Notification 3')
+            ->assertSee('page=2', false);
+
+        $notification = $user->notifications()
+            ->where('data->title', 'Notification 3')
+            ->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('notifications.index', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('Showing 4 to 6 of 6 notifications')
+            ->assertSee('Notification 3')
+            ->assertDontSee('Notification 6');
+
+        $this->patch(route('notifications.read', $notification->id), ['page' => 2])
+            ->assertRedirect(route('notifications.index', ['page' => 2]));
     }
 
     public function test_fund_manager_action_reauthenticates_and_lands_on_the_fund_manager_dashboard(): void

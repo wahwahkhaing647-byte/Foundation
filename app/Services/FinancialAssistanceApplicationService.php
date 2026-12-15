@@ -6,6 +6,7 @@ use App\Models\FinancialAssistanceApplication;
 use App\Models\Media;
 use App\Models\Project;
 use App\Models\User;
+use App\Notifications\AdminResponseNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -284,6 +285,20 @@ class FinancialAssistanceApplicationService extends Common
                 ]
             );
 
+            $approvedApplication->loadMissing('project');
+            $projectName = $approvedApplication->project?->name ?? 'your project';
+            $message = "Your financial assistance application for {$projectName} was approved.";
+
+            if (filled($note)) {
+                $message .= ' Administrator response: '.$note;
+            }
+
+            $this->notifyApplicant(
+                $approvedApplication,
+                'Financial assistance application approved',
+                $message
+            );
+
             return $approvedApplication;
         });
     }
@@ -378,6 +393,14 @@ class FinancialAssistanceApplicationService extends Common
                     'project_id' => $paidApplication->project_id,
                 ]
             );
+
+            $paidApplication->loadMissing('project');
+            $projectName = $paidApplication->project?->name ?? 'your project';
+            $this->notifyApplicant(
+                $paidApplication,
+                'Financial assistance payment sent',
+                "An administrator recorded payment for your approved financial assistance application for {$projectName}."
+            );
         });
     }
 
@@ -456,6 +479,14 @@ class FinancialAssistanceApplicationService extends Common
                     $reviewedApplication,
                     ['project_id' => $reviewedApplication->project_id]
                 );
+
+                $reviewedApplication->loadMissing('project');
+                $projectName = $reviewedApplication->project?->name ?? 'your project';
+                $this->notifyApplicant(
+                    $reviewedApplication,
+                    'Financial assistance application rejected',
+                    "Your financial assistance application for {$projectName} was rejected. Administrator response: {$note}"
+                );
             }
 
             return $reviewedApplication;
@@ -469,6 +500,19 @@ class FinancialAssistanceApplicationService extends Common
                 'application' => 'Only pending applications can be updated or reviewed.',
             ]);
         }
+    }
+
+    private function notifyApplicant(
+        FinancialAssistanceApplication $application,
+        string $title,
+        string $message
+    ): void {
+        $application->loadMissing('user');
+        $application->user->notify(new AdminResponseNotification(
+            $title,
+            $message,
+            route('financial-assistance-applications.show', ['id' => $application->getKey()])
+        ));
     }
 
     private function hasPaymentDetails(FinancialAssistanceApplication $application): bool

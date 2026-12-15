@@ -158,6 +158,21 @@ class FinancialAssistanceApplicationTest extends TestCase
             'reviewed_by' => $reviewer->id,
             'review_note' => 'Approved after reviewing the request.',
         ]);
+        $approvalNotification = $applicant->notifications()->firstOrFail();
+        $this->assertSame('Financial assistance application approved', $approvalNotification->data['title']);
+        $this->assertStringContainsString(
+            'Administrator response: Approved after reviewing the request.',
+            $approvalNotification->data['message']
+        );
+        $this->assertSame(
+            route('financial-assistance-applications.show', ['id' => $application->id]),
+            $approvalNotification->data['action_url']
+        );
+        $this->actingAs($applicant)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('Financial assistance application approved')
+            ->assertSee('Approved after reviewing the request.');
 
         $secondApplicant = $this->userWithPermission('submit assistance applications');
         $secondApplication = FinancialAssistanceApplication::query()->create([
@@ -176,6 +191,12 @@ class FinancialAssistanceApplicationTest extends TestCase
             'status_id' => $statuses['rejected']->id,
             'reviewed_by' => $reviewer->id,
         ]);
+        $rejectionNotification = $secondApplicant->notifications()->firstOrFail();
+        $this->assertSame('Financial assistance application rejected', $rejectionNotification->data['title']);
+        $this->assertStringContainsString(
+            'Administrator response: The submitted information is incomplete.',
+            $rejectionNotification->data['message']
+        );
 
         $this->actingAs($reviewer)
             ->patch(route('financial-assistance-applications.reject', $application), [
@@ -188,15 +209,36 @@ class FinancialAssistanceApplicationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_assistance_review_decisions_render_in_two_columns(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $applicant = $this->userWithPermission('submit assistance applications');
+        $reviewer = $this->userWithPermission('review assistance applications');
+        $application = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->id,
+            'user_id' => $applicant->id,
+            'status_id' => $statuses['pending']->id,
+            ...$this->validApplication(),
+        ]);
+
+        $this->actingAs($reviewer)
+            ->get(route('financial-assistance-applications.review.show', ['id' => $application->id]))
+            ->assertOk()
+            ->assertSee('Approve application')
+            ->assertSee('Reject application')
+            ->assertSee('md:grid-cols-2', false);
+    }
+
     public function test_successful_assistance_reviews_and_disbursements_are_logged_without_sensitive_notes(): void
     {
         [$project, $statuses] = $this->projectFixture();
         $reviewer = User::factory()->create();
         $this->actingAs($reviewer);
+        $approvedApplicant = User::factory()->create();
 
         $approvedApplication = FinancialAssistanceApplication::query()->create([
             'project_id' => $project->id,
-            'user_id' => User::factory()->create()->id,
+            'user_id' => $approvedApplicant->id,
             'status_id' => $statuses['pending']->id,
             ...$this->validApplication(),
         ]);
@@ -213,14 +255,35 @@ class FinancialAssistanceApplicationTest extends TestCase
             'contact_phone' => '+1 555 0100',
         ]);
         $service->markPaid($approvedApplication, $reviewer);
+        $this->assertSame(2, $approvedApplicant->notifications()->count());
+        $this->assertSame(
+            1,
+            $approvedApplicant->notifications()
+                ->where('data->title', 'Financial assistance application approved')
+                ->count()
+        );
+        $this->assertSame(
+            1,
+            $approvedApplicant->notifications()
+                ->where('data->title', 'Financial assistance payment sent')
+                ->count()
+        );
 
+        $rejectedApplicant = User::factory()->create();
         $rejectedApplication = FinancialAssistanceApplication::query()->create([
             'project_id' => $project->id,
-            'user_id' => User::factory()->create()->id,
+            'user_id' => $rejectedApplicant->id,
             'status_id' => $statuses['pending']->id,
             ...$this->validApplication(),
         ]);
         $service->reject($rejectedApplication->id, $reviewer, 'Another sensitive note.');
+        $this->assertSame(1, $rejectedApplicant->notifications()->count());
+        $this->assertSame(
+            1,
+            $rejectedApplicant->notifications()
+                ->where('data->title', 'Financial assistance application rejected')
+                ->count()
+        );
 
         $this->assertDatabaseHas('activity_logs', [
             'user_id' => $reviewer->getKey(),
