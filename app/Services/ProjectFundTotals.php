@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Contracts\DonationPaymentInterface;
 use App\Contracts\FinancialAssistanceApplicationInterface;
 use App\Models\Project;
+use Illuminate\Support\Collection;
 
 class ProjectFundTotals
 {
@@ -58,6 +59,56 @@ class ProjectFundTotals
             'fund_balance' => $this->fromCents($incomeCents - $paidCents),
             'available_balance' => $this->fromCents($incomeCents - $approvedCents),
         ];
+    }
+
+    public function assistanceSummary(array $filters = []): array
+    {
+        $approvedCents = $this->toCents(
+            $this->applications->approvedAmountAcrossProjects($filters)
+        );
+        $paidCents = $this->toCents(
+            $this->applications->paidApprovedAmountAcrossProjects($filters)
+        );
+
+        return [
+            'approved_assistance' => $this->fromCents($approvedCents),
+            'paid_assistance' => $this->fromCents($paidCents),
+        ];
+    }
+
+    /**
+     * @param array<int, int> $projectIds
+     * @return Collection<int, array{income: string, approved_assistance: string}>
+     */
+    public function financialSummariesByProjectIds(array $projectIds): Collection
+    {
+        $projectIds = array_values(array_unique(array_map('intval', $projectIds)));
+        $summaries = collect();
+
+        foreach (array_chunk($projectIds, 500) as $projectIdChunk) {
+            $incomeByProject = $this->payments
+                ->verifiedDonationIncomeByProjectIds($projectIdChunk)
+                ->keyBy('project_id');
+            $approvedByProject = $this->applications
+                ->approvedAmountsByProjectIds($projectIdChunk)
+                ->keyBy('project_id');
+            $chunkProjectIds = $incomeByProject->keys()
+                ->merge($approvedByProject->keys())
+                ->unique();
+
+            foreach ($chunkProjectIds as $projectId) {
+                $summaries->put((int) $projectId, [
+                    'income' => $this->fromCents($this->toCents(
+                        $incomeByProject->get($projectId)?->income
+                    )),
+                    'approved_assistance' => $this->fromCents($this->toCents(
+                        $approvedByProject->get($projectId)?->approved_amount
+                    )),
+                ]);
+            }
+        }
+
+        return $summaries;
     }
 
     public function availableBalanceCents(Project $project): int

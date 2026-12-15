@@ -25,8 +25,8 @@ class CurrencyService
         return $this->code = trim($currency->value);
     }
 
-    public function format(int|float|string $amount): string
+    public function format(int|float|string $amount, int $decimals = 2): string
     {
-        return $this->code().' '.number_format((float) $amount, 2);
+        return $this->code().' '.number_format((float) $amount, $decimals);
     }
 }

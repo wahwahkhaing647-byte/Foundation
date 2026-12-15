@@ -1,13 +1,17 @@
 @php
 $initialStep = 1;
 if ($errors->any()) {
-$initialStep = $errors->hasAny(['category_id', 'name', 'target_fund_amount', 'image'])
+$hasImageErrors = collect($errors->keys())->contains(
+    fn ($key) => $key === 'image' || str_starts_with($key, 'image.')
+);
+$initialStep = $errors->hasAny(['category_id', 'name', 'target_fund_amount']) || $hasImageErrors
 ? 1
 : ($errors->hasAny(['start_date', 'end_date', 'application_start_date', 'application_deadline']) ? 2 : 3);
 }
-$currentImage = isset($project)
-    ? $project->media->first(fn ($media) => str_starts_with($media->mime_type, 'image/'))
-    : null;
+$currentImages = isset($project)
+    ? $project->media->filter(fn ($media) => str_starts_with($media->mime_type, 'image/'))
+    : collect();
+$currentImage = $currentImages->first();
 @endphp
 
 <form method="POST" action="{{ $action }}" enctype="multipart/form-data" x-data="{ step: {{ $initialStep }} }"
@@ -87,13 +91,20 @@ $currentImage = isset($project)
                             label="Project image"
                             :current-filename="$currentImage?->original_filename ?? ($currentImage ? 'Uploaded project image' : null)"
                             :preview-url="$currentImage?->inlineDataUri()"
-                            hint="JPEG, PNG, or WebP. Maximum file size: 2 MB."
+                            hint="Select one or more JPEG, PNG, or WebP images. Maximum file size: 2 MB per image."
+                            multiple
                             x-bind:required="step === 1 && !previewUrl"
                         />
-                        @if ($currentImage)
-                        <p class="text-sm text-slate-600">
-                            Leave blank to keep the current image, or choose a new image to replace it.
-                        </p>
+                        @if ($currentImages->isNotEmpty())
+                        <div class="space-y-1 text-sm text-slate-600">
+                            <p>Current project photos ({{ $currentImages->count() }}):</p>
+                            <ul class="list-inside list-disc">
+                                @foreach ($currentImages as $image)
+                                <li>{{ $image->original_filename ?? 'Uploaded project image' }}</li>
+                                @endforeach
+                            </ul>
+                            <p>Leave blank to keep them. The first new photo replaces the cover; additional photos are added.</p>
+                        </div>
                         @endif
                     </div>
                 </div>

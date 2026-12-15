@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Donation;
+use App\Models\DonationPayment;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
@@ -12,6 +14,7 @@ use App\Models\User;
 use App\Contracts\ActivityLogInterface;
 use App\Services\ActivityLogService;
 use App\Services\FinancialAssistanceApplicationService;
+use Database\Seeders\MessageSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
@@ -22,6 +25,13 @@ use Tests\TestCase;
 class FinancialAssistanceApplicationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(MessageSeeder::class);
+    }
 
     public function test_project_application_is_separate_from_role_requests_and_stores_private_media(): void
     {
@@ -128,6 +138,7 @@ class FinancialAssistanceApplicationTest extends TestCase
             'status_id' => $statuses['pending']->id,
             ...$this->validApplication(),
         ]);
+        $this->fundProject($project, $applicant, '1250.00');
         $otherUser = $this->userWithPermission('submit assistance applications');
 
         $this->actingAs($applicant)
@@ -149,12 +160,16 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($reviewer)
             ->patch(route('financial-assistance-applications.approve', $application), [
                 'review_note' => 'Approved after reviewing the request.',
+                'approved_amount' => '1000.00',
             ])
-            ->assertRedirect(route('financial-assistance-applications.show', $application));
+            ->assertRedirect(route('financial-assistance-applications.review.show', [
+                'id' => $application->getKey(),
+            ]));
 
         $this->assertDatabaseHas('financial_assistance_applications', [
             'id' => $application->id,
             'status_id' => $statuses['approved']->id,
+            'approved_amount' => '1000.00',
             'reviewed_by' => $reviewer->id,
             'review_note' => 'Approved after reviewing the request.',
         ]);
@@ -333,7 +348,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         [$project, $statuses] = $this->projectFixture();
         $user = $this->userWithPermission('submit assistance applications');
         $project->update([
-            'application_availability_id' => $statuses['inactive']->id,
+            'application_deadline' => today()->subDay()->toDateString(),
         ]);
 
         $this->actingAs($user)
@@ -440,6 +455,37 @@ class FinancialAssistanceApplicationTest extends TestCase
         $user->givePermissionTo($permission);
 
         return $user;
+    }
+
+    private function fundProject(Project $project, User $donor, string $amount): void
+    {
+        $paymentStatusCategory = MasterDataCategory::query()->create([
+            'key' => 'payment-status',
+            'name' => 'Payment status',
+            'is_active' => true,
+        ]);
+        $receivedStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $paymentStatusCategory->getKey(),
+            'key' => 'received',
+            'value' => 'Received',
+            'label' => 'Received',
+            'is_active' => true,
+        ]);
+        $donation = Donation::query()->create([
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => $amount,
+            'status_id' => $receivedStatus->getKey(),
+            'donated_at' => now(),
+        ]);
+
+        DonationPayment::query()->create([
+            'donation_id' => $donation->getKey(),
+            'amount' => $amount,
+            'method' => 'kpay',
+            'status_id' => $receivedStatus->getKey(),
+            'verified_at' => now(),
+        ]);
     }
 
     private function validApplication(): array

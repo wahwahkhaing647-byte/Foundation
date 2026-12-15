@@ -88,7 +88,7 @@ class Project extends BaseModel
 
     public function media(): MorphMany
     {
-        return $this->morphMany(Media::class, 'mediable');
+        return $this->morphMany(Media::class, 'mediable')->orderBy('media.id');
     }
 
     public function financialAssistanceApplications(): HasMany

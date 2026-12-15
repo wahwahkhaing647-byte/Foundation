@@ -3,11 +3,13 @@
 namespace App\Repositories;
 
 use App\Contracts\DonationPaymentInterface;
+use App\Models\Donation;
 use App\Models\DonationPayment;
 use App\Models\MasterDataCategory;
 use App\Models\Media;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Collection;
 
 class DonationPaymentRepository extends BaseRepository implements DonationPaymentInterface
 {
@@ -56,7 +58,33 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
 
     public function verifiedDonationIncome(?int $projectId = null): int|float|string
     {
-        return $this->sumForStatus(['received'], $projectId);
+        return $this->verifiedDonationsQuery($projectId)->sum('amount');
+    }
+
+    public function verifiedDonationIncomeByProjectIds(array $projectIds): Collection
+    {
+        if ($projectIds === []) {
+            return collect();
+        }
+
+        return $this->verifiedDonationsQuery()
+            ->whereIn('project_id', $projectIds)
+            ->select('project_id')
+            ->selectRaw('SUM(amount) as income')
+            ->groupBy('project_id')
+            ->get();
+    }
+
+    private function verifiedDonationsQuery(?int $projectId = null): Builder
+    {
+        return Donation::query()
+            ->whereHas('payments', static fn (Builder $payment): Builder => $payment
+                ->whereHas('status', static fn (Builder $status): Builder => $status
+                    ->where('key', 'received')
+                    ->whereHas('category', static fn (Builder $category): Builder => $category
+                        ->where('key', 'payment-status'))))
+            ->when($projectId !== null, static fn (Builder $query): Builder => $query
+                ->where('project_id', $projectId));
     }
 
     public function pendingDonationPayments(?int $projectId = null): int|float|string

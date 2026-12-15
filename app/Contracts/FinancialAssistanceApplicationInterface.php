@@ -6,6 +6,7 @@ use App\Models\Address;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 interface FinancialAssistanceApplicationInterface extends BaseInterface
 {
@@ -27,11 +28,16 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
 
     public function approvedAmountForProject(int $projectId): int|float|string;
 
+    /**
+     * @return Collection<int, object{project_id: int, approved_amount: int|float|string}>
+     */
+    public function approvedAmountsByProjectIds(array $projectIds): Collection;
+
     public function paidApprovedAmountForProject(int $projectId): int|float|string;
 
-    public function approvedAmountAcrossProjects(): int|float|string;
+    public function approvedAmountAcrossProjects(array $filters = []): int|float|string;
 
-    public function paidApprovedAmountAcrossProjects(): int|float|string;
+    public function paidApprovedAmountAcrossProjects(array $filters = []): int|float|string;
 
     public function pendingRequestedAmountForProject(int $projectId): int|float|string;
 }

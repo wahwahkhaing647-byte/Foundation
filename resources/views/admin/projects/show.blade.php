@@ -10,8 +10,11 @@ $project = $project ?? $data ?? null;
 
 @section('content')
 @php
-$cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'],
-true));
+$projectImages = $project->media->filter(
+    fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)
+);
+$cover = $projectImages->first();
+$additionalImages = $projectImages->skip(1);
 $coverDataUri = $cover?->inlineDataUri();
 @endphp
 
@@ -75,6 +78,24 @@ $coverDataUri = $cover?->inlineDataUri();
                 {{ $project->status?->label ?? $project->status?->value ?? 'Unknown' }}
             </span>
         </div>
+
+        @if ($additionalImages->isNotEmpty())
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            @foreach ($additionalImages as $image)
+            @php($imageDataUri = $image->inlineDataUri())
+            @if ($imageDataUri)
+            <figure class="min-w-0">
+                <img src="{{ $imageDataUri }}"
+                    alt="Project photo {{ $loop->iteration + 1 }} for {{ $project->name }}"
+                    class="h-28 w-full rounded-lg object-cover">
+                <figcaption class="mt-1 truncate text-xs text-slate-500">
+                    {{ $image->original_filename ?? 'Project photo' }}
+                </figcaption>
+            </figure>
+            @endif
+            @endforeach
+        </div>
+        @endif
     </section>
 
     <section class="surface-card p-4 sm:p-5" aria-label="Project information">

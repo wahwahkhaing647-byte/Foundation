@@ -6,8 +6,11 @@
 $donationsOpen = $data->isDonationOpen();
 $applicationsOpen = $data->isApplicationOpen();
 $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applications') ?? false;
-$cover = $data->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'],
-true));
+$projectImages = $data->media->filter(
+    fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)
+);
+$cover = $projectImages->first();
+$additionalImages = $projectImages->skip(1);
 $coverDataUri = $cover?->inlineDataUri();
 $applyUrl = auth()->guest()
 ? route('financial-assistance-applications.create', ['project' => $data])
@@ -38,7 +41,8 @@ $applyUrl = auth()->guest()
 
         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div class="grid lg:grid-cols-2">
-                <div class="relative min-h-[340px] overflow-hidden lg:min-h-[390px]">
+                <div class="overflow-hidden">
+                    <div class="relative min-h-[340px] overflow-hidden lg:min-h-[390px]">
                     @if ($coverDataUri)
                         <img src="{{ $coverDataUri }}" alt="Cover image for {{ $data->name }}"
                             class="absolute inset-0 h-full w-full object-cover">
@@ -48,14 +52,33 @@ $applyUrl = auth()->guest()
                         </div>
                     @endif
 
-                    <div class="absolute left-5 top-5 flex items-center gap-2">
-                        <span class="rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-sm">
-                            {{ $data->category?->name ?? 'Community Support' }}
-                        </span>
-                        <span class="rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm">
-                            <span class="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-200"></span>{{ $donationsOpen ? 'Active' : 'Closed' }}
-                        </span>
+                        <div class="absolute left-5 top-5 flex items-center gap-2">
+                            <span class="rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-sm">
+                                {{ $data->category?->name ?? 'Community Support' }}
+                            </span>
+                            <span class="rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm">
+                                <span class="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-200"></span>{{ $donationsOpen ? 'Active' : 'Closed' }}
+                            </span>
+                        </div>
                     </div>
+
+                    @if ($additionalImages->isNotEmpty())
+                    <div class="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4">
+                        @foreach ($additionalImages as $image)
+                        @php($imageDataUri = $image->inlineDataUri())
+                        @if ($imageDataUri)
+                        <figure class="min-w-0">
+                            <img src="{{ $imageDataUri }}"
+                                alt="Project photo {{ $loop->iteration + 1 }} for {{ $data->name }}"
+                                class="h-20 w-full rounded-lg object-cover sm:h-24">
+                            <figcaption class="mt-1 truncate text-xs text-slate-500">
+                                {{ $image->original_filename ?? 'Project photo' }}
+                            </figcaption>
+                        </figure>
+                        @endif
+                        @endforeach
+                    </div>
+                    @endif
                 </div>
 
                 <div class="flex min-w-0 flex-col justify-center px-6 py-8 sm:px-10 lg:px-12">

@@ -140,6 +140,73 @@
             </a>
         @endif
 
+        @can('view reports')
+            <div
+                x-data="{ open: {{ request()->routeIs('role.reports.*') ? 'true' : 'false' }} }"
+                class="space-y-1"
+            >
+                <button
+                    type="button"
+                    @click="open = !open"
+                    :aria-expanded="open"
+                    aria-controls="reports-menu"
+                    @class([
+                        'flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-white/10 text-white' => request()->routeIs('role.reports.*'),
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.reports.*'),
+                    ])
+                >
+                    <span class="flex items-center gap-3">
+                        <x-icon name="file-text" class="h-4 w-4 shrink-0" />
+                        <span title="Reports">Reports</span>
+                    </span>
+                    <x-icon name="chevron-down" class="h-4 w-4 shrink-0 transition-transform" x-bind:class="{ 'rotate-180': open }" />
+                </button>
+                <div id="reports-menu" x-cloak x-show="open" x-transition class="ml-3 space-y-1 border-l border-white/10 pl-3">
+                    <a href="{{ route('role.reports.financial', ['roleSlug' => request()->route('roleSlug')]) }}"
+                        title="Financial Report"
+                        @class([
+                            'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                            'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.reports.financial'),
+                            'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.reports.financial'),
+                        ])>
+                        <span title="Financial Report">Financial Report</span>
+                    </a>
+                    @can('view donation reports')
+                        <a href="{{ route('role.reports.donations', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            title="Donation Report"
+                            @class([
+                                'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                                'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.reports.donations'),
+                                'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.reports.donations'),
+                            ])>
+                            <span title="Donation Report">Donation Report</span>
+                        </a>
+                    @endcan
+                    @can('view assistance reports')
+                        <a href="{{ route('role.reports.assistance', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            title="Financial Assistance Report"
+                            @class([
+                                'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                                'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.reports.assistance'),
+                                'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.reports.assistance'),
+                            ])>
+                            <span title="Financial Assistance Report">Financial Assistance Report</span>
+                        </a>
+                    @endcan
+                    <a href="{{ route('role.reports.projects', ['roleSlug' => request()->route('roleSlug')]) }}"
+                        title="Project Report"
+                        @class([
+                            'flex min-h-9 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                            'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.reports.projects'),
+                            'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.reports.projects'),
+                        ])>
+                        <span title="Project Report">Project Report</span>
+                    </a>
+                </div>
+            </div>
+        @endcan
+
         @if (auth()->user()->can('manage users') && \Illuminate\Support\Facades\Route::has('role.users.index'))
             <a href="{{ route('role.users.index', ['roleSlug' => request()->route('roleSlug')]) }}"
                 title="User Management"

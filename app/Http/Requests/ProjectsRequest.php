@@ -58,10 +58,13 @@ class ProjectsRequest extends FormRequest
             'description'                 => ['nullable', 'string'],
             'image'                       => [
                 $imageRequirement,
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
+                Rule::when(
+                    is_array($this->file('image')),
+                    ['array', 'min:1'],
+                    ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048']
+                ),
             ],
+            'image.*'                     => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'target_fund_amount'          => [
                 'required',
                 'numeric',

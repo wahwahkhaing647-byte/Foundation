@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Collection;
 
 class FinancialAssistanceApplicationRepository extends BaseRepository implements FinancialAssistanceApplicationInterface
 {
@@ -106,19 +107,33 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         return $this->sumForProjectByStatus($projectId, 'approved', 'approved_amount');
     }
 
+    public function approvedAmountsByProjectIds(array $projectIds): Collection
+    {
+        if ($projectIds === []) {
+            return collect();
+        }
+
+        return $this->applicationAmountsQuery('approved', 'approved_amount')
+            ->whereIn('project_id', $projectIds)
+            ->select('project_id')
+            ->selectRaw('SUM(approved_amount) as approved_amount')
+            ->groupBy('project_id')
+            ->get();
+    }
+
     public function paidApprovedAmountForProject(int $projectId): int|float|string
     {
         return $this->sumForProjectByStatus($projectId, 'approved', 'approved_amount', true);
     }
 
-    public function approvedAmountAcrossProjects(): int|float|string
+    public function approvedAmountAcrossProjects(array $filters = []): int|float|string
     {
-        return $this->sumForProjectByStatus(null, 'approved', 'approved_amount');
+        return $this->sumForProjectByStatus(null, 'approved', 'approved_amount', false, $filters);
     }
 
-    public function paidApprovedAmountAcrossProjects(): int|float|string
+    public function paidApprovedAmountAcrossProjects(array $filters = []): int|float|string
     {
-        return $this->sumForProjectByStatus(null, 'approved', 'approved_amount', true);
+        return $this->sumForProjectByStatus(null, 'approved', 'approved_amount', true, $filters);
     }
 
     public function pendingRequestedAmountForProject(int $projectId): int|float|string
@@ -130,8 +145,24 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         ?int $projectId,
         string $status,
         string $amountColumn,
-        bool $paidOnly = false
+        bool $paidOnly = false,
+        array $filters = []
     ): int|float|string {
+        $query = $this->applicationAmountsQuery($status, $amountColumn, $paidOnly, $filters);
+
+        if ($projectId !== null) {
+            $query->where('project_id', $projectId);
+        }
+
+        return $query->sum($amountColumn);
+    }
+
+    private function applicationAmountsQuery(
+        string $status,
+        string $amountColumn,
+        bool $paidOnly = false,
+        array $filters = []
+    ): Builder {
         $query = $this->model->newQuery()
             ->whereNotNull($amountColumn)
             ->whereHas('status', static fn (Builder $query) => $query
@@ -139,14 +170,18 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
                 ->whereHas('category', static fn (Builder $category) => $category
                     ->where('key', 'financial-assistance-application-status')));
 
-        if ($projectId !== null) {
-            $query->where('project_id', $projectId);
+        if (filled($filters['from_date'] ?? null)) {
+            $query->whereDate('created_at', '>=', $filters['from_date']);
+        }
+
+        if (filled($filters['to_date'] ?? null)) {
+            $query->whereDate('created_at', '<=', $filters['to_date']);
         }
 
         if ($paidOnly) {
             $query->whereNotNull('disbursed_at');
         }
 
-        return $query->sum($amountColumn);
+        return $query;
     }
 }

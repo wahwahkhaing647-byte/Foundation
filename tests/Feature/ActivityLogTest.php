@@ -189,6 +189,8 @@ class ActivityLogTest extends TestCase
         $this->get(route('role.activity-logs.index', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSee('Activity History')
+            ->assertSee('name="search"', false)
+            ->assertSee('name="action"', false)
             ->assertSee('Role assigned to user.')
             ->assertSee($superAdmin->name);
 

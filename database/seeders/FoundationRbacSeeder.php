@@ -88,6 +88,9 @@ class FoundationRbacSeeder extends Seeder
                 'view own payments',
 
                 'view funds',
+                'view reports',
+                'view donation reports',
+                'view assistance reports',
                 'manage funds',
 
                 'view disbursements',
@@ -137,6 +140,9 @@ class FoundationRbacSeeder extends Seeder
                     'verify payments',
 
                     'view funds',
+                    'view reports',
+                    'view donation reports',
+                    'view assistance reports',
 
                     'review role applications',
                 ],
@@ -152,6 +158,7 @@ class FoundationRbacSeeder extends Seeder
 
                     'view assistance applications',
                     'review assistance applications',
+                    'view assistance reports',
 
                     'view donations',
                     'manage donations',
@@ -160,6 +167,7 @@ class FoundationRbacSeeder extends Seeder
                     'verify payments',
 
                     'view funds',
+                    'view reports',
                 ],
 
                 'fund-manager'     => [
@@ -173,6 +181,8 @@ class FoundationRbacSeeder extends Seeder
                     'verify payments',
 
                     'view funds',
+                    'view reports',
+                    'view donation reports',
                 ],
 
                 'user'             => [

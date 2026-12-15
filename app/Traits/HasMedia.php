@@ -2,8 +2,12 @@
 
 namespace App\Traits;
 
+use App\Models\Media;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
+use RuntimeException;
 use Throwable;
 
 trait HasMedia
@@ -11,7 +15,7 @@ trait HasMedia
     /**
      * Save new media files.
      */
-    public function saveMedia($model, $mediaData)
+    public function saveMedia(Model $model, mixed $mediaData, ?array &$storedPaths = null): void
     {
         $mediaData = is_array($mediaData) ? $mediaData : [$mediaData];
 
@@ -20,68 +24,131 @@ trait HasMedia
                 continue;
             }
 
-            $originalName = $file->getClientOriginalName();
-            $mimeType = $file->getMimeType() ?? 'application/octet-stream';
-            $size = $file->getSize() ?? 0;
-            $path = $file->store('uploads', 'private');
-
-            $model->media()->create([
-                'url' => $path,
-                'original_filename' => $originalName,
-                'mime_type' => $mimeType,
-                'size' => $size,
-                'uploaded_at' => now(),
-            ]);
+            $this->createMediaRecord($model, $file, $storedPaths);
         }
     }
 
     /**
-     * Update existing media (replace old file with new file)
+     * Replace one record owned by the model, or its oldest media record.
      */
-    public function updateMedia($model, UploadedFile $file)
-    {
-        $mediaRecord = $model->media()->first();
+    public function updateMedia(
+        Model $model,
+        UploadedFile $file,
+        ?Media $mediaRecord = null,
+        ?array &$storedPaths = null,
+        bool $deletePrevious = true
+    ): ?string {
+        $mediaRecord ??= $model->media()->orderBy('id')->first();
+
+        if ($mediaRecord !== null && (
+            $mediaRecord->mediable_type !== $model->getMorphClass()
+            || (int) $mediaRecord->mediable_id !== (int) $model->getKey()
+        )) {
+            throw new InvalidArgumentException('Media can only be updated through its owning model.');
+        }
+
         $previousPath = $mediaRecord?->url;
-        $originalName = $file->getClientOriginalName();
-        $mimeType = $file->getMimeType() ?? 'application/octet-stream';
-        $size = $file->getSize() ?? 0;
-        $path = $file->store('uploads', 'private');
+        $path = $this->storeMediaFile($file, $storedPaths);
 
         try {
-            $attributes = [
-                'url' => $path,
-                'original_filename' => $originalName,
-                'mime_type' => $mimeType,
-                'size' => $size,
-                'uploaded_at' => now(),
-            ];
-
             if ($mediaRecord) {
-                $mediaRecord->update($attributes);
+                if (! $mediaRecord->update($this->mediaAttributes($file, $path))) {
+                    throw new RuntimeException('The media record could not be updated.');
+                }
             } else {
-                $model->media()->create($attributes);
+                $model->media()->create($this->mediaAttributes($file, $path));
             }
         } catch (Throwable $exception) {
-            Storage::disk('private')->delete($path);
+            if ($storedPaths === null) {
+                $this->deleteUnreferencedMediaFiles([$path]);
+            }
+
             throw $exception;
         }
 
-        if ($previousPath) {
-            Storage::disk('private')->delete($previousPath);
+        if ($deletePrevious && $previousPath !== null) {
+            $this->deleteUnreferencedMediaFiles([$previousPath]);
         }
+
+        return $previousPath;
     }
 
     /**
      * Delete all media related to a model
      */
-    public function deleteMedia($model)
+    public function deleteMedia(Model $model): void
     {
-        $mediaRecords = $model->media()->get();
+        $paths = $model->media()->pluck('url')->all();
+        $model->media()->delete();
 
-        foreach ($mediaRecords as $media) {
-            Storage::disk('private')->delete($media->url);
+        $this->deleteUnreferencedMediaFiles($paths);
+    }
+
+    private function createMediaRecord(
+        Model $model,
+        UploadedFile $file,
+        ?array &$storedPaths
+    ): Media {
+        $path = $this->storeMediaFile($file, $storedPaths);
+
+        try {
+            return $model->media()->create($this->mediaAttributes($file, $path));
+        } catch (Throwable $exception) {
+            if ($storedPaths === null) {
+                $this->deleteUnreferencedMediaFiles([$path]);
+            }
+
+            throw $exception;
+        }
+    }
+
+    private function storeMediaFile(UploadedFile $file, ?array &$storedPaths): string
+    {
+        $path = $file->store('uploads', 'private');
+
+        if (! is_string($path) || $path === '') {
+            throw new RuntimeException('The uploaded media file could not be stored.');
         }
 
-        $model->media()->delete();
+        if ($storedPaths !== null) {
+            $storedPaths[] = $path;
+        }
+
+        return $path;
+    }
+
+    private function mediaAttributes(UploadedFile $file, string $path): array
+    {
+        return [
+            'url' => $path,
+            'original_filename' => $file->getClientOriginalName(),
+            'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
+            'size' => $file->getSize() ?? 0,
+            'uploaded_at' => now(),
+        ];
+    }
+
+    protected function deleteUnreferencedMediaFiles(array $paths): void
+    {
+        $paths = array_values(array_unique(array_filter(
+            $paths,
+            static fn ($path): bool => is_string($path) && $path !== ''
+        )));
+        $paths = array_values(array_filter(
+            $paths,
+            static fn (string $path): bool => ! Media::query()->where('url', $path)->exists()
+        ));
+
+        if ($paths === []) {
+            return;
+        }
+
+        try {
+            if (! Storage::disk('private')->delete($paths)) {
+                report(new RuntimeException('One or more media files could not be removed.'));
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

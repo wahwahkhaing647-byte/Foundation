@@ -10,4 +10,17 @@ class ProjectController extends Controller
     {
         parent::__construct($projects);
     }
+
+    public function show($id)
+    {
+        if (! request()->routeIs('public.projects.show')) {
+            return parent::show($id);
+        }
+
+        $project = $this->service->findPubliclyVisible((int) $id);
+        abort_unless($project, 404);
+        $this->authorize('view', $project);
+
+        return view($this->getBladePath(), ['data' => $project]);
+    }
 }

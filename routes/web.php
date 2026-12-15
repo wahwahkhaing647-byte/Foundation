@@ -19,6 +19,7 @@ use App\Http\Controllers\Web\PermissionController;
 use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\PublicHomeController;
 use App\Http\Controllers\Web\RoleController;
+use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
 use App\Models\FinancialAssistanceApplication;
@@ -165,6 +166,38 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])
             ->middleware('can:view activity logs')
             ->name('activity-logs.index');
+
+        Route::get('/reports/financial', [ReportController::class, 'financial'])
+            ->middleware('can:view reports')
+            ->name('reports.financial');
+
+        Route::get('/reports/financial/export/pdf', [ReportController::class, 'financialPdf'])
+            ->middleware('can:view reports')
+            ->name('reports.financial.pdf');
+
+        Route::get('/reports/donations', [ReportController::class, 'donations'])
+            ->middleware('can:view donation reports')
+            ->name('reports.donations');
+
+        Route::get('/reports/donations/export/pdf', [ReportController::class, 'donationsPdf'])
+            ->middleware('can:view donation reports')
+            ->name('reports.donations.pdf');
+
+        Route::get('/reports/assistance', [ReportController::class, 'assistance'])
+            ->middleware('can:view assistance reports')
+            ->name('reports.assistance');
+
+        Route::get('/reports/assistance/export/pdf', [ReportController::class, 'assistancePdf'])
+            ->middleware('can:view assistance reports')
+            ->name('reports.assistance.pdf');
+
+        Route::get('/reports/projects', [ReportController::class, 'projects'])
+            ->middleware('can:view reports')
+            ->name('reports.projects');
+
+        Route::get('/reports/projects/export/pdf', [ReportController::class, 'projectsPdf'])
+            ->middleware('can:view reports')
+            ->name('reports.projects.pdf');
 
         // Profile
         Route::get('/profile', [ProfileController::class, 'edit'])

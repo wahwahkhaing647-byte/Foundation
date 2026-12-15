@@ -8,8 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use RuntimeException;
+use InvalidArgumentException;
 use Throwable;
 
 class Projects extends Common
@@ -25,18 +24,15 @@ class Projects extends Common
 
     public function create(array $data): Project
     {
-        $image = Arr::pull($data, 'image');
+        $images = $this->normalizeProjectImages(Arr::pull($data, 'image'));
         Arr::pull($data, 'journal');
         $relations = $this->extractRelations($data);
         $storedPaths = [];
 
         try {
-            return DB::transaction(function () use ($data, $image, $relations, &$storedPaths): Project {
+            return DB::transaction(function () use ($data, $images, $relations, &$storedPaths): Project {
                 $project = $this->projectRepository->create($data);
-
-                if ($image instanceof UploadedFile) {
-                    $this->storeProjectImage($project, $image, $storedPaths);
-                }
+                $this->saveMedia($project, $images, $storedPaths);
 
                 $this->syncRelations($project, $relations);
                 $this->activityLogs->record(
@@ -50,14 +46,14 @@ class Projects extends Common
                 return $project;
             });
         } catch (Throwable $exception) {
-            $this->deleteStoredFiles($storedPaths);
+            $this->deleteUnreferencedMediaFiles($storedPaths);
             throw $exception;
         }
     }
 
     public function update(int $id, array $data): Project
     {
-        $image = Arr::pull($data, 'image');
+        $images = $this->normalizeProjectImages(Arr::pull($data, 'image'));
         $relations = $this->extractRelations($data);
         $storedPaths = [];
         $previousPath = null;
@@ -66,19 +62,32 @@ class Projects extends Common
             return DB::transaction(function () use (
                 $id,
                 $data,
-                $image,
+                $images,
                 $relations,
                 &$storedPaths,
                 &$previousPath
             ): Project {
                 $project = $this->projectRepository->findById($id);
-                $previousPath = $image instanceof UploadedFile
-                    ? $project->media()->first()?->url
+                $mediaToReplace = $images !== []
+                    ? $project->media()->where('mime_type', 'like', 'image/%')->first()
                     : null;
+                $previousPath = $mediaToReplace?->url;
                 $project = $this->projectRepository->update($id, $data);
 
-                if ($image instanceof UploadedFile) {
-                    $this->storeProjectImage($project, $image, $storedPaths);
+                foreach ($images as $index => $image) {
+                    if ($index === 0 && $mediaToReplace !== null) {
+                        $previousPath = $this->updateMedia(
+                            $project,
+                            $image,
+                            $mediaToReplace,
+                            $storedPaths,
+                            false
+                        );
+
+                        continue;
+                    }
+
+                    $this->saveMedia($project, [$image], $storedPaths);
                 }
 
                 $this->syncRelations($project, $relations);
@@ -91,15 +100,32 @@ class Projects extends Common
                 );
 
                 if ($previousPath !== null) {
-                    DB::afterCommit(fn () => $this->deleteStoredFiles([$previousPath]));
+                    DB::afterCommit(fn () => $this->deleteUnreferencedMediaFiles([$previousPath]));
                 }
 
                 return $project;
             });
         } catch (Throwable $exception) {
-            $this->deleteStoredFiles($storedPaths);
+            $this->deleteUnreferencedMediaFiles($storedPaths);
             throw $exception;
         }
+    }
+
+    public function delete(int $id): bool
+    {
+        return DB::transaction(function () use ($id): bool {
+            $project = $this->projectRepository->findById($id);
+            $paths = $project->media()->pluck('url')->all();
+
+            if (! $this->projectRepository->delete($id)) {
+                return false;
+            }
+
+            $project->media()->delete();
+            DB::afterCommit(fn () => $this->deleteUnreferencedMediaFiles($paths));
+
+            return true;
+        });
     }
 
     public function search(array $filters): LengthAwarePaginator
@@ -183,47 +209,24 @@ class Projects extends Common
         );
     }
 
-    private function storeProjectImage(Project $project, UploadedFile $image, array &$storedPaths): void
+    /**
+     * @return list<UploadedFile>
+     */
+    private function normalizeProjectImages(mixed $images): array
     {
-        $path = $image->store('uploads', 'private');
-
-        if (! $path) {
-            throw new RuntimeException('The project image could not be stored.');
+        if ($images === null) {
+            return [];
         }
 
-        $storedPaths[] = $path;
-        $attributes = [
-            'url' => $path,
-            'original_filename' => $image->getClientOriginalName(),
-            'mime_type' => $image->getMimeType() ?? 'application/octet-stream',
-            'size' => $image->getSize() ?? 0,
-            'uploaded_at' => now(),
-        ];
-        $media = $project->media()->first();
+        $images = is_array($images) ? array_values($images) : [$images];
 
-        if ($media === null) {
-            $project->media()->create($attributes);
-
-            return;
-        }
-
-        $media->update($attributes);
-    }
-
-    private function deleteStoredFiles(array $paths): void
-    {
-        if ($paths === []) {
-            return;
-        }
-
-        try {
-            if (! Storage::disk('private')->delete($paths)) {
-                report(new RuntimeException(
-                    'Project image cleanup could not be completed.'
-                ));
+        foreach ($images as $image) {
+            if (! $image instanceof UploadedFile) {
+                throw new InvalidArgumentException('Project images must be uploaded files.');
             }
-        } catch (Throwable $cleanupException) {
-            report($cleanupException);
         }
+
+        return $images;
     }
+
 }

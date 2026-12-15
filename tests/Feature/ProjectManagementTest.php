@@ -1,5 +1,4 @@
 <?php
-
 namespace Tests\Feature;
 
 use App\Contracts\ActivityLogInterface;
@@ -30,10 +29,10 @@ class ProjectManagementTest extends TestCase
 
     public function test_category_list_supports_search_and_status_filter_and_blocks_delete_with_projects(): void
     {
-        [$user, $roleSlug] = $this->projectManager();
+        [$user, $roleSlug]   = $this->projectManager();
         [$active, $inactive] = $this->statusItems();
-        $category = $this->category($user, $active, 'Education');
-        $otherCategory = $this->category($user, $inactive, 'Health');
+        $category            = $this->category($user, $active, 'Education');
+        $otherCategory       = $this->category($user, $inactive, 'Health');
 
         $this->actingAs($user)
             ->get(route('role.categories.index', ['roleSlug' => $roleSlug]))
@@ -45,8 +44,8 @@ class ProjectManagementTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('role.categories.index', [
-                'roleSlug' => $roleSlug,
-                'search' => 'Education',
+                'roleSlug'  => $roleSlug,
+                'search'    => 'Education',
                 'status_id' => $category->status_id,
             ]))
             ->assertOk()
@@ -57,7 +56,7 @@ class ProjectManagementTest extends TestCase
             ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
             ->get(route('role.categories.index', [
                 'roleSlug' => $roleSlug,
-                'search' => 'H',
+                'search'   => 'H',
             ]))
             ->assertOk()
             ->assertSee('Health')
@@ -74,7 +73,7 @@ class ProjectManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.categories.edit', [
                 'roleSlug' => $roleSlug,
-                'id' => $category->id,
+                'id'       => $category->id,
             ]))
             ->assertOk()
             ->assertSee('Edit category')
@@ -85,7 +84,7 @@ class ProjectManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.categories.show', [
                 'roleSlug' => $roleSlug,
-                'id' => $category->id,
+                'id'       => $category->id,
             ]))
             ->assertOk()
             ->assertSee('Associated projects')
@@ -94,7 +93,7 @@ class ProjectManagementTest extends TestCase
         $this->from(route('role.categories.index', ['roleSlug' => $roleSlug]))
             ->delete(route('role.categories.destroy', [
                 'roleSlug' => $roleSlug,
-                'id' => $category->id,
+                'id'       => $category->id,
             ]))
             ->assertForbidden();
 
@@ -102,7 +101,7 @@ class ProjectManagementTest extends TestCase
 
         $this->delete(route('role.categories.destroy', [
             'roleSlug' => $roleSlug,
-            'id' => $otherCategory->id,
+            'id'       => $otherCategory->id,
         ]))->assertRedirect(route('role.categories.index', ['roleSlug' => $roleSlug]));
 
         $this->assertDatabaseMissing('categories', ['id' => $otherCategory->id]);
@@ -110,15 +109,15 @@ class ProjectManagementTest extends TestCase
 
     public function test_role_prefixed_category_edit_and_delete_use_the_category_id(): void
     {
-        [$user, $roleSlug] = $this->projectManager();
+        [$user, $roleSlug]   = $this->projectManager();
         [$active, $inactive] = $this->statusItems();
-        $category = $this->category($user, $active, 'Editable category');
-        $protectedCategory = $this->category($user, $inactive, 'Protected category');
+        $category            = $this->category($user, $active, 'Editable category');
+        $protectedCategory   = $this->category($user, $inactive, 'Protected category');
 
         $this->actingAs($user)
             ->get(route('role.categories.edit', [
                 'roleSlug' => $roleSlug,
-                'id' => $category->id,
+                'id'       => $category->id,
             ]))
             ->assertOk()
             ->assertSee('Edit category')
@@ -131,7 +130,7 @@ class ProjectManagementTest extends TestCase
         $this->from(route('role.categories.index', ['roleSlug' => $roleSlug]))
             ->delete(route('role.categories.destroy', [
                 'roleSlug' => $roleSlug,
-                'id' => $protectedCategory->id,
+                'id'       => $protectedCategory->id,
             ]))
             ->assertForbidden();
 
@@ -139,7 +138,7 @@ class ProjectManagementTest extends TestCase
 
         $this->delete(route('role.categories.destroy', [
             'roleSlug' => $roleSlug,
-            'id' => $category->id,
+            'id'       => $category->id,
         ]))->assertRedirect(route('role.categories.index', ['roleSlug' => $roleSlug]));
 
         $this->assertDatabaseMissing('categories', ['id' => $category->id]);
@@ -150,7 +149,7 @@ class ProjectManagementTest extends TestCase
         Storage::fake('private');
 
         [$user, $roleSlug] = $this->projectManager();
-        [$active] = $this->statusItems();
+        [$active]          = $this->statusItems();
 
         $this->actingAs($user)
             ->get(route('role.categories.create', ['roleSlug' => $roleSlug]))
@@ -158,18 +157,18 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Category image');
 
         $this->post(route('role.categories.store', ['roleSlug' => $roleSlug]), [
-            'name' => 'Education',
+            'name'        => 'Education',
             'description' => 'Education support projects.',
-            'status_id' => $this->categoryStatusItem('active')->id,
-            'image' => UploadedFile::fake()->image('category-cover.png'),
+            'status_id'   => $this->categoryStatusItem('active')->id,
+            'image'       => UploadedFile::fake()->image('category-cover.png'),
         ])->assertRedirect(route('role.categories.index', ['roleSlug' => $roleSlug]));
 
         $category = Category::query()->where('name', 'Education')->firstOrFail();
         $this->assertSame($user->id, $category->created_by);
-        $existingMedia = $category->media()->firstOrFail();
+        $existingMedia    = $category->media()->firstOrFail();
         $existingImageUrl = route('categories.image', [
             'id' => $category->id,
-            'v' => $existingMedia->cacheVersion(),
+            'v'  => $existingMedia->cacheVersion(),
         ]);
         Storage::disk('private')->assertExists($existingMedia->url);
 
@@ -181,7 +180,7 @@ class ProjectManagementTest extends TestCase
 
         $this->get(route('role.categories.edit', [
             'roleSlug' => $roleSlug,
-            'id' => $category->id,
+            'id'       => $category->id,
         ]))
             ->assertOk()
             ->assertSee($category->created_at->format('M j, Y g:i A'))
@@ -202,19 +201,19 @@ class ProjectManagementTest extends TestCase
 
         $this->put(route('role.categories.update', [
             'roleSlug' => $roleSlug,
-            'id' => $category->id,
+            'id'       => $category->id,
         ]), [
-            'name' => $category->name,
+            'name'        => $category->name,
             'description' => $category->description,
-            'status_id' => $this->categoryStatusItem('active')->id,
-            'image' => UploadedFile::fake()->image('replacement-cover.png'),
+            'status_id'   => $this->categoryStatusItem('active')->id,
+            'image'       => UploadedFile::fake()->image('replacement-cover.png'),
         ])->assertRedirect(route('role.categories.index', ['roleSlug' => $roleSlug]));
 
         $replacement = $category->fresh()->media()->firstOrFail();
         $this->assertNotSame($existingMedia->url, $replacement->url);
         $replacementImageUrl = route('categories.image', [
             'id' => $category->id,
-            'v' => $replacement->cacheVersion(),
+            'v'  => $replacement->cacheVersion(),
         ]);
         $this->assertNotSame($existingImageUrl, $replacementImageUrl);
         $this->assertSame(1, $category->fresh()->media()->count());
@@ -223,7 +222,7 @@ class ProjectManagementTest extends TestCase
 
         $this->get(route('role.categories.edit', [
             'roleSlug' => $roleSlug,
-            'id' => $category->id,
+            'id'       => $category->id,
         ]))
             ->assertOk()
             ->assertSee('replacement-cover.png')
@@ -258,23 +257,23 @@ class ProjectManagementTest extends TestCase
         $legacyStatuses = collect([
             ['key' => 'active', 'value' => 'Active'],
             ['key' => 'pending', 'value' => 'Pending'],
-        ])->map(fn (array $status): MasterDataItem => MasterDataItem::query()->create([
+        ])->map(fn(array $status): MasterDataItem => MasterDataItem::query()->create([
             'master_data_category_id' => $generalStatus->id,
-            'key' => $status['key'],
-            'value' => $status['value'],
-            'label' => $status['value'],
-            'is_active' => true,
+            'key'                     => $status['key'],
+            'value'                   => $status['value'],
+            'label'                   => $status['value'],
+            'is_active'               => true,
         ]));
-        $user = User::factory()->create();
+        $user           = User::factory()->create();
         $activeCategory = Category::query()->create([
-            'name' => 'Active category',
+            'name'       => 'Active category',
             'created_by' => $user->id,
-            'status_id' => $legacyStatuses[0]->id,
+            'status_id'  => $legacyStatuses[0]->id,
         ]);
         $pendingCategory = Category::query()->create([
-            'name' => 'Pending category',
+            'name'       => 'Pending category',
             'created_by' => $user->id,
-            'status_id' => $legacyStatuses[1]->id,
+            'status_id'  => $legacyStatuses[1]->id,
         ]);
 
         (new MasterDataItemSeeder)->run();
@@ -291,14 +290,14 @@ class ProjectManagementTest extends TestCase
                 ->all()
         );
         $this->assertDatabaseHas('categories', [
-            'id' => $activeCategory->id,
+            'id'        => $activeCategory->id,
             'status_id' => MasterDataItem::query()
                 ->where('master_data_category_id', $categoryStatus->id)
                 ->where('key', 'active')
                 ->value('id'),
         ]);
         $this->assertDatabaseHas('categories', [
-            'id' => $pendingCategory->id,
+            'id'        => $pendingCategory->id,
             'status_id' => MasterDataItem::query()
                 ->where('master_data_category_id', $categoryStatus->id)
                 ->where('key', 'inactive')
@@ -308,24 +307,24 @@ class ProjectManagementTest extends TestCase
 
     public function test_category_form_and_filter_use_only_category_status_items(): void
     {
-        [$user, $roleSlug] = $this->projectManager();
+        [$user, $roleSlug]                                  = $this->projectManager();
         [$projectActive, $projectInactive, $projectPending] = $this->statusItems();
-        $categoryActive = $this->categoryStatusItem('active');
-        $categoryInactive = $this->categoryStatusItem('inactive');
-        $activeCategory = $this->category($user, $projectActive, 'Education');
+        $categoryActive                                     = $this->categoryStatusItem('active');
+        $categoryInactive                                   = $this->categoryStatusItem('inactive');
+        $activeCategory                                     = $this->category($user, $projectActive, 'Education');
         $this->category($user, $projectInactive, 'Health');
 
         $this->actingAs($user)
             ->get(route('role.categories.create', ['roleSlug' => $roleSlug]))
             ->assertOk()
-            ->assertSee('value="'.$categoryActive->id.'"', false)
-            ->assertSee('value="'.$categoryInactive->id.'"', false)
-            ->assertDontSee('value="'.$projectPending->id.'"', false)
+            ->assertSee('value="' . $categoryActive->id . '"', false)
+            ->assertSee('value="' . $categoryInactive->id . '"', false)
+            ->assertDontSee('value="' . $projectPending->id . '"', false)
             ->assertDontSee('Pending');
 
         $this->actingAs($user)
             ->get(route('role.categories.index', [
-                'roleSlug' => $roleSlug,
+                'roleSlug'  => $roleSlug,
                 'status_id' => $categoryActive->id,
             ]))
             ->assertOk()
@@ -335,21 +334,21 @@ class ProjectManagementTest extends TestCase
 
     public function test_home_lists_active_categories_without_public_projects(): void
     {
-        $user = User::factory()->create();
-        $activeCategoryStatus = $this->categoryStatusItem('active');
+        $user                   = User::factory()->create();
+        $activeCategoryStatus   = $this->categoryStatusItem('active');
         $inactiveCategoryStatus = $this->categoryStatusItem('inactive');
 
         Category::query()->create([
-            'name' => 'Water',
+            'name'        => 'Water',
             'description' => 'Water support',
-            'created_by' => $user->id,
-            'status_id' => $activeCategoryStatus->id,
+            'created_by'  => $user->id,
+            'status_id'   => $activeCategoryStatus->id,
         ]);
         Category::query()->create([
-            'name' => 'Inactive category',
+            'name'        => 'Inactive category',
             'description' => 'Not publicly visible',
-            'created_by' => $user->id,
-            'status_id' => $inactiveCategoryStatus->id,
+            'created_by'  => $user->id,
+            'status_id'   => $inactiveCategoryStatus->id,
         ]);
 
         $this->get(route('home'))
@@ -363,10 +362,10 @@ class ProjectManagementTest extends TestCase
     {
         Storage::fake('private');
 
-        [$user, $roleSlug] = $this->projectManager();
+        [$user, $roleSlug]   = $this->projectManager();
         [$active, $inactive] = $this->statusItems();
-        $activeCategory = $this->category($user, $active, 'Active category');
-        $inactiveCategory = $this->category($user, $inactive, 'Inactive category');
+        $activeCategory      = $this->category($user, $active, 'Active category');
+        $inactiveCategory    = $this->category($user, $inactive, 'Inactive category');
 
         $this->actingAs($user)
             ->get(route('role.projects.create', ['roleSlug' => $roleSlug]))
@@ -386,19 +385,19 @@ class ProjectManagementTest extends TestCase
             ->assertRedirect(route('role.projects.create', ['roleSlug' => $roleSlug]))
             ->assertSessionHasErrors('category_id');
 
-        $payload = $this->projectData($user, $activeCategory, $active, $inactive);
+        $payload              = $this->projectData($user, $activeCategory, $active, $inactive);
         $requestedProjectCode = $payload['project_code'];
-        $payload['image'] = UploadedFile::fake()->image('project-cover.png');
+        $payload['image']     = UploadedFile::fake()->image('project-cover.png');
         $this->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
             ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
 
         $project = Project::query()->where('name', $payload['name'])->firstOrFail();
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $user->getKey(),
-            'action' => 'Created',
-            'module' => 'Project',
+            'user_id'      => $user->getKey(),
+            'action'       => 'Created',
+            'module'       => 'Project',
             'subject_type' => $project->getMorphClass(),
-            'subject_id' => $project->getKey(),
+            'subject_id'   => $project->getKey(),
         ]);
         $this->assertNotSame($requestedProjectCode, $project->project_code);
         $this->assertNotEmpty($project->project_code);
@@ -409,7 +408,7 @@ class ProjectManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.projects.edit', [
                 'roleSlug' => $roleSlug,
-                'id' => $project->id,
+                'id'       => $project->id,
             ]))
             ->assertOk()
             ->assertSee('existing assignment');
@@ -417,35 +416,35 @@ class ProjectManagementTest extends TestCase
         $payload['name'] = 'Updated without changing category';
         $this->put(route('role.projects.update', [
             'roleSlug' => $roleSlug,
-            'id' => $project->id,
+            'id'       => $project->id,
         ]), $payload)
             ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
 
         $this->assertDatabaseHas('projects', [
-            'id' => $project->id,
+            'id'          => $project->id,
             'category_id' => $activeCategory->id,
-            'name' => 'Updated without changing category',
+            'name'        => 'Updated without changing category',
         ]);
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $user->getKey(),
-            'action' => 'Updated',
-            'module' => 'Project',
+            'user_id'      => $user->getKey(),
+            'action'       => 'Updated',
+            'module'       => 'Project',
             'subject_type' => $project->getMorphClass(),
-            'subject_id' => $project->getKey(),
+            'subject_id'   => $project->getKey(),
         ]);
 
         $payload['category_id'] = $inactiveCategory->id;
         $this->from(route('role.projects.edit', [
             'roleSlug' => $roleSlug,
-            'id' => $project->id,
+            'id'       => $project->id,
         ]))
             ->put(route('role.projects.update', [
                 'roleSlug' => $roleSlug,
-                'id' => $project->id,
+                'id'       => $project->id,
             ]), $payload)
             ->assertRedirect(route('role.projects.edit', [
                 'roleSlug' => $roleSlug,
-                'id' => $project->id,
+                'id'       => $project->id,
             ]))
             ->assertSessionHasErrors('category_id');
     }
@@ -454,11 +453,11 @@ class ProjectManagementTest extends TestCase
     {
         Storage::fake('private');
 
-        [$user, $roleSlug] = $this->projectManager();
+        [$user, $roleSlug]   = $this->projectManager();
         [$active, $inactive] = $this->statusItems();
-        $category = $this->category($user, $active, 'Education');
-        $payload = $this->projectData($user, $category, $active, $inactive);
-        $payload['image'] = UploadedFile::fake()->image('project-cover.png');
+        $category            = $this->category($user, $active, 'Education');
+        $payload             = $this->projectData($user, $category, $active, $inactive);
+        $payload['image']    = UploadedFile::fake()->image('project-cover.png');
 
         $this->actingAs($user)
             ->get(route('role.projects.create', ['roleSlug' => $roleSlug]))
@@ -467,13 +466,13 @@ class ProjectManagementTest extends TestCase
             ->assertSee('step="1000"', false);
 
         $payload['target_fund_amount'] = '1000';
-        $payload['image'] = UploadedFile::fake()->image('minimum-fund.png');
+        $payload['image']              = UploadedFile::fake()->image('minimum-fund.png');
         $this->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
             ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
 
         foreach (['999', '1500'] as $amount) {
             $payload['target_fund_amount'] = $amount;
-            $payload['image'] = UploadedFile::fake()->image('invalid-fund.png');
+            $payload['image']              = UploadedFile::fake()->image('invalid-fund.png');
 
             $this->from(route('role.projects.create', ['roleSlug' => $roleSlug]))
                 ->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
@@ -482,26 +481,228 @@ class ProjectManagementTest extends TestCase
         }
     }
 
+    public function test_projects_accept_multiple_images_and_preserve_existing_photos_when_updated(): void
+    {
+        Storage::fake('private');
+
+        [$user, $roleSlug] = $this->projectManager();
+        [$active, $inactive] = $this->statusItems();
+        $category = $this->category($user, $active, 'Education');
+        $payload = $this->projectData($user, $category, $active, $inactive);
+
+        $this->actingAs($user)
+            ->get(route('role.projects.create', ['roleSlug' => $roleSlug]))
+            ->assertOk()
+            ->assertSee('name="image[]"', false)
+            ->assertSee('multiple', false);
+
+        $payload['image'] = [
+            UploadedFile::fake()->image('project-cover.png'),
+            UploadedFile::fake()->create('invalid.txt', 1, 'text/plain'),
+        ];
+        $this->from(route('role.projects.create', ['roleSlug' => $roleSlug]))
+            ->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
+            ->assertRedirect(route('role.projects.create', ['roleSlug' => $roleSlug]))
+            ->assertSessionHasErrors('image.1');
+
+        $payload['image'] = [
+            UploadedFile::fake()->image('oversize.png')->size(2049),
+        ];
+        $this->from(route('role.projects.create', ['roleSlug' => $roleSlug]))
+            ->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
+            ->assertRedirect(route('role.projects.create', ['roleSlug' => $roleSlug]))
+            ->assertSessionHasErrors('image.0');
+
+        $payload['image'] = [
+            UploadedFile::fake()->image('project-cover.png'),
+            UploadedFile::fake()->image('project-photo.png'),
+        ];
+        $this->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
+            ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
+
+        $project = Project::query()->where('name', $payload['name'])->firstOrFail();
+        $originalImages = $project->media()->orderBy('id')->get();
+        $this->assertCount(2, $originalImages);
+        Storage::disk('private')->assertExists($originalImages[0]->url);
+        Storage::disk('private')->assertExists($originalImages[1]->url);
+
+        $category->media()->create([
+            'url' => $originalImages[0]->url,
+            'original_filename' => 'shared-cover.png',
+            'mime_type' => $originalImages[0]->mime_type,
+            'size' => $originalImages[0]->size,
+            'uploaded_at' => now(),
+        ]);
+
+        $payload = $this->projectData($user, $category, $active, $inactive);
+        $this->put(route('role.projects.update', [
+            'roleSlug' => $roleSlug,
+            'id' => $project->id,
+        ]), $payload)
+            ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
+
+        $preservedImages = $project->fresh()->media()->orderBy('id')->get();
+        $this->assertSame(
+            $originalImages->pluck('url')->all(),
+            $preservedImages->pluck('url')->all()
+        );
+        Storage::disk('private')->assertExists($originalImages[0]->url);
+        Storage::disk('private')->assertExists($originalImages[1]->url);
+
+        $payload['image'] = [
+            UploadedFile::fake()->image('replacement-cover.png'),
+            UploadedFile::fake()->image('additional-photo.png'),
+        ];
+        $this->put(route('role.projects.update', [
+            'roleSlug' => $roleSlug,
+            'id' => $project->id,
+        ]), $payload)
+            ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
+
+        $updatedImages = $project->fresh()->media()->orderBy('id')->get();
+        $this->assertCount(3, $updatedImages);
+        $this->assertSame('replacement-cover.png', $updatedImages[0]->original_filename);
+        $this->assertSame('project-photo.png', $updatedImages[1]->original_filename);
+        $this->assertSame('additional-photo.png', $updatedImages[2]->original_filename);
+        $this->assertSame($originalImages[0]->id, $updatedImages[0]->id);
+        Storage::disk('private')->assertExists($originalImages[0]->url);
+        Storage::disk('private')->assertExists($originalImages[1]->url);
+        Storage::disk('private')->assertExists($updatedImages[0]->url);
+        Storage::disk('private')->assertExists($updatedImages[1]->url);
+        Storage::disk('private')->assertExists($updatedImages[2]->url);
+
+        $payload['image'] = [
+            UploadedFile::fake()->image('replacement-cover-again.png'),
+        ];
+        $this->put(route('role.projects.update', [
+            'roleSlug' => $roleSlug,
+            'id' => $project->id,
+        ]), $payload)
+            ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
+
+        Storage::disk('private')->assertMissing($updatedImages[0]->url);
+        $projectImagesBeforeDelete = $project->fresh()->media()->orderBy('id')->get();
+        $this->assertSame('replacement-cover-again.png', $projectImagesBeforeDelete[0]->original_filename);
+        $this->assertCount(3, $projectImagesBeforeDelete);
+
+        $this->get(route('role.projects.show', [
+            'roleSlug' => $roleSlug,
+            'id' => $project->id,
+        ]))
+            ->assertOk()
+            ->assertSee('Project photo 2', false)
+            ->assertSee('project-photo.png')
+            ->assertSee('additional-photo.png');
+
+        $this->get(route('public.projects.show', ['id' => $project->id]))
+            ->assertOk()
+            ->assertSee('project-photo.png')
+            ->assertSee('additional-photo.png');
+
+        $viewerRole = Role::query()->create([
+            'name' => 'project-viewer',
+            'guard_name' => 'web',
+        ]);
+        $viewerRole->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'view projects',
+            'guard_name' => 'web',
+        ]));
+        $viewer = User::factory()->create();
+        $viewer->assignRole($viewerRole);
+        $this->actingAs($viewer)
+            ->withSession(['active_role_id' => $viewerRole->id])
+            ->put(route('role.projects.update', [
+                'roleSlug' => AdminDashboardAccess::slugFor($viewerRole),
+                'id' => $project->id,
+            ]), [
+                ...$this->projectData($user, $category, $active, $inactive),
+                'image' => [UploadedFile::fake()->image('unauthorized.png')],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->delete(route('role.projects.destroy', [
+                'roleSlug' => $roleSlug,
+                'id' => $project->id,
+            ]))
+            ->assertRedirect(route('role.projects.index', ['roleSlug' => $roleSlug]));
+
+        $this->assertDatabaseMissing('projects', ['id' => $project->id]);
+        $this->assertDatabaseMissing('media', [
+            'mediable_type' => $project->getMorphClass(),
+            'mediable_id' => $project->id,
+        ]);
+        $this->assertDatabaseHas('media', [
+            'mediable_type' => $category->getMorphClass(),
+            'mediable_id' => $category->id,
+            'url' => $originalImages[0]->url,
+        ]);
+        Storage::disk('private')->assertExists($originalImages[0]->url);
+        foreach ($projectImagesBeforeDelete as $image) {
+            Storage::disk('private')->assertMissing($image->url);
+        }
+    }
+
+    public function test_project_upload_failure_rolls_back_media_records_and_stored_files(): void
+    {
+        Storage::fake('private');
+
+        [$user] = $this->projectManager();
+        [$active, $inactive] = $this->statusItems();
+        $category = $this->category($user, $active, 'Education');
+        $payload = $this->projectData($user, $category, $active, $inactive);
+        $payload['image'] = [
+            UploadedFile::fake()->image('cover.png'),
+            UploadedFile::fake()->image('photo.png'),
+        ];
+
+        $activityLogs = \Mockery::mock(ActivityLogInterface::class);
+        $activityLogs->shouldReceive('append')
+            ->once()
+            ->andThrow(new RuntimeException('Activity log failed.'));
+        $this->app->instance(ActivityLogInterface::class, $activityLogs);
+        $this->app->forgetInstance(ActivityLogService::class);
+        $this->app->forgetInstance(\App\Services\Projects::class);
+
+        $failed = false;
+        try {
+            app(\App\Services\Projects::class)->create($payload);
+        } catch (RuntimeException $exception) {
+            $failed = $exception->getMessage() === 'Activity log failed.';
+        }
+
+        $this->assertTrue($failed);
+        $this->assertDatabaseMissing('projects', ['name' => $payload['name']]);
+        $this->assertSame(
+            0,
+            \Illuminate\Support\Facades\DB::table('media')
+                ->where('mediable_type', Project::class)
+                ->count()
+        );
+        Storage::disk('private')->assertDirectoryEmpty('uploads');
+    }
+
     public function test_project_list_filters_and_multistep_form_render(): void
     {
-        [$user, $roleSlug] = $this->projectManager();
+        [$user, $roleSlug]             = $this->projectManager();
         [$active, $inactive, $pending] = $this->statusItems();
-        $category = $this->category($user, $active, 'Education');
-        $project = Project::query()->create($this->projectData($user, $category, $pending, $active));
+        $category                      = $this->category($user, $active, 'Education');
+        $project                       = Project::query()->create($this->projectData($user, $category, $pending, $active));
 
         $this->actingAs($user)
             ->get(route('role.projects.index', [
-                'roleSlug' => $roleSlug,
-                'search' => $project->project_code,
-                'category_id' => $category->id,
-                'status_id' => $pending->id,
-                'donation_availability_id' => $active->id,
-                'application_availability_id' => $active->id,
+                'roleSlug'                    => $roleSlug,
+                'search'                      => $project->project_code,
+                'category_id'                 => $category->id,
+                'status_id'                   => $pending->id,
             ]))
             ->assertOk()
             ->assertSee($project->project_code)
-            ->assertSee('Donation')
-            ->assertSee('Applications');
+            ->assertSee('Project')
+            ->assertSee('Category')
+            ->assertSee('Project status')
+            ->assertSee('New project')
+            ->assertSee(route('role.projects.index', ['roleSlug' => $roleSlug]), false);
 
         $this->get(route('role.projects.create', ['roleSlug' => $roleSlug]))
             ->assertOk()
@@ -516,6 +717,11 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Application deadline')
             ->assertSee('MMK');
 
+        $user->markEmailAsVerified();
+        $user->givePermissionTo(Permission::query()->firstOrCreate([
+            'name'       => 'access-admin-dashboard',
+            'guard_name' => 'web',
+        ]));
         $this->get(route('role.dashboard', ['roleSlug' => $roleSlug]))
             ->assertOk()
             ->assertSee('Project Management')
@@ -526,18 +732,18 @@ class ProjectManagementTest extends TestCase
     {
         Storage::fake('private');
 
-        [$admin] = $this->projectManager();
+        [$admin]             = $this->projectManager();
         [$active, $inactive] = $this->statusItems();
-        $activeCategory = $this->category($admin, $active, 'Public category');
-        $inactiveCategory = $this->category($admin, $inactive, 'Hidden category');
-        $categoryCover = UploadedFile::fake()->image('user-category.png');
-        $categoryCoverPath = $categoryCover->store('uploads', 'private');
+        $activeCategory      = $this->category($admin, $active, 'Public category');
+        $inactiveCategory    = $this->category($admin, $inactive, 'Hidden category');
+        $categoryCover       = UploadedFile::fake()->image('user-category.png');
+        $categoryCoverPath   = $categoryCover->store('uploads', 'private');
         $activeCategory->media()->create([
-            'url' => $categoryCoverPath,
+            'url'               => $categoryCoverPath,
             'original_filename' => $categoryCover->getClientOriginalName(),
-            'mime_type' => $categoryCover->getMimeType(),
-            'size' => $categoryCover->getSize(),
-            'uploaded_at' => now(),
+            'mime_type'         => $categoryCover->getMimeType(),
+            'size'              => $categoryCover->getSize(),
+            'uploaded_at'       => now(),
         ]);
 
         foreach (range(1, 3) as $number) {
@@ -547,14 +753,14 @@ class ProjectManagementTest extends TestCase
 
         $activeProject = Project::query()->create($this->projectData($admin, $activeCategory, $active, $active));
         $activeProject->update(['name' => 'Visible saved project']);
-        $cover = UploadedFile::fake()->image('visible-project.png');
+        $cover     = UploadedFile::fake()->image('visible-project.png');
         $coverPath = $cover->store('uploads', 'private');
         $activeProject->media()->create([
-            'url' => $coverPath,
+            'url'               => $coverPath,
             'original_filename' => $cover->getClientOriginalName(),
-            'mime_type' => $cover->getMimeType(),
-            'size' => $cover->getSize(),
-            'uploaded_at' => now(),
+            'mime_type'         => $cover->getMimeType(),
+            'size'              => $cover->getSize(),
+            'uploaded_at'       => now(),
         ]);
 
         $inactiveProject = Project::query()->create($this->projectData($admin, $activeCategory, $inactive, $active));
@@ -609,7 +815,7 @@ class ProjectManagementTest extends TestCase
 
         $regularUser = User::factory()->create();
         $regularUser->assignRole(Role::query()->create([
-            'name' => 'public-member',
+            'name'       => 'public-member',
             'guard_name' => 'web',
         ]));
 
@@ -619,7 +825,7 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Visible saved project')
             ->assertSee('Apply or Donate')
             ->assertSee('Donate Now')
-            ->assertSee('History')
+            ->assertSee('My Donations')
             ->assertSee('aria-label="Notifications"', false)
             ->assertDontSee('View Profile')
             ->assertDontSee('Inactive saved project');
@@ -631,11 +837,11 @@ class ProjectManagementTest extends TestCase
             ->assertSee('data:image/png;base64,', false);
 
         $adminRole = Role::query()->create([
-            'name' => 'public-home-admin',
+            'name'       => 'public-home-admin',
             'guard_name' => 'web',
         ]);
         $adminRole->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'access-admin-dashboard',
+            'name'       => 'access-admin-dashboard',
             'guard_name' => 'web',
         ]));
         $admin = User::factory()->create();
@@ -650,7 +856,7 @@ class ProjectManagementTest extends TestCase
 
     public function test_project_index_cards_link_apply_to_the_project_and_hide_availability_labels(): void
     {
-        [$admin] = $this->projectManager();
+        [$admin]  = $this->projectManager();
         [$active] = $this->statusItems();
         $category = $this->category($admin, $active, 'Education');
 
@@ -658,18 +864,18 @@ class ProjectManagementTest extends TestCase
             $this->projectData($admin, $category, $active, $active)
         );
         $openProject->update([
-            'name' => 'Open application project',
+            'name'                   => 'Open application project',
             'application_start_date' => today()->subDay(),
-            'application_deadline' => today()->addDay(),
+            'application_deadline'   => today()->addDay(),
         ]);
 
         $closedProject = Project::query()->create(
             $this->projectData($admin, $category, $active, $active)
         );
         $closedProject->update([
-            'name' => 'Closed application project',
+            'name'                   => 'Closed application project',
             'application_start_date' => today()->subDays(10),
-            'application_deadline' => today()->subDay(),
+            'application_deadline'   => today()->subDay(),
         ]);
 
         $currencyCategory = MasterDataCategory::query()->firstOrCreate(
@@ -690,14 +896,15 @@ class ProjectManagementTest extends TestCase
 
         $this->get(route('public.projects.index'))
             ->assertOk()
-            ->assertSee('auto-rows-[300px]', false)
+            ->assertSee('auto-rows-[220px]', false)
+            ->assertSee('sm:auto-rows-[340px]', false)
             ->assertSee('Donate')
             ->assertSee('Apply')
             ->assertSee('disabled', false)
             ->assertSee('aria-modal="true"', false)
             ->assertSee('Sign in to donate')
-            ->assertSee('href="'.$applicationUrl.'"', false)
-            ->assertDontSee('href="'.$closedApplicationUrl.'"', false)
+            ->assertSee('href="' . $applicationUrl . '"', false)
+            ->assertDontSee('href="' . $closedApplicationUrl . '"', false)
             ->assertSee('Applications are closed')
             ->assertDontSee('Donations: Open')
             ->assertDontSee('Applications: Open')
@@ -708,24 +915,25 @@ class ProjectManagementTest extends TestCase
 
         $applicant = User::factory()->create();
         $applicant->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'submit assistance applications',
+            'name'       => 'submit assistance applications',
             'guard_name' => 'web',
         ]));
 
         $this->actingAs($applicant)
             ->get($applicationUrl)
             ->assertOk()
-            ->assertSee('Apply for '.$openProject->name);
+            ->assertSee('Request financial assistance')
+            ->assertSee($openProject->name);
 
     }
 
     public function test_public_project_index_paginates_and_preserves_category_filter(): void
     {
-        [$admin] = $this->projectManager();
+        [$admin]  = $this->projectManager();
         [$active] = $this->statusItems();
         $category = $this->category($admin, $active, 'Education');
 
-        foreach (range(1, 5) as $number) {
+        foreach (range(1, 10) as $number) {
             $project = Project::query()->create(
                 $this->projectData($admin, $category, $active, $active)
             );
@@ -734,28 +942,29 @@ class ProjectManagementTest extends TestCase
 
         $this->get(route('public.projects.index', ['category' => $category->id]))
             ->assertOk()
-            ->assertSee('Pagination project 5')
-            ->assertSee('Pagination project 2')
-            ->assertDontSee('Pagination project 1')
-            ->assertSee('of 5 projects')
-            ->assertSee('category='.$category->id, false)
+            ->assertSee('Pagination project 10')
+            ->assertSee('Pagination project 3')
+            ->assertDontSee('Pagination project 2')
+            ->assertSee('of 10 projects')
+            ->assertSee('category=' . $category->id, false)
             ->assertSee('page=2', false);
 
         $this->get(route('public.projects.index', [
             'category' => $category->id,
-            'page' => 2,
+            'page'     => 2,
         ]))
             ->assertOk()
+            ->assertSee('Pagination project 2')
             ->assertSee('Pagination project 1')
-            ->assertDontSee('Pagination project 2');
+            ->assertDontSee('Pagination project 3');
     }
 
     public function test_public_project_cards_show_reusable_donation_form_to_donors(): void
     {
-        [$admin] = $this->projectManager();
+        [$admin]  = $this->projectManager();
         [$active] = $this->statusItems();
         $category = $this->category($admin, $active, 'Education');
-        $project = Project::query()->create(
+        $project  = Project::query()->create(
             $this->projectData($admin, $category, $active, $active)
         );
 
@@ -770,7 +979,7 @@ class ProjectManagementTest extends TestCase
 
         $donor = User::factory()->create();
         $donor->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'donate',
+            'name'       => 'donate',
             'guard_name' => 'web',
         ]));
 
@@ -790,25 +999,25 @@ class ProjectManagementTest extends TestCase
 
         [$admin, $roleSlug] = $this->projectManager();
         $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'view donations',
+            'name'       => 'view donations',
             'guard_name' => 'web',
         ]));
         $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'manage donations',
+            'name'       => 'manage donations',
             'guard_name' => 'web',
         ]));
         $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'view payments',
+            'name'       => 'view payments',
             'guard_name' => 'web',
         ]));
         $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'verify payments',
+            'name'       => 'verify payments',
             'guard_name' => 'web',
         ]));
 
         [$active] = $this->statusItems();
         $category = $this->category($admin, $active, 'Education');
-        $project = Project::query()->create(
+        $project  = Project::query()->create(
             $this->projectData($admin, $category, $active, $active)
         );
 
@@ -817,10 +1026,10 @@ class ProjectManagementTest extends TestCase
             ['name' => 'Payment Status', 'is_active' => true]
         );
         foreach ([
-            'pending' => 'Pending',
-            'received' => 'Received',
-            'rejected' => 'Rejected',
-            'submitted' => 'Awaiting admin review',
+            'pending'             => 'Pending',
+            'received'            => 'Received',
+            'rejected'            => 'Rejected',
+            'submitted'           => 'Awaiting admin review',
             'awaiting_collection' => 'Awaiting cash collection',
         ] as $key => $label) {
             MasterDataItem::query()->firstOrCreate(
@@ -839,39 +1048,39 @@ class ProjectManagementTest extends TestCase
 
         $donor = User::factory()->create();
         $donor->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'donate',
+            'name'       => 'donate',
             'guard_name' => 'web',
         ]));
         $donor->givePermissionTo(Permission::query()->firstOrCreate([
-            'name' => 'view own donations',
+            'name'       => 'view own donations',
             'guard_name' => 'web',
         ]));
 
         $this->actingAs($donor)
             ->post(route('donations.pledge', $project), [
-                'amount' => 35000,
-                'payment_method' => 'kpay',
+                'amount'                => 35000,
+                'payment_method'        => 'kpay',
                 'transaction_reference' => 'KP-TEST-123',
-                'payment_screenshot' => UploadedFile::fake()->image('kpay-proof.png'),
+                'payment_screenshot'    => UploadedFile::fake()->image('kpay-proof.png'),
             ])
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status');
 
-        $donation = Donation::query()->with('status', 'payments.status', 'payments.media')->firstOrFail();
+        $donation     = Donation::query()->with('status', 'payments.status', 'payments.media')->firstOrFail();
         $firstPayment = $donation->payments->firstOrFail();
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $donor->getKey(),
-            'action' => 'Created',
-            'module' => 'Donation',
+            'user_id'      => $donor->getKey(),
+            'action'       => 'Created',
+            'module'       => 'Donation',
             'subject_type' => $donation->getMorphClass(),
-            'subject_id' => $donation->getKey(),
+            'subject_id'   => $donation->getKey(),
         ]);
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $donor->getKey(),
-            'action' => 'Submitted',
-            'module' => 'Donation Payment',
+            'user_id'      => $donor->getKey(),
+            'action'       => 'Submitted',
+            'module'       => 'Donation Payment',
             'subject_type' => $firstPayment->getMorphClass(),
-            'subject_id' => $firstPayment->getKey(),
+            'subject_id'   => $firstPayment->getKey(),
         ]);
         $this->assertSame('pending', $donation->status?->key);
         $this->assertSame('submitted', $firstPayment->status?->key);
@@ -882,14 +1091,14 @@ class ProjectManagementTest extends TestCase
             ->get(route('donations.mine'))
             ->assertOk()
             ->assertSee('My donations')
-            ->assertSee('href="'.route('donations.mine').'"', false)
+            ->assertSee('href="' . route('public.projects.index') . '"', false)
             ->assertSee('My Donations')
             ->assertSee('KPay')
             ->assertSee('Awaiting admin review');
 
         $detailUrl = route('role.donations.show', [
             'roleSlug' => $roleSlug,
-            'id' => $donation->id,
+            'id'       => $donation->id,
         ]);
         $this->actingAs($admin)
             ->get(route('role.donations.index', ['roleSlug' => $roleSlug]))
@@ -902,7 +1111,7 @@ class ProjectManagementTest extends TestCase
             ->get($detailUrl)
             ->assertOk()
             ->assertSee('aria-label="Back to donations"', false)
-            ->assertSee('href="'.route('role.donations.index', ['roleSlug' => $roleSlug]).'"', false)
+            ->assertSee('href="' . route('role.donations.index', ['roleSlug' => $roleSlug]) . '"', false)
             ->assertSee('KP-TEST-123')
             ->assertSee('Payment attempts')
             ->assertDontSee('Testing workflow only')
@@ -912,7 +1121,7 @@ class ProjectManagementTest extends TestCase
         $this->from($detailUrl)
             ->patch(route('role.donations.payments.reject', [
                 'roleSlug' => $roleSlug,
-                'payment' => $firstPayment,
+                'payment'  => $firstPayment,
             ]))
             ->assertRedirect($detailUrl)
             ->assertSessionHasErrors('review_note');
@@ -921,7 +1130,7 @@ class ProjectManagementTest extends TestCase
         $this->from($detailUrl)
             ->patch(route('role.donations.payments.reject', [
                 'roleSlug' => $roleSlug,
-                'payment' => $firstPayment,
+                'payment'  => $firstPayment,
             ]), ['review_note' => $rejectionNote])
             ->assertRedirect($detailUrl);
 
@@ -933,16 +1142,16 @@ class ProjectManagementTest extends TestCase
         $this->assertSame($rejectionNote, $donation->review_note);
         $this->assertDatabaseHas('donation_reviews', [
             'donation_id' => $donation->id,
-            'decision' => 'rejected',
+            'decision'    => 'rejected',
             'reviewed_by' => $admin->id,
             'review_note' => $rejectionNote,
         ]);
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $admin->getKey(),
-            'action' => 'Rejected',
-            'module' => 'Donation Payment',
+            'user_id'      => $admin->getKey(),
+            'action'       => 'Rejected',
+            'module'       => 'Donation Payment',
             'subject_type' => $firstPayment->getMorphClass(),
-            'subject_id' => $firstPayment->getKey(),
+            'subject_id'   => $firstPayment->getKey(),
         ]);
 
         $this->actingAs($donor)
@@ -958,10 +1167,10 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Update and resubmit');
 
         $this->post(route('donations.resubmit', $donation), [
-            'amount' => 35000,
-            'payment_method' => 'wavepay',
+            'amount'                => 35000,
+            'payment_method'        => 'wavepay',
             'transaction_reference' => 'WP-TEST-456',
-            'payment_screenshot' => UploadedFile::fake()->image('wavepay-proof.png'),
+            'payment_screenshot'    => UploadedFile::fake()->image('wavepay-proof.png'),
         ])
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status');
@@ -980,18 +1189,18 @@ class ProjectManagementTest extends TestCase
         $this->assertNull($donation->review_note);
         $this->assertSame(1, $donation->reviews()->count());
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $donor->getKey(),
-            'action' => 'Updated',
-            'module' => 'Donation',
+            'user_id'      => $donor->getKey(),
+            'action'       => 'Updated',
+            'module'       => 'Donation',
             'subject_type' => $donation->getMorphClass(),
-            'subject_id' => $donation->getKey(),
+            'subject_id'   => $donation->getKey(),
         ]);
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $donor->getKey(),
-            'action' => 'Submitted',
-            'module' => 'Donation Payment',
+            'user_id'      => $donor->getKey(),
+            'action'       => 'Submitted',
+            'module'       => 'Donation Payment',
             'subject_type' => $latestPayment->getMorphClass(),
-            'subject_id' => $latestPayment->getKey(),
+            'subject_id'   => $latestPayment->getKey(),
         ]);
         $this->actingAs($donor)
             ->get(route('donations.mine'))
@@ -1017,9 +1226,9 @@ class ProjectManagementTest extends TestCase
         $this->assertSame('pending', $donation->fresh()->status?->key);
         $this->assertSame('submitted', $latestPayment->fresh()->status?->key);
         $this->assertDatabaseMissing('activity_logs', [
-            'action' => 'Verified',
+            'action'       => 'Verified',
             'subject_type' => $latestPayment->getMorphClass(),
-            'subject_id' => $latestPayment->getKey(),
+            'subject_id'   => $latestPayment->getKey(),
         ]);
         $this->app->bind(ActivityLogInterface::class, ActivityLogRepository::class);
         $this->app->forgetInstance(ActivityLogService::class);
@@ -1027,7 +1236,7 @@ class ProjectManagementTest extends TestCase
         $this->actingAs($admin)
             ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => $roleSlug,
-                'payment' => $latestPayment,
+                'payment'  => $latestPayment,
             ]), ['review_note' => $approvalNote])
             ->assertRedirect();
 
@@ -1041,21 +1250,21 @@ class ProjectManagementTest extends TestCase
         $this->assertSame(2, $donation->reviews()->count());
         $this->assertDatabaseHas('donation_reviews', [
             'donation_id' => $donation->id,
-            'decision' => 'approved',
+            'decision'    => 'approved',
             'reviewed_by' => $admin->id,
             'review_note' => $approvalNote,
         ]);
         $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $admin->getKey(),
-            'action' => 'Verified',
-            'module' => 'Donation Payment',
+            'user_id'      => $admin->getKey(),
+            'action'       => 'Verified',
+            'module'       => 'Donation Payment',
             'subject_type' => $latestPayment->getMorphClass(),
-            'subject_id' => $latestPayment->getKey(),
+            'subject_id'   => $latestPayment->getKey(),
         ]);
         $this->actingAs($admin)
             ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => $roleSlug,
-                'payment' => $latestPayment,
+                'payment'  => $latestPayment,
             ]))
             ->assertSessionHasErrors('payment');
 
@@ -1070,26 +1279,26 @@ class ProjectManagementTest extends TestCase
 
         $this->actingAs($donor)
             ->post(route('donations.pledge', $project), [
-                'amount' => 15000,
+                'amount'         => 15000,
                 'payment_method' => 'cash',
             ])
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status', 'Donation and cash payment submitted. An administrator will confirm receipt.');
 
         $cashDonation = Donation::query()->where('id', '!=', $donation->id)->with('payments.status')->firstOrFail();
-        $cashPayment = $cashDonation->payments->firstOrFail();
+        $cashPayment  = $cashDonation->payments->firstOrFail();
         $this->assertSame('awaiting_collection', $cashPayment->status?->key);
         $this->assertNull($cashPayment->transaction_reference);
 
         $cashDetailUrl = route('role.donations.show', [
             'roleSlug' => $roleSlug,
-            'id' => $cashDonation->id,
+            'id'       => $cashDonation->id,
         ]);
         $this->actingAs($admin)
             ->from($cashDetailUrl)
             ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => $roleSlug,
-                'payment' => $cashPayment,
+                'payment'  => $cashPayment,
             ]))
             ->assertRedirect($cashDetailUrl);
 
@@ -1113,14 +1322,14 @@ class ProjectManagementTest extends TestCase
     private function projectManager(): array
     {
         $role = Role::query()->create([
-            'name' => 'project-manager',
+            'name'       => 'project-manager',
             'guard_name' => 'web',
         ]);
 
         $role->givePermissionTo(
             collect(['view categories', 'manage categories', 'view projects', 'manage projects'])
-                ->map(fn (string $name) => Permission::query()->firstOrCreate([
-                    'name' => $name,
+                ->map(fn(string $name) => Permission::query()->firstOrCreate([
+                    'name'       => $name,
                     'guard_name' => 'web',
                 ]))
         );
@@ -1134,8 +1343,8 @@ class ProjectManagementTest extends TestCase
     private function statusItems(): array
     {
         $category = MasterDataCategory::query()->create([
-            'key' => 'project-status',
-            'name' => 'Project Status',
+            'key'       => 'project-status',
+            'name'      => 'Project Status',
             'is_active' => true,
         ]);
 
@@ -1143,12 +1352,12 @@ class ProjectManagementTest extends TestCase
             ['key' => 'active', 'value' => 'Active'],
             ['key' => 'inactive', 'value' => 'Inactive'],
             ['key' => 'pending', 'value' => 'Pending'],
-        ])->map(fn (array $status) => MasterDataItem::query()->create([
+        ])->map(fn(array $status) => MasterDataItem::query()->create([
             'master_data_category_id' => $category->id,
-            'key' => $status['key'],
-            'value' => $status['value'],
-            'label' => $status['value'],
-            'is_active' => true,
+            'key'                     => $status['key'],
+            'value'                   => $status['value'],
+            'label'                   => $status['value'],
+            'is_active'               => true,
         ]))->all();
     }
 
@@ -1157,7 +1366,7 @@ class ProjectManagementTest extends TestCase
         $category = MasterDataCategory::query()->firstOrCreate(
             ['key' => 'category-status'],
             [
-                'name' => 'Category Status',
+                'name'      => 'Category Status',
                 'is_active' => true,
             ]
         );
@@ -1165,11 +1374,11 @@ class ProjectManagementTest extends TestCase
         return MasterDataItem::query()->firstOrCreate(
             [
                 'master_data_category_id' => $category->id,
-                'key' => $key,
+                'key'                     => $key,
             ],
             [
-                'value' => ucfirst($key),
-                'label' => ucfirst($key),
+                'value'     => ucfirst($key),
+                'label'     => ucfirst($key),
                 'is_active' => true,
             ]
         );
@@ -1178,10 +1387,10 @@ class ProjectManagementTest extends TestCase
     private function category(User $user, MasterDataItem $status, string $name): Category
     {
         return Category::query()->create([
-            'name' => $name,
+            'name'        => $name,
             'description' => "{$name} description",
             'created_by' => $user->id,
-            'status_id' => $this->categoryStatusItem($status->key)->id,
+            'status_id'  => $this->categoryStatusItem($status->key)->id,
         ]);
     }
 
@@ -1192,19 +1401,19 @@ class ProjectManagementTest extends TestCase
         MasterDataItem $availability
     ): array {
         return [
-            'category_id' => $category->id,
-            'project_code' => 'PRJ-'.uniqid(),
-            'name' => 'Community project',
-            'description' => 'A project supporting local community needs.',
-            'target_fund_amount' => '25000.00',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
-            'application_start_date' => '2026-01-01',
-            'application_deadline' => '2026-06-30',
-            'status_id' => $status->id,
-            'donation_availability_id' => $availability->id,
+            'category_id'                 => $category->id,
+            'project_code'                => 'PRJ-' . uniqid(),
+            'name'                        => 'Community project',
+            'description'                 => 'A project supporting local community needs.',
+            'target_fund_amount'          => '25000.00',
+            'start_date'                  => '2026-01-01',
+            'end_date'                    => '2026-12-31',
+            'application_start_date'      => '2026-01-01',
+            'application_deadline'        => '2026-06-30',
+            'status_id'                   => $status->id,
+            'donation_availability_id'    => $availability->id,
             'application_availability_id' => $availability->id,
-            'created_by' => $user->id,
+            'created_by'                  => $user->id,
         ];
     }
 }

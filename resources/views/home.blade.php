@@ -212,7 +212,7 @@ $categoryCount = $categories->count();
                     </p>
 
                     <div class="mt-7 flex flex-wrap items-center gap-3">
-                        <a href="#ongoing-projects"
+                        <a href="{{ route('public.projects.index') }}"
                             class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-emerald-950 shadow-md transition hover:bg-emerald-50">
                             <span>Explore Projects</span>
                             <x-icon name="arrow-right" class="h-4 w-4" />
@@ -233,76 +233,72 @@ $categoryCount = $categories->count();
     {{-- =========================================================
     CATEGORIES & FILTER BAR (COLOR-CODED)
     ========================================================= --}}
-    <section id="categories" @mouseenter="onMouseEnter()" @mouseleave="onMouseLeave()" class="bg-emerald-200/55 py-7 sm:py-8">
+    <section id="categories" @mouseenter="onMouseEnter()" @mouseleave="onMouseLeave()"
+        class="bg-emerald-200/55 py-7 sm:py-8">
         <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div>
-                <span class="inline-flex rounded-full bg-[#173F35] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+                <span
+                    class="inline-flex rounded-full bg-[#173F35] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white">
                     Support Pillars
                 </span>
                 <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-[#173F35]">Categories</h2>
                 <p class="mt-2 text-sm text-[#173F35]/75">Explore support areas and the projects within each one.</p>
             </div>
 
-            <div
-                @pointerdown="startDrag($event)"
-                @pointermove="moveDrag($event)"
-                @pointerup="endDrag()"
-                @pointercancel="endDrag()"
-                @click.capture="guardCardClick($event)"
-                class="mt-6 overflow-hidden px-2 touch-pan-y"
-            >
-                <div
-                    x-ref="categoryTrack"
-                    @transitionend.self="finishSlide($event)"
+            <div @pointerdown="startDrag($event)" @pointermove="moveDrag($event)" @pointerup="endDrag()"
+                @pointercancel="endDrag()" @click.capture="guardCardClick($event)"
+                class="mt-6 overflow-hidden px-2 touch-pan-y">
+                <div x-ref="categoryTrack" @transitionend.self="finishSlide($event)"
                     :style="'transform: translate3d(' + (-slidePosition * slideStep + dragDelta) + 'px, 0, 0); transition: ' + (isAnimating && !isDragging ? 'transform 0.45s ease-in-out' : 'none')"
-                    class="flex gap-4"
-                >
-                @forelse ($categories as $cat)
+                    class="flex gap-4">
+                    @forelse ($categories as $cat)
                     @php
-                        $name = strtolower($cat->name);
-                        $categoryImage = $cat->media->first(fn ($media) => in_array(
-                            $media->mime_type,
-                            ['image/jpeg', 'image/png', 'image/webp'],
-                            true
-                        ));
-                        $categoryCopy = match (true) {
-                            str_contains($name, 'education') => [
-                                'icon' => 'graduation-cap',
-                                'description' => 'Providing essential educational aid, school supplies, scholarships, and learning resource support for students.',
-                            ],
-                            str_contains($name, 'emergency') => [
-                                'icon' => 'house',
-                                'description' => 'Rapid assistance for families recovering from unexpected emergencies, shelter repair, and urgent household aid.',
-                            ],
-                            str_contains($name, 'health') => [
-                                'icon' => 'stethoscope',
-                                'description' => 'Connecting individuals and vulnerable families with essential medical care, treatment, health supplies, and wellness resources.',
-                            ],
-                            str_contains($name, 'living') || str_contains($name, 'expense') => [
-                                'icon' => 'coins',
-                                'description' => 'Short-term financial support for essential household costs, food security, and immediate living assistance during crises.',
-                            ],
-                            default => [
-                                'icon' => 'layers',
-                                'description' => $cat->description ?: 'Explore active projects in this support category.',
-                            ],
-                        };
+                    $name = strtolower($cat->name);
+                    $categoryImage = $cat->media->first(fn ($media) => in_array(
+                    $media->mime_type,
+                    ['image/jpeg', 'image/png', 'image/webp'],
+                    true
+                    ));
+                    $categoryCopy = match (true) {
+                    str_contains($name, 'education') => [
+                    'icon' => 'graduation-cap',
+                    'description' => 'Providing essential educational aid, school supplies, scholarships, and learning
+                    resource support for students.',
+                    ],
+                    str_contains($name, 'emergency') => [
+                    'icon' => 'house',
+                    'description' => 'Rapid assistance for families recovering from unexpected emergencies, shelter
+                    repair, and urgent household aid.',
+                    ],
+                    str_contains($name, 'health') => [
+                    'icon' => 'stethoscope',
+                    'description' => 'Connecting individuals and vulnerable families with essential medical care,
+                    treatment, health supplies, and wellness resources.',
+                    ],
+                    str_contains($name, 'living') || str_contains($name, 'expense') => [
+                    'icon' => 'coins',
+                    'description' => 'Short-term financial support for essential household costs, food security, and
+                    immediate living assistance during crises.',
+                    ],
+                    default => [
+                    'icon' => 'layers',
+                    'description' => $cat->description ?: 'Explore active projects in this support category.',
+                    ],
+                    };
                     @endphp
 
-                    <article
-                        @click="activeCategory = '{{ $cat->id }}'"
+                    <article @click="activeCategory = '{{ $cat->id }}'"
                         :class="activeCategory === '{{ $cat->id }}' ? 'border-[#173F35] ring-1 ring-[#173F35]/10' : 'border-slate-200/80'"
-                        class="flex h-[280px] min-w-0 shrink-0 basis-full cursor-pointer flex-col items-center rounded-2xl border bg-white px-4 pb-3 pt-5 text-center shadow-[0_8px_24px_rgba(23,63,53,0.07)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(23,63,53,0.12)] sm:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_3rem)/4)]"
-                    >
+                        class="flex h-[280px] min-w-0 shrink-0 basis-full cursor-pointer flex-col items-center rounded-2xl border bg-white px-4 pb-3 pt-5 text-center shadow-[0_8px_24px_rgba(23,63,53,0.07)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(23,63,53,0.12)] sm:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_3rem)/4)]">
                         @if ($categoryImage)
-                            <img src="{{ route('categories.image', ['id' => $cat->id, 'v' => $categoryImage->cacheVersion()]) }}"
-                                alt="{{ $cat->name }}"
-                                loading="lazy"
-                                class="h-14 w-14 shrink-0 rounded-full border-4 border-white bg-[#D1FAE5] object-cover shadow-[0_4px_14px_rgba(23,63,53,0.12)]">
+                        <img src="{{ route('categories.image', ['id' => $cat->id, 'v' => $categoryImage->cacheVersion()]) }}"
+                            alt="{{ $cat->name }}" loading="lazy"
+                            class="h-14 w-14 shrink-0 rounded-full border-4 border-white bg-[#D1FAE5] object-cover shadow-[0_4px_14px_rgba(23,63,53,0.12)]">
                         @else
-                            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#D1FAE5] text-[#173F35]">
-                                <x-icon :name="$categoryCopy['icon']" class="h-7 w-7" />
-                            </span>
+                        <span
+                            class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#D1FAE5] text-[#173F35]">
+                            <x-icon :name="$categoryCopy['icon']" class="h-7 w-7" />
+                        </span>
                         @endif
 
                         <span class="mt-2 rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#173F35]">
@@ -325,11 +321,12 @@ $categoryCount = $categories->count();
                             <x-icon name="arrow-right" class="h-4 w-4" />
                         </a>
                     </article>
-                @empty
-                    <p class="w-full shrink-0 rounded-2xl border border-dashed border-[#173F35]/20 bg-white p-6 text-center text-sm text-slate-600">
+                    @empty
+                    <p
+                        class="w-full shrink-0 rounded-2xl border border-dashed border-[#173F35]/20 bg-white p-6 text-center text-sm text-slate-600">
                         No active categories are currently available.
                     </p>
-                @endforelse
+                    @endforelse
                 </div>
             </div>
 
@@ -344,10 +341,10 @@ $categoryCount = $categories->count();
 
             <div class="mt-6 flex items-center justify-center gap-2" aria-label="Category pages">
                 @foreach ($categories as $category)
-                    <button type="button" @click="goToSlide({{ $loop->index }})"
-                        :class="activeSlide === {{ $loop->index }} ? 'w-5 bg-[#173F35]' : 'w-2.5 bg-[#173F35]/25'"
-                        class="h-2.5 rounded-full transition-all"
-                        aria-label="Show category {{ $loop->iteration }}"></button>
+                <button type="button" @click="goToSlide({{ $loop->index }})"
+                    :class="activeSlide === {{ $loop->index }} ? 'w-5 bg-[#173F35]' : 'w-2.5 bg-[#173F35]/25'"
+                    class="h-2.5 rounded-full transition-all"
+                    aria-label="Show category {{ $loop->iteration }}"></button>
                 @endforeach
             </div>
         </div>
@@ -380,7 +377,8 @@ $categoryCount = $categories->count();
             </div>
 
 
-            <div class="mx-auto mt-7 grid w-full max-w-6xl auto-rows-[220px] grid-cols-1 items-stretch gap-4 sm:auto-rows-[340px] sm:grid-cols-2 lg:grid-cols-4">
+            <div
+                class="mx-auto mt-7 grid w-full max-w-6xl auto-rows-[220px] grid-cols-1 items-stretch gap-4 sm:auto-rows-[340px] sm:grid-cols-2 lg:grid-cols-4">
                 @forelse ($ongoingItems as $project)
                 <div x-show="activeCategory === 'all' || activeCategory === '{{ $project->category_id }}'"
                     x-transition.opacity class="flex h-full min-w-0">

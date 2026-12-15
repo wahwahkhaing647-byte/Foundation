@@ -50,10 +50,9 @@ class ProjectFundTotalsTest extends TestCase
 
         $this->get(route('public.projects.show', ['id' => $project->getKey()]))
             ->assertOk()
-            ->assertSee('Fundraising goal')
-            ->assertSee('Assistance paid')
-            ->assertSee('Approved, awaiting payment')
-            ->assertSee('Fund balance')
+            ->assertSee('Fundraising Goal')
+            ->assertSee('Assistance Paid')
+            ->assertSee('Available for Approval')
             ->assertSee('MMK 100.00');
 
         $adminSummary = Blade::render(
@@ -61,6 +60,33 @@ class ProjectFundTotalsTest extends TestCase
             ['project' => $project]
         );
         $this->assertStringContainsString('Pending assistance requests', $adminSummary);
+    }
+
+    public function test_verified_donation_income_counts_each_donation_once_across_payment_attempts(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $donor = User::factory()->create();
+        $donation = Donation::query()->create([
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '600.00',
+            'status_id' => $statuses['donation_received']->getKey(),
+            'donated_at' => now(),
+        ]);
+
+        foreach ([1, 2] as $_attempt) {
+            DonationPayment::query()->create([
+                'donation_id' => $donation->getKey(),
+                'amount' => '600.00',
+                'method' => 'kpay',
+                'status_id' => $statuses['donation_received']->getKey(),
+            ]);
+        }
+
+        $this->assertSame(
+            '600.00',
+            app(ProjectFundTotals::class)->summary($project)['income']
+        );
     }
 
     public function test_reviewer_approves_a_single_partial_amount_limited_by_fund_balance(): void
