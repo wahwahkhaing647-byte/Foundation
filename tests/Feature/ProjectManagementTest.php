@@ -774,11 +774,48 @@ class ProjectManagementTest extends TestCase
             'guard_name' => 'web',
         ]));
 
+        config([
+            'donations.payment_details.kpay' => [
+                'account_name' => 'KPay Demo',
+                'phone' => '09123456789',
+                'qr_image' => 'donation-payment-qr.png',
+            ],
+            'donations.payment_details.wavepay' => [
+                'account_name' => 'WavePay Demo',
+                'phone' => '09876543210',
+                'qr_image' => 'donation-payment-qr.png',
+            ],
+            'donations.payment_details.bank_transfer' => [
+                'bank_name' => 'Demo Bank',
+                'account_holder' => 'Demo Holder',
+                'account_number' => '1234567890',
+                'branch' => 'Central',
+            ],
+            'donations.cash_instructions' => 'Arrange a cash handover with the project administrator.',
+        ]);
+
         $this->actingAs($donor)
             ->get(route('public.projects.index'))
             ->assertOk()
             ->assertSee(route('donations.pledge', $project), false)
             ->assertSee('Donation amount')
+            ->assertSee("paymentMethod === 'kpay'", false)
+            ->assertSee("paymentMethod === 'wavepay'", false)
+            ->assertSee("paymentMethod === 'bank_transfer'", false)
+            ->assertSee("paymentMethod === 'cash'", false)
+            ->assertSee('KPay Demo')
+            ->assertSee('WavePay Demo')
+            ->assertSee('Demo Bank')
+            ->assertSee('Demo Holder')
+            ->assertSee('1234567890')
+            ->assertSee('Central')
+            ->assertSee('Arrange a cash handover with the project administrator.')
+            ->assertSee('Copy')
+            ->assertSee('navigator.clipboard.writeText', false)
+            ->assertSee('Payment screenshot')
+            ->assertSee('alt="KPay payment QR code"', false)
+            ->assertSee('alt="WavePay payment QR code"', false)
+            ->assertSee(asset('donation-payment-qr.png'), false)
             ->assertDontSee('Give once')
             ->assertDontSee('Monthly');
     }
@@ -944,6 +981,13 @@ class ProjectManagementTest extends TestCase
             'subject_type' => $firstPayment->getMorphClass(),
             'subject_id' => $firstPayment->getKey(),
         ]);
+        $rejectionNotification = $donor->notifications()->firstOrFail();
+        $this->assertSame('Donation payment rejected', $rejectionNotification->data['title']);
+        $this->assertStringContainsString(
+            'Administrator response: '.$rejectionNote,
+            $rejectionNotification->data['message']
+        );
+        $this->assertSame(route('donations.mine'), $rejectionNotification->data['action_url']);
 
         $this->actingAs($donor)
             ->get(route('donations.mine'))
@@ -1021,6 +1065,7 @@ class ProjectManagementTest extends TestCase
             'subject_type' => $latestPayment->getMorphClass(),
             'subject_id' => $latestPayment->getKey(),
         ]);
+        $this->assertSame(1, $donor->notifications()->count());
         $this->app->bind(ActivityLogInterface::class, ActivityLogRepository::class);
         $this->app->forgetInstance(ActivityLogService::class);
 
@@ -1052,6 +1097,14 @@ class ProjectManagementTest extends TestCase
             'subject_type' => $latestPayment->getMorphClass(),
             'subject_id' => $latestPayment->getKey(),
         ]);
+        $this->assertSame(2, $donor->notifications()->count());
+        $this->actingAs($donor)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('Donation payment rejected')
+            ->assertSee('Donation payment verified')
+            ->assertSee($rejectionNote)
+            ->assertSee($approvalNote);
         $this->actingAs($admin)
             ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => $roleSlug,

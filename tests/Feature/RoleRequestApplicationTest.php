@@ -215,7 +215,7 @@ class RoleRequestApplicationTest extends TestCase
         $notification = $applicant->notifications()->firstOrFail();
         $this->assertSame('Fund Manager Application Approved!', $notification->data['title']);
         $this->assertSame(
-            'Congratulations! Your Fund Manager role has been approved by the Super Admin. Please log out and log in again to access your Fund Manager Dashboard.',
+            'Congratulations! Your Fund Manager role has been approved by the Super Admin. Please log out and log in again to access your Fund Manager Dashboard. Administrator response: Approved after review.',
             $notification->data['message']
         );
         $this->assertSame(route('logout'), $notification->data['action_url']);
@@ -257,6 +257,13 @@ class RoleRequestApplicationTest extends TestCase
             'id' => $rejection->getKey(),
             'status_id' => $statuses['rejected']->getKey(),
         ]);
+        $rejectionNotification = $secondApplicant->notifications()->firstOrFail();
+        $this->assertSame('Role application rejected', $rejectionNotification->data['title']);
+        $this->assertStringContainsString(
+            'Administrator response: Please provide more relevant experience.',
+            $rejectionNotification->data['message']
+        );
+        $this->assertSame(route('role-applications.index'), $rejectionNotification->data['action_url']);
     }
 
     public function test_super_admin_review_page_keeps_pending_approved_and_rejected_applications(): void
@@ -381,7 +388,7 @@ class RoleRequestApplicationTest extends TestCase
         $notification = $applicant->notifications()->firstOrFail();
         $this->assertSame('Assistance Admin Application Approved!', $notification->data['title']);
         $this->assertSame(
-            'Congratulations! Your Assistance Admin role has been approved by the Super Admin. Please log out and log in again to access your Assistance Admin Dashboard.',
+            'Congratulations! Your Assistance Admin role has been approved by the Super Admin. Please log out and log in again to access your Assistance Admin Dashboard. Administrator response: Approved after review.',
             $notification->data['message']
         );
         $this->assertSame(
@@ -445,7 +452,13 @@ class RoleRequestApplicationTest extends TestCase
             'subject_type' => $rejectedApplication->getMorphClass(),
             'subject_id' => $rejectedApplication->getKey(),
         ]);
-        $this->assertDatabaseCount('notifications', 1);
+        $this->assertDatabaseCount('notifications', 2);
+        $rejectionNotification = $rejectedApplicant->notifications()->firstOrFail();
+        $this->assertSame('Role application rejected', $rejectionNotification->data['title']);
+        $this->assertStringContainsString(
+            'Administrator response: Please provide additional details.',
+            $rejectionNotification->data['message']
+        );
         $this->assertFalse($rejectedApplicant->fresh()->hasRole('assistance-admin'));
     }
 

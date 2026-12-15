@@ -1,4 +1,11 @@
-@php($workspaceLayout = request()->routeIs('role.*'))
+@php
+    $workspaceLayout = request()->routeIs('role.*');
+    $layoutUser = auth()->user();
+    $layoutProfileImage = $layoutUser?->profileImage();
+    $layoutProfileImageVersion = $layoutProfileImage
+        ? sha1($layoutProfileImage->url)
+        : null;
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -116,8 +123,8 @@
                             aria-label="Open profile menu"
                             class="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                         >
-                            @if (auth()->user()->profileImage())
-                                <img src="{{ route('profile.image', ['user' => auth()->user()]) }}" alt="" class="h-8 w-8 rounded-full object-cover ring-2 ring-white">
+                            @if ($layoutProfileImage)
+                                <img src="{{ route('profile.image', ['user' => $layoutUser]) }}?v={{ $layoutProfileImageVersion }}" alt="" class="h-8 w-8 rounded-full object-cover ring-2 ring-white">
                             @else
                                 <span class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-800">
                                     {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}

@@ -42,7 +42,7 @@
                 </div>
             </div>
 
-            <div class="grid gap-0 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="grid gap-0 lg:grid-cols-[minmax(0,1fr)_26rem]">
                 <div class="space-y-7 p-5 sm:p-7">
                     <section>
                         <h2 class="text-lg font-bold text-slate-900">Applicant details</h2>
@@ -125,32 +125,6 @@
                         </div>
                     </section>
 
-                    @if ($canReview && $application->status?->key === 'pending')
-                    <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5">
-                        <div>
-                            <h2 class="text-base font-bold text-slate-900">Review decision</h2>
-                            <p class="mt-1 text-sm text-slate-500">Approve the request or provide a reason for rejection.</p>
-                        </div>
-
-                        <x-assistance-approval-form :application="$application" :currency="$currency" />
-
-                        <form method="POST" action="{{ route(
-                            $applicationRoutePrefix.'financial-assistance-applications.reject',
-                            $applicationRouteParams + ['application' => $application]
-                        ) }}" class="space-y-3 border-t border-slate-100 pt-5">
-                            @csrf
-                            @method('PATCH')
-                            <label for="rejection_note" class="block text-sm font-semibold text-slate-700">
-                                Reason for rejection <span class="text-rose-600">*</span>
-                            </label>
-                            <textarea id="rejection_note" name="review_note" rows="4" minlength="5" maxlength="2000" required
-                                class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm leading-6 outline-none focus:border-rose-600 focus:ring-4 focus:ring-rose-900/10">{{ old('review_note') }}</textarea>
-                            @error('review_note')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
-                            <x-danger-button class="w-full justify-center" type="submit">Reject application</x-danger-button>
-                        </form>
-                    </section>
-                    @endif
-
                     @if ($canReview && $application->status?->key === 'approved')
                         <x-assistance-payout-panel :application="$application" :currency="$currency" :admin="true" />
                     @endif
@@ -160,6 +134,40 @@
                     @endif
 
                 </aside>
+
+                @if ($canReview && $application->status?->key === 'pending')
+                    <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 lg:col-span-2">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Review decision</h2>
+                            <p class="mt-1 text-sm text-slate-500">Approve the request or provide a reason for rejection.</p>
+                        </div>
+
+                        <div class="grid gap-6 md:grid-cols-2">
+                            <div class="min-w-0 space-y-4">
+                                <h3 class="text-sm font-semibold text-slate-800">Approve application</h3>
+                                <x-assistance-approval-form :application="$application" :currency="$currency" />
+                            </div>
+
+                            <div class="min-w-0 border-t border-slate-100 pt-5 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+                                <h3 class="text-sm font-semibold text-slate-800">Reject application</h3>
+                                <form method="POST" action="{{ route(
+                                    $applicationRoutePrefix.'financial-assistance-applications.reject',
+                                    $applicationRouteParams + ['application' => $application]
+                                ) }}" class="mt-4 space-y-3">
+                                    @csrf
+                                    @method('PATCH')
+                                    <label for="rejection_note" class="block text-sm font-semibold text-slate-700">
+                                        Reason for rejection <span class="text-rose-600">*</span>
+                                    </label>
+                                    <textarea id="rejection_note" name="review_note" rows="4" minlength="5" maxlength="2000" required
+                                        class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm leading-6 outline-none focus:border-rose-600 focus:ring-4 focus:ring-rose-900/10">{{ old('review_note') }}</textarea>
+                                    @error('review_note')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                                    <x-danger-button class="w-full justify-center" type="submit">Reject application</x-danger-button>
+                                </form>
+                            </div>
+                        </div>
+                    </section>
+                @endif
             </div>
         </div>
     </div>

@@ -4,12 +4,14 @@ namespace App\Services;
 use App\Contracts\RoleRequestApplicationInterface;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
+use App\Notifications\AdminResponseNotification;
 use App\Notifications\AssistanceAdminApprovedNotification;
 use App\Notifications\FundManagerApprovedNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -169,13 +171,26 @@ class RoleRequestApplicationService extends Common
         $application->loadMissing(['requestedRole', 'user']);
 
         $notification = match ($application->requestedRole?->name) {
-            'assistance-admin' => new AssistanceAdminApprovedNotification(),
-            'fund-manager' => new FundManagerApprovedNotification(),
+            'assistance-admin' => new AssistanceAdminApprovedNotification($reviewNote),
+            'fund-manager' => new FundManagerApprovedNotification($reviewNote),
             default => null,
         };
 
         if ($notification !== null) {
             $application->user->notify($notification);
+        } else {
+            $roleName = Str::headline($application->requestedRole?->name ?? 'role');
+            $message = "Your application for the {$roleName} role was approved.";
+
+            if (filled($reviewNote)) {
+                $message .= ' Administrator response: '.$reviewNote;
+            }
+
+            $application->user->notify(new AdminResponseNotification(
+                'Role application approved',
+                $message,
+                route('role-applications.index')
+            ));
         }
 
         return $application;
@@ -189,12 +204,28 @@ class RoleRequestApplicationService extends Common
         User $reviewer,
         ?string $reviewNote = null
     ): RoleRequestApplication {
-        return $this->review(
+        $application = $this->review(
             $applicationId,
             $reviewer,
             'rejected',
             $reviewNote
         );
+
+        $application->loadMissing(['requestedRole', 'user']);
+        $roleName = Str::headline($application->requestedRole?->name ?? 'role');
+        $message = "Your application for the {$roleName} role was rejected.";
+
+        if (filled($reviewNote)) {
+            $message .= ' Administrator response: '.$reviewNote;
+        }
+
+        $application->user->notify(new AdminResponseNotification(
+            'Role application rejected',
+            $message,
+            route('role-applications.index')
+        ));
+
+        return $application;
     }
 
     /**

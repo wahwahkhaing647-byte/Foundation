@@ -19,6 +19,23 @@ class RegistrationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_registration_otp_screen_shows_six_digit_inputs(): void
+    {
+        $response = $this->withSession([
+            'pending_registration_email' => 'test@example.com',
+        ])->get(route('register.otp'));
+
+        $response->assertOk()
+            ->assertSee('Check your inbox')
+            ->assertSee('test@example.com')
+            ->assertSee('name="otp"', false);
+
+        $this->assertSame(
+            6,
+            substr_count($response->getContent(), 'aria-label="Verification code digit ')
+        );
+    }
+
     public function test_registration_form_does_not_offer_role_selection(): void
     {
         $this->get('/register')

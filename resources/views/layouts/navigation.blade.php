@@ -1,4 +1,9 @@
 @php
+    $navigationUser = auth()->user();
+    $navigationProfileImage = $navigationUser?->profileImage();
+    $navigationProfileImageVersion = $navigationProfileImage
+        ? sha1($navigationProfileImage->url)
+        : null;
     $showUserNotifications = auth()->check()
         && ! \App\Support\AdminDashboardAccess::isSuperAdmin(auth()->user());
     $unreadNotificationCount = $showUserNotifications
@@ -92,8 +97,13 @@
                     class="group flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white py-1.5 pl-1.5 pr-3 transition hover:border-emerald-200 hover:bg-emerald-50/50">
 
                     <span
-                        class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F4730] text-sm font-bold text-white shadow-sm">
-                        {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                        class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1F4730] text-sm font-bold text-white shadow-sm">
+                        @if ($navigationProfileImage)
+                            <img src="{{ route('profile.image', ['user' => $navigationUser]) }}?v={{ $navigationProfileImageVersion }}"
+                                alt="" class="h-full w-full object-cover">
+                        @else
+                            {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                        @endif
                     </span>
 
                     <span class="max-w-28 text-left">
@@ -228,8 +238,13 @@
             @else
             <div class="mb-3 flex items-center gap-3 rounded-2xl bg-emerald-50/70 p-3">
                 <span
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1F4730] font-bold text-white">
-                    {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                    class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1F4730] font-bold text-white">
+                    @if ($navigationProfileImage)
+                        <img src="{{ route('profile.image', ['user' => $navigationUser]) }}?v={{ $navigationProfileImageVersion }}"
+                            alt="" class="h-full w-full object-cover">
+                    @else
+                        {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                    @endif
                 </span>
 
                 <span class="min-w-0">
