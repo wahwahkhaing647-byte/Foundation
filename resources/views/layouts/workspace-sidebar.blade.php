@@ -263,8 +263,13 @@
     <div class="border-t border-white/10 p-4">
         <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}"
             class="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-[#123f35]">
-                {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-xs font-bold text-[#123f35]">
+                @if ($layoutProfileImage)
+                    <img src="{{ route('profile.image', ['user' => $layoutUser]) }}?v={{ $layoutProfileImageVersion }}"
+                        alt="" class="h-full w-full object-cover">
+                @else
+                    {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                @endif
             </span>
             <span class="workspace-sidebar-profile-copy min-w-0">
                 <span class="block truncate text-xs font-semibold">{{ auth()->user()->name ?: auth()->user()->email }}</span>

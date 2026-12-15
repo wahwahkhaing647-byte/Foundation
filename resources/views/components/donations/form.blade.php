@@ -11,13 +11,44 @@
         && (string) old('project_id') === (string) $project->id;
     $cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true));
     $coverDataUri = $cover?->inlineDataUri();
+    $paymentDetails = config('donations.payment_details', []);
+    $kpayDetails = $paymentDetails['kpay'] ?? [];
+    $wavepayDetails = $paymentDetails['wavepay'] ?? [];
+    $bankDetails = $paymentDetails['bank_transfer'] ?? [];
+    $resolveQrImage = static function ($path): ?string {
+        if (
+            ! is_string($path)
+            || $path === ''
+            || str_starts_with($path, '/')
+            || str_contains($path, '..')
+            || str_contains($path, '\\')
+        ) {
+            return null;
+        }
+
+        return $path;
+    };
+    $kpayQrImage = $resolveQrImage($kpayDetails['qr_image'] ?? null);
+    $wavepayQrImage = $resolveQrImage($wavepayDetails['qr_image'] ?? null);
+    $bankAccountNumber = $bankDetails['account_number'] ?? '';
+    $cashInstructions = config('donations.cash_instructions');
 @endphp
 
 <div x-data="{
     open: @js($openOnError || $autoOpen),
     step: @js($openOnError && old('payment_method') ? 2 : ($isResubmission ? 2 : 1)),
     amount: @js($openOnError ? old('amount') : ($donation?->amount ?? '')),
-    paymentMethod: @js($openOnError ? old('payment_method', '') : ($latestPayment?->method ?? ''))
+    paymentMethod: @js($openOnError ? old('payment_method', '') : ($latestPayment?->method ?? '')),
+    copyFeedback: '',
+    async copyBankAccountNumber() {
+        try {
+            await navigator.clipboard.writeText(@js($bankAccountNumber));
+            this.copyFeedback = 'Account number copied.';
+            window.setTimeout(() => this.copyFeedback = '', 2000);
+        } catch {
+            this.copyFeedback = 'Copy failed. Please copy the account number manually.';
+        }
+    }
 }">
     @if ($showTrigger)
         <button
@@ -172,7 +203,89 @@
                                     <x-input-error :messages="$openOnError ? $errors->get('payment_method') : []" />
                                 </div>
 
-                                <div x-show="paymentMethod && paymentMethod !== 'cash'" x-cloak class="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                <div x-show="paymentMethod === 'kpay'" x-transition.opacity x-cloak class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                                    <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+                                        <div class="flex h-44 w-44 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
+                                            @if ($kpayQrImage)
+                                                <img src="{{ asset($kpayQrImage) }}" alt="KPay payment QR code" class="h-full w-full object-contain">
+                                            @else
+                                                <p class="px-3 text-center text-xs text-slate-500">KPay QR image is not available yet.</p>
+                                            @endif
+                                        </div>
+                                        <div class="min-w-0 text-center sm:text-left">
+                                            <h4 class="text-sm font-semibold text-slate-900">Pay with KPay</h4>
+                                            @if (filled($kpayDetails['account_name'] ?? null))
+                                                <p class="mt-2 text-xs text-slate-500">Account name</p>
+                                                <p class="font-medium text-slate-800">{{ $kpayDetails['account_name'] }}</p>
+                                            @endif
+                                            @if (filled($kpayDetails['phone'] ?? null))
+                                                <p class="mt-2 text-xs text-slate-500">Phone number</p>
+                                                <p class="font-medium text-slate-800">{{ $kpayDetails['phone'] }}</p>
+                                            @endif
+                                            <p class="mt-3 text-xs leading-5 text-slate-500">Scan the QR code with KPay, then enter your transaction reference and upload the payment screenshot below.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div x-show="paymentMethod === 'wavepay'" x-transition.opacity x-cloak class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                                    <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+                                        <div class="flex h-44 w-44 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
+                                            @if ($wavepayQrImage)
+                                                <img src="{{ asset($wavepayQrImage) }}" alt="WavePay payment QR code" class="h-full w-full object-contain">
+                                            @else
+                                                <p class="px-3 text-center text-xs text-slate-500">WavePay QR image is not available yet.</p>
+                                            @endif
+                                        </div>
+                                        <div class="min-w-0 text-center sm:text-left">
+                                            <h4 class="text-sm font-semibold text-slate-900">Pay with WavePay</h4>
+                                            @if (filled($wavepayDetails['account_name'] ?? null))
+                                                <p class="mt-2 text-xs text-slate-500">Account name</p>
+                                                <p class="font-medium text-slate-800">{{ $wavepayDetails['account_name'] }}</p>
+                                            @endif
+                                            @if (filled($wavepayDetails['phone'] ?? null))
+                                                <p class="mt-2 text-xs text-slate-500">Phone number</p>
+                                                <p class="font-medium text-slate-800">{{ $wavepayDetails['phone'] }}</p>
+                                            @endif
+                                            <p class="mt-3 text-xs leading-5 text-slate-500">Scan the QR code with WavePay, then enter your transaction reference and upload the payment screenshot below.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div x-show="paymentMethod === 'bank_transfer'" x-transition.opacity x-cloak class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                                    <h4 class="text-sm font-semibold text-slate-900">Bank transfer details</h4>
+                                    <dl class="mt-3 grid gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <dt class="text-xs text-slate-500">Bank name</dt>
+                                            <dd class="mt-1 text-sm font-medium text-slate-800">{{ $bankDetails['bank_name'] ?? 'Not configured' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs text-slate-500">Account holder</dt>
+                                            <dd class="mt-1 text-sm font-medium text-slate-800">{{ $bankDetails['account_holder'] ?? 'Not configured' }}</dd>
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <dt class="text-xs text-slate-500">Account number</dt>
+                                            <dd class="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                                                <span class="break-all font-mono text-sm font-semibold text-slate-900">{{ $bankAccountNumber ?: 'Not configured' }}</span>
+                                                @if (filled($bankAccountNumber))
+                                                    <button type="button" @click="copyBankAccountNumber()" class="btn-secondary min-h-9 px-3 py-1.5 text-xs">
+                                                        <x-icon name="copy" class="h-4 w-4" />
+                                                        Copy
+                                                    </button>
+                                                @endif
+                                            </dd>
+                                            <p x-show="copyFeedback" x-text="copyFeedback" aria-live="polite" class="mt-1 text-xs text-slate-500"></p>
+                                        </div>
+                                        @if (filled($bankDetails['branch'] ?? null))
+                                            <div>
+                                                <dt class="text-xs text-slate-500">Branch</dt>
+                                                <dd class="mt-1 text-sm font-medium text-slate-800">{{ $bankDetails['branch'] }}</dd>
+                                            </div>
+                                        @endif
+                                    </dl>
+                                    <p class="mt-3 text-xs leading-5 text-slate-500">After transferring, enter your transaction reference and upload the payment screenshot below.</p>
+                                </div>
+
+                                <div x-show="paymentMethod && paymentMethod !== 'cash'" x-transition.opacity x-cloak class="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
                                     <div>
                                         <label for="donation-transaction-reference-{{ $project->id }}" class="field-label">Transaction reference</label>
                                         <input
@@ -204,11 +317,12 @@
                                     </div>
                                 </div>
 
-                                <p x-show="paymentMethod === 'cash'" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-5 text-amber-900">
-                                    Cash is verified by an administrator after the full donation amount is received.
-                                </p>
+                                <div x-show="paymentMethod === 'cash'" x-transition.opacity x-cloak class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                                    <h4 class="text-sm font-semibold text-amber-950">Cash donation</h4>
+                                    <p class="mt-1 text-sm leading-5 text-amber-900">{{ $cashInstructions }}</p>
+                                </div>
 
-                                <p class="text-xs leading-5 text-slate-500">Online payments are verified manually by an administrator using the transaction reference and proof.</p>
+                                <p x-show="paymentMethod && paymentMethod !== 'cash'" class="text-xs leading-5 text-slate-500">Online payments are verified manually by an administrator using the transaction reference and proof.</p>
                                 <button type="submit" :disabled="!paymentMethod" class="btn-primary w-full">
                                     {{ $isResubmission ? 'Resubmit donation' : 'Submit donation for review' }}
                                 </button>
