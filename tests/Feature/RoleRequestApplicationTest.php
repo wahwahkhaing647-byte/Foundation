@@ -4,11 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
-use Database\Seeders\MessageSeeder;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
+use Database\Seeders\MessageSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +17,29 @@ use Tests\TestCase;
 class RoleRequestApplicationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_role_application_success_message_is_rendered_once(): void
+    {
+        $this->seed(MessageSeeder::class);
+
+        [$userRole] = $this->roleApplicationFixtures();
+        $user = User::factory()->create();
+        $user->assignRole($userRole);
+
+        $this->actingAs($user)
+            ->post(route('role-applications.store'), [
+                'role' => 'fund-manager',
+                'request_reason' => 'I have experience supporting community programs.',
+            ])
+            ->assertRedirect(route('role-applications.index'));
+
+        $response = $this->get(route('role-applications.index'))->assertOk();
+
+        $this->assertSame(
+            1,
+            substr_count($response->getContent(), 'Created successfully')
+        );
+    }
 
     public function test_role_application_saves_background_and_optional_private_media(): void
     {
@@ -188,6 +211,28 @@ class RoleRequestApplicationTest extends TestCase
             'reviewed_by' => $reviewer->getKey(),
             'review_note' => 'Approved after review.',
         ]);
+        $this->assertDatabaseCount('notifications', 1);
+        $notification = $applicant->notifications()->firstOrFail();
+        $this->assertSame('Fund Manager Application Approved!', $notification->data['title']);
+        $this->assertSame(
+            'Congratulations! Your Fund Manager role has been approved by the Super Admin. Please log out and log in again to access your Fund Manager Dashboard.',
+            $notification->data['message']
+        );
+        $this->assertSame(route('logout'), $notification->data['action_url']);
+        $this->assertSame('POST', $notification->data['action_method']);
+        $this->assertTrue($applicant->fresh()->hasRole('fund-manager'));
+
+        $this->actingAs($reviewer)
+            ->from(route('role.role-applications.review', ['roleSlug' => 'super-admin']))
+            ->patch(route('role.role-applications.approve', [
+                'roleSlug' => 'super-admin',
+                'roleRequestApplication' => $application,
+            ]), [
+                'review_note' => 'Approved after review.',
+            ])
+            ->assertRedirect(route('role.role-applications.review', ['roleSlug' => 'super-admin']))
+            ->assertSessionHasErrors('application');
+        $this->assertDatabaseCount('notifications', 1);
 
         $secondApplicant = User::factory()->create();
         $secondApplicant->assignRole($userRole);
@@ -212,6 +257,223 @@ class RoleRequestApplicationTest extends TestCase
             'id' => $rejection->getKey(),
             'status_id' => $statuses['rejected']->getKey(),
         ]);
+    }
+
+    public function test_super_admin_review_page_keeps_pending_approved_and_rejected_applications(): void
+    {
+        [$userRole, $fundManagerRole, $statuses] = $this->roleApplicationFixtures();
+
+        $reviewerRole = Role::query()->create([
+            'name' => 'super-admin',
+            'guard_name' => 'web',
+        ]);
+        $reviewerRole->givePermissionTo(collect([
+            'manage system permissions',
+            'review role applications',
+        ])->map(fn (string $name) => Permission::query()->firstOrCreate([
+            'name' => $name,
+            'guard_name' => 'web',
+        ])));
+        $reviewer = User::factory()->create();
+        $reviewer->assignRole($reviewerRole);
+
+        $applications = collect(['pending', 'approved', 'rejected'])
+            ->map(function (string $status) use ($userRole, $fundManagerRole, $statuses, $reviewer): RoleRequestApplication {
+                $applicant = User::factory()->create();
+                $applicant->assignRole($userRole);
+
+                return RoleRequestApplication::query()->create([
+                    'user_id' => $applicant->getKey(),
+                    'requested_role_id' => $fundManagerRole->getKey(),
+                    'status_id' => $statuses[$status]->getKey(),
+                    'request_reason' => "Request for {$status} review history.",
+                    'reviewed_by' => $status === 'pending' ? null : $reviewer->getKey(),
+                    'reviewed_at' => $status === 'pending' ? null : now(),
+                    'review_note' => $status === 'pending' ? null : "Decision: {$status}.",
+                ]);
+            });
+
+        $this->actingAs($reviewer)
+            ->get(route('role.role-applications.review', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertSee('Role applications')
+            ->assertSee('Pending')
+            ->assertSee('Approved')
+            ->assertSee('Rejected')
+            ->assertSee('Request for approved review history.')
+            ->assertSee('Request for rejected review history.');
+
+        $approvedResponse = $this->get(route('role.role-applications.review', [
+            'roleSlug' => 'super-admin',
+            'view' => $applications[1]->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee('Review outcome')
+            ->assertSee('This application was approved.')
+            ->assertSee('Decision: approved.')
+            ->assertDontSee('Approve application')
+            ->assertDontSee('Reject application');
+        $this->assertSame(
+            1,
+            substr_count($approvedResponse->getContent(), 'Request for approved review history.')
+        );
+
+        $this->get(route('role.role-applications.review', [
+            'roleSlug' => 'super-admin',
+            'view' => $applications[0]->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee('Approve application')
+            ->assertSee('Reject application');
+    }
+
+    public function test_assistance_admin_role_request_can_be_approved_or_rejected_and_approved_user_reaches_dashboard(): void
+    {
+        $this->seed(MessageSeeder::class);
+
+        [$userRole, , $statuses] = $this->roleApplicationFixtures();
+        $assistanceAdminRole = Role::query()->create([
+            'name' => 'assistance-admin',
+            'guard_name' => 'web',
+        ]);
+        $assistanceAdminRole->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'review assistance applications',
+            'guard_name' => 'web',
+        ]));
+
+        $reviewerRole = Role::query()->create([
+            'name' => 'super-admin',
+            'guard_name' => 'web',
+        ]);
+        $reviewerRole->givePermissionTo(collect([
+            'manage system permissions',
+            'review role applications',
+        ])->map(fn (string $name) => Permission::query()->firstOrCreate([
+            'name' => $name,
+            'guard_name' => 'web',
+        ])));
+        $reviewer = User::factory()->create();
+        $reviewer->assignRole($reviewerRole);
+
+        $applicant = User::factory()->create();
+        $applicant->assignRole($userRole);
+
+        $this->actingAs($applicant)
+            ->post(route('role-applications.store'), [
+                'role' => 'assistance-admin',
+                'request_reason' => 'I have experience managing assistance programs.',
+            ])
+            ->assertRedirect(route('role-applications.index'));
+
+        $application = RoleRequestApplication::query()->firstOrFail();
+
+        $this->actingAs($reviewer)
+            ->patch(route('role.role-applications.approve', [
+                'roleSlug' => 'super-admin',
+                'roleRequestApplication' => $application,
+            ]), [
+                'review_note' => 'Approved after review.',
+            ])
+            ->assertRedirect();
+
+        $this->assertTrue($applicant->fresh()->hasRole('assistance-admin'));
+        $this->assertDatabaseCount('notifications', 1);
+        $notification = $applicant->notifications()->firstOrFail();
+        $this->assertSame('Assistance Admin Application Approved!', $notification->data['title']);
+        $this->assertSame(
+            'Congratulations! Your Assistance Admin role has been approved by the Super Admin. Please log out and log in again to access your Assistance Admin Dashboard.',
+            $notification->data['message']
+        );
+        $this->assertSame(
+            route('logout'),
+            $notification->data['action_url']
+        );
+        $this->assertSame('POST', $notification->data['action_method']);
+        $this->assertDatabaseHas('role_request_applications', [
+            'id' => $application->getKey(),
+            'status_id' => $statuses['approved']->getKey(),
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $reviewer->getKey(),
+            'action' => 'Approved',
+            'module' => 'Role Application',
+            'subject_type' => $application->getMorphClass(),
+            'subject_id' => $application->getKey(),
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $reviewer->getKey(),
+            'action' => 'Role Assigned',
+            'module' => 'User Management',
+            'subject_type' => $applicant->getMorphClass(),
+            'subject_id' => $applicant->getKey(),
+        ]);
+
+        $this->actingAs($applicant->fresh())
+            ->get(route('home'))
+            ->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistance-admin']));
+
+        $this->get(route('role.dashboard', ['roleSlug' => 'assistance-admin']))
+            ->assertOk()
+            ->assertSee('System Overview');
+
+        $rejectedApplicant = User::factory()->create();
+        $rejectedApplicant->assignRole($userRole);
+        $rejectedApplication = RoleRequestApplication::query()->create([
+            'user_id' => $rejectedApplicant->getKey(),
+            'requested_role_id' => $assistanceAdminRole->getKey(),
+            'status_id' => $statuses['pending']->getKey(),
+            'request_reason' => 'I have experience supporting assistance applicants.',
+        ]);
+
+        $this->actingAs($reviewer)
+            ->patch(route('role.role-applications.reject', [
+                'roleSlug' => 'super-admin',
+                'roleRequestApplication' => $rejectedApplication,
+            ]), [
+                'review_note' => 'Please provide additional details.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('role_request_applications', [
+            'id' => $rejectedApplication->getKey(),
+            'status_id' => $statuses['rejected']->getKey(),
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $reviewer->getKey(),
+            'action' => 'Rejected',
+            'module' => 'Role Application',
+            'subject_type' => $rejectedApplication->getMorphClass(),
+            'subject_id' => $rejectedApplication->getKey(),
+        ]);
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertFalse($rejectedApplicant->fresh()->hasRole('assistance-admin'));
+    }
+
+    public function test_backfill_assigns_fund_manager_role_to_previously_approved_applicants(): void
+    {
+        [, $fundManagerRole, $statuses] = $this->roleApplicationFixtures();
+        $approvedApplicant = User::factory()->create();
+        $pendingApplicant = User::factory()->create();
+
+        RoleRequestApplication::query()->create([
+            'user_id' => $approvedApplicant->getKey(),
+            'requested_role_id' => $fundManagerRole->getKey(),
+            'status_id' => $statuses['approved']->getKey(),
+            'request_reason' => 'Approved before role assignment was introduced.',
+        ]);
+        RoleRequestApplication::query()->create([
+            'user_id' => $pendingApplicant->getKey(),
+            'requested_role_id' => $fundManagerRole->getKey(),
+            'status_id' => $statuses['pending']->getKey(),
+            'request_reason' => 'This application is still under review.',
+        ]);
+
+        (require database_path(
+            'migrations/2026_12_14_102526_assign_fund_manager_role_to_approved_applicants.php'
+        ))->up();
+
+        $this->assertTrue($approvedApplicant->fresh()->hasRole('fund-manager'));
+        $this->assertFalse($pendingApplicant->fresh()->hasRole('fund-manager'));
     }
 
     private function roleApplicationFixtures(): array

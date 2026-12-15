@@ -4,6 +4,8 @@ namespace App\Services;
 use App\Contracts\RoleRequestApplicationInterface;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
+use App\Notifications\AssistanceAdminApprovedNotification;
+use App\Notifications\FundManagerApprovedNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -18,7 +20,8 @@ class RoleRequestApplicationService extends Common
     protected RoleRequestApplicationInterface $applicationRepository;
 
     public function __construct(
-        RoleRequestApplicationInterface $repository
+        RoleRequestApplicationInterface $repository,
+        private readonly ActivityLogService $activityLogs
     ) {
         parent::__construct($repository);
 
@@ -39,7 +42,7 @@ class RoleRequestApplicationService extends Common
     public function allByRole(?string $role = null): LengthAwarePaginator
     {
         if (request()->routeIs('role.role-applications.review')) {
-            return $this->applicationRepository->getPendingApplications();
+            return $this->applicationRepository->getApplicationsForReview();
         }
 
         $user = request()->user();
@@ -156,12 +159,26 @@ class RoleRequestApplicationService extends Common
         User $reviewer,
         ?string $reviewNote = null
     ): RoleRequestApplication {
-        return $this->review(
+        $application = $this->review(
             $applicationId,
             $reviewer,
             'approved',
             $reviewNote
         );
+
+        $application->loadMissing(['requestedRole', 'user']);
+
+        $notification = match ($application->requestedRole?->name) {
+            'assistance-admin' => new AssistanceAdminApprovedNotification(),
+            'fund-manager' => new FundManagerApprovedNotification(),
+            default => null,
+        };
+
+        if ($notification !== null) {
+            $application->user->notify($notification);
+        }
+
+        return $application;
     }
 
     /**
@@ -201,6 +218,11 @@ class RoleRequestApplicationService extends Common
 
                 $this->ensurePending($application);
 
+                if ($status === 'approved') {
+                    $application->loadMissing(['requestedRole', 'user']);
+                    $application->user->assignRole($application->requestedRole);
+                }
+
                 $this->applicationRepository->update(
                     $applicationId,
                     [
@@ -212,7 +234,35 @@ class RoleRequestApplicationService extends Common
                     ]
                 );
 
-                return $this->findById($applicationId);
+                $reviewedApplication = $this->findById($applicationId);
+                $role = $reviewedApplication->requestedRole;
+                $action = $status === 'approved' ? 'Approved' : 'Rejected';
+
+                $this->activityLogs->record(
+                    $action,
+                    'Role Application',
+                    "Role application {$status}.",
+                    $reviewedApplication,
+                    [
+                        'role_id' => $role?->getKey(),
+                        'role_name' => $role?->name,
+                    ]
+                );
+
+                if ($status === 'approved' && $role !== null) {
+                    $this->activityLogs->record(
+                        'Role Assigned',
+                        'User Management',
+                        'Role assigned to user.',
+                        $reviewedApplication->user,
+                        [
+                            'role_id' => $role->getKey(),
+                            'role_name' => $role->name,
+                        ]
+                    );
+                }
+
+                return $reviewedApplication;
             }
         );
     }

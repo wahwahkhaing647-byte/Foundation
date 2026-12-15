@@ -9,10 +9,14 @@ use App\Models\MasterDataItem;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\User;
+use App\Contracts\ActivityLogInterface;
+use App\Services\ActivityLogService;
+use App\Services\FinancialAssistanceApplicationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 
 class FinancialAssistanceApplicationTest extends TestCase
@@ -182,6 +186,105 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($applicant)
             ->get(route('financial-assistance-applications.edit', $application))
             ->assertForbidden();
+    }
+
+    public function test_successful_assistance_reviews_and_disbursements_are_logged_without_sensitive_notes(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $reviewer = User::factory()->create();
+        $this->actingAs($reviewer);
+
+        $approvedApplication = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->id,
+            'user_id' => User::factory()->create()->id,
+            'status_id' => $statuses['pending']->id,
+            ...$this->validApplication(),
+        ]);
+        $service = app(FinancialAssistanceApplicationService::class);
+        $approvedApplication = $service->approve(
+            $approvedApplication->id,
+            $reviewer,
+            'Sensitive review note.',
+            0
+        );
+
+        $approvedApplication->update([
+            'payment_method' => 'collection',
+            'contact_phone' => '+1 555 0100',
+        ]);
+        $service->markPaid($approvedApplication, $reviewer);
+
+        $rejectedApplication = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->id,
+            'user_id' => User::factory()->create()->id,
+            'status_id' => $statuses['pending']->id,
+            ...$this->validApplication(),
+        ]);
+        $service->reject($rejectedApplication->id, $reviewer, 'Another sensitive note.');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $reviewer->getKey(),
+            'action' => 'Approved',
+            'module' => 'Financial Assistance',
+            'subject_type' => $approvedApplication->getMorphClass(),
+            'subject_id' => $approvedApplication->getKey(),
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $reviewer->getKey(),
+            'action' => 'Marked as Paid',
+            'module' => 'Assistance Disbursement',
+            'subject_type' => $approvedApplication->getMorphClass(),
+            'subject_id' => $approvedApplication->getKey(),
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $reviewer->getKey(),
+            'action' => 'Rejected',
+            'module' => 'Financial Assistance',
+            'subject_type' => $rejectedApplication->getMorphClass(),
+            'subject_id' => $rejectedApplication->getKey(),
+        ]);
+
+        $activityData = \Illuminate\Support\Facades\DB::table('activity_logs')
+            ->get(['description', 'properties'])
+            ->toJson();
+        $this->assertStringNotContainsString('Sensitive review note.', $activityData);
+        $this->assertStringNotContainsString('Another sensitive note.', $activityData);
+        $this->assertStringNotContainsString('123 Example Street', $activityData);
+        $this->assertStringNotContainsString('+1 555 0100', $activityData);
+    }
+
+    public function test_assistance_operation_rolls_back_when_activity_logging_fails(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $reviewer = User::factory()->create();
+        $application = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->id,
+            'user_id' => User::factory()->create()->id,
+            'status_id' => $statuses['pending']->id,
+            ...$this->validApplication(),
+        ]);
+        $activityLogs = \Mockery::mock(ActivityLogInterface::class);
+        $activityLogs->shouldReceive('append')
+            ->once()
+            ->andThrow(new RuntimeException('Activity log write failed.'));
+        $this->app->instance(ActivityLogInterface::class, $activityLogs);
+        $this->app->forgetInstance(ActivityLogService::class);
+        $this->actingAs($reviewer);
+
+        try {
+            app(FinancialAssistanceApplicationService::class)->approve(
+                $application->id,
+                $reviewer,
+                null,
+                0
+            );
+            $this->fail('The failed activity log write should abort approval.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Activity log write failed.', $exception->getMessage());
+        }
+
+        $this->assertSame($statuses['pending']->id, $application->fresh()->status_id);
+        $this->assertDatabaseCount('activity_logs', 0);
     }
 
     public function test_only_the_owner_can_edit_a_pending_application_and_guests_cannot_access_it(): void

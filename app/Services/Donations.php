@@ -20,7 +20,8 @@ class Donations extends Common
 {
     public function __construct(
         private readonly DonationInterface $donations,
-        private readonly DonationPaymentInterface $payments
+        private readonly DonationPaymentInterface $payments,
+        private readonly ActivityLogService $activityLogs
     ) {
         parent::__construct($donations);
     }
@@ -68,7 +69,30 @@ class Donations extends Common
                     $this->storePaymentScreenshot($payment, $data['payment_screenshot'], $storedPaths);
                 }
 
-                return $donation->refresh()->load(['user', 'project', 'status', 'payments.status', 'payments.media']);
+                $donation = $donation->refresh()->load(['user', 'project', 'status', 'payments.status', 'payments.media']);
+                $payment = $donation->payments->firstOrFail();
+                $this->activityLogs->record(
+                    'Created',
+                    'Donation',
+                    'Donation created.',
+                    $donation,
+                    ['amount' => $donation->amount, 'project_id' => $project->getKey()]
+                );
+                $this->activityLogs->record(
+                    'Submitted',
+                    'Donation Payment',
+                    'Donation payment submitted.',
+                    $payment,
+                    [
+                        'amount' => $payment->amount,
+                        'new_status' => $data['payment_method'] === DonationPayment::METHOD_CASH
+                            ? 'awaiting_collection'
+                            : 'submitted',
+                        'project_id' => $project->getKey(),
+                    ]
+                );
+
+                return $donation;
             });
         });
     }
@@ -98,7 +122,34 @@ class Donations extends Common
                     $this->storePaymentScreenshot($payment, $data['payment_screenshot'], $storedPaths);
                 }
 
-                return $this->donations->findForReview($donation->id);
+                $updatedDonation = $this->donations->findForReview($donation->id);
+                $this->activityLogs->record(
+                    'Updated',
+                    'Donation',
+                    'Donation updated and resubmitted.',
+                    $updatedDonation,
+                    [
+                        'amount' => $updatedDonation->amount,
+                        'previous_status' => 'rejected',
+                        'new_status' => 'pending',
+                        'project_id' => $updatedDonation->project_id,
+                    ]
+                );
+                $this->activityLogs->record(
+                    'Submitted',
+                    'Donation Payment',
+                    'Donation payment submitted.',
+                    $payment,
+                    [
+                        'amount' => $payment->amount,
+                        'new_status' => $data['payment_method'] === DonationPayment::METHOD_CASH
+                            ? 'awaiting_collection'
+                            : 'submitted',
+                        'project_id' => $updatedDonation->project_id,
+                    ]
+                );
+
+                return $updatedDonation;
             });
         });
     }
@@ -143,7 +194,21 @@ class Donations extends Common
                 'reviewed_at' => $reviewedAt,
             ]);
 
-            return $this->payments->findForUpdate($paymentId);
+            $verifiedPayment = $this->payments->findForUpdate($paymentId);
+            $this->activityLogs->record(
+                'Verified',
+                'Donation Payment',
+                'Donation payment verified.',
+                $verifiedPayment,
+                [
+                    'amount' => $verifiedPayment->amount,
+                    'previous_status' => $payment->status?->key,
+                    'new_status' => 'received',
+                    'project_id' => $donation->project_id,
+                ]
+            );
+
+            return $verifiedPayment;
         });
     }
 
@@ -174,7 +239,21 @@ class Donations extends Common
                 'reviewed_at' => $reviewedAt,
             ]);
 
-            return $this->payments->findForUpdate($paymentId);
+            $rejectedPayment = $this->payments->findForUpdate($paymentId);
+            $this->activityLogs->record(
+                'Rejected',
+                'Donation Payment',
+                'Donation payment rejected.',
+                $rejectedPayment,
+                [
+                    'amount' => $rejectedPayment->amount,
+                    'previous_status' => $payment->status?->key,
+                    'new_status' => 'rejected',
+                    'project_id' => $donation->project_id,
+                ]
+            );
+
+            return $rejectedPayment;
         });
     }
 

@@ -24,7 +24,8 @@ class FinancialAssistanceApplicationService extends Common
         FinancialAssistanceApplicationInterface $repository,
         private readonly Projects $projects,
         private readonly CurrencyService $currency,
-        private readonly ProjectFundTotals $fundTotals
+        private readonly ProjectFundTotals $fundTotals,
+        private readonly ActivityLogService $activityLogs
     ) {
         parent::__construct($repository);
         $this->applicationRepository = $repository;
@@ -271,7 +272,19 @@ class FinancialAssistanceApplicationService extends Common
                 'review_note' => $note,
             ]);
 
-            return $this->findById($id);
+            $approvedApplication = $this->findById($id);
+            $this->activityLogs->record(
+                'Approved',
+                'Financial Assistance',
+                'Financial assistance application approved.',
+                $approvedApplication,
+                [
+                    'amount' => $approvedApplication->approved_amount,
+                    'project_id' => $approvedApplication->project_id,
+                ]
+            );
+
+            return $approvedApplication;
         });
     }
 
@@ -353,6 +366,18 @@ class FinancialAssistanceApplicationService extends Common
                 'disbursed_at' => now(),
                 'disbursed_by' => $reviewer->getKey(),
             ]);
+
+            $paidApplication = $this->findById((int) $application->getKey());
+            $this->activityLogs->record(
+                'Marked as Paid',
+                'Assistance Disbursement',
+                'Assistance payment marked as paid.',
+                $paidApplication,
+                [
+                    'amount' => $paidApplication->approved_amount,
+                    'project_id' => $paidApplication->project_id,
+                ]
+            );
         });
     }
 
@@ -421,7 +446,19 @@ class FinancialAssistanceApplicationService extends Common
 
             $this->applicationRepository->update($id, $reviewData);
 
-            return $this->findById($id);
+            $reviewedApplication = $this->findById($id);
+
+            if ($status === 'rejected') {
+                $this->activityLogs->record(
+                    'Rejected',
+                    'Financial Assistance',
+                    'Financial assistance application rejected.',
+                    $reviewedApplication,
+                    ['project_id' => $reviewedApplication->project_id]
+                );
+            }
+
+            return $reviewedApplication;
         });
     }
 

@@ -1,4 +1,4 @@
-@extends('layouts.app')
+    @extends('layouts.app')
 @inject('currency', 'App\Services\CurrencyService')
 
 @section('title', \Illuminate\Support\Str::headline($activeRole->name ?? 'Admin') . ' Dashboard')
@@ -7,12 +7,13 @@
 @section('content')
 @php
     $cardsByLabel = collect($summaryCards)->keyBy('label');
-    $dashboardCards = collect([
-        'Total projects',
-        'Active projects',
-        'Total users',
-        'Pending role applications',
-    ])->map(fn ($label) => $cardsByLabel->get($label))->filter()->values();
+    $dashboardCardLabels = ($activeRole?->name ?? null) === 'super-admin'
+        ? ['Total users', 'Admin accounts', 'Active projects', 'Pending role applications']
+        : ['Total projects', 'Active projects', 'Total users', 'Pending role applications'];
+    $dashboardCards = collect($dashboardCardLabels)
+        ->map(fn ($label) => $cardsByLabel->get($label))
+        ->filter()
+        ->values();
 
     $totalProjects = (int) data_get($cardsByLabel->get('Total projects'), 'value', 0);
     $activeProjects = (int) data_get($cardsByLabel->get('Active projects'), 'value', 0);
@@ -31,58 +32,26 @@
     ];
     $chartMaximum = max(1, collect($chartMetrics)->max('value'));
 @endphp
-<section class="min-h-full space-y-4 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:p-5">
-    <section class="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-[#163923] via-[#1f4730] to-[#286544] px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7 sm:py-6"
-        aria-labelledby="dashboard-overview-heading">
-        <div class="pointer-events-none absolute -right-20 -top-28 z-0 h-72 w-72 rounded-full bg-emerald-300/10 blur-3xl"></div>
-        <div class="pointer-events-none absolute -bottom-36 right-1/4 z-0 h-64 w-64 rounded-full bg-lime-200/10 blur-3xl"></div>
-
-        <div class="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-            <div class="max-w-2xl">
-                <p class="text-sm font-medium text-emerald-100/75">{{ now()->format('l, F j, Y') }}</p>
-                <h2 id="dashboard-overview-heading" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                    System Overview
-                </h2>
-                <p class="mt-2 max-w-xl text-sm leading-6 text-emerald-50/80">
-                    Monitor projects, users, and applications across the foundation.
-                </p>
-                <span class="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-emerald-50 backdrop-blur">
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_0_3px_rgba(110,231,183,0.15)]"></span>
-                    Administrative dashboard
-                </span>
-            </div>
-
-            @if ($canManageUsers && \Illuminate\Support\Facades\Route::has('role.users.index'))
-                <a href="{{ route('role.users.index', ['roleSlug' => request()->route('roleSlug')]) }}"
-                    class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white px-4 py-2.5 text-sm font-semibold text-[#1f4730] shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1f4730]">
-                    <x-icon name="users" class="h-4 w-4" />
-                    Manage users
-                    <x-icon name="arrow-right" class="h-4 w-4" />
-                </a>
-            @endif
-        </div>
-    </section>
-
-    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key system totals">
+<section class="flex min-h-full flex-col gap-4 rounded-2xl bg-[#f4f7f5] p-4 sm:p-5">
+    <section class="order-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key system totals">
         @foreach ($dashboardCards as $card)
-            <article class="surface-card group relative overflow-hidden border-slate-200/80 p-5">
-                <span class="absolute inset-x-0 top-0 h-0.5 origin-left scale-x-0 bg-emerald-600 transition-transform duration-300 group-hover:scale-x-100"></span>
-                <div class="flex items-start justify-between gap-4">
+            <article class="rounded-xl border border-slate-100 bg-white p-4 shadow-sm shadow-slate-900/[0.03]">
+                <div class="flex items-center justify-between gap-4">
                     <div class="min-w-0">
-                        <p class="truncate text-sm font-medium text-slate-500">{{ $card['label'] }}</p>
-                        <p class="mt-3 text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">
+                        <p class="truncate text-xs font-medium text-slate-500">{{ $card['label'] }}</p>
+                        <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-800 tabular-nums">
                             {{ number_format($card['value']) }}
                         </p>
-                        <p class="mt-1.5 text-xs text-slate-500">Current system total</p>
+                        <p class="mt-1 text-[11px] text-slate-500">Current system total</p>
                     </div>
                     <span @class([
-                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset',
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset',
                         'bg-emerald-50 text-emerald-700 ring-emerald-100' => $card['tone'] === 'emerald',
                         'bg-sky-50 text-sky-700 ring-sky-100' => $card['tone'] === 'blue',
                         'bg-amber-50 text-amber-700 ring-amber-100' => $card['tone'] === 'amber',
                         'bg-violet-50 text-violet-700 ring-violet-100' => $card['tone'] === 'violet',
                     ])>
-                        <x-icon :name="$card['icon']" class="h-5 w-5" />
+                        <x-icon :name="$card['icon']" class="h-4 w-4" />
                     </span>
                 </div>
             </article>
@@ -90,7 +59,7 @@
     </section>
 
     @if ($financialSummary)
-        <section class="surface-card p-5 sm:p-6" aria-labelledby="fund-summary-heading">
+        <section class="order-5 surface-card p-5 sm:p-6" aria-labelledby="fund-summary-heading">
             <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 id="fund-summary-heading" class="text-sm font-semibold text-slate-900">Fund overview</h2>
@@ -108,12 +77,11 @@
             </div>
             <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 @foreach ([
-                    ['label' => 'Verified donation income', 'value' => $financialSummary['income'], 'tone' => 'emerald'],
-                    ['label' => 'Assistance paid (outflow)', 'value' => $financialSummary['paid_assistance'], 'tone' => 'amber'],
-                    ['label' => 'Fund balance', 'value' => $financialSummary['fund_balance'], 'tone' => 'blue'],
-                    ['label' => 'Available for approval', 'value' => $financialSummary['available_balance'], 'tone' => 'violet'],
-                    ['label' => 'Donation payments awaiting verification', 'value' => $financialSummary['pending_donations'], 'tone' => 'amber'],
-                    ['label' => 'Approved assistance awaiting payment', 'value' => $financialSummary['awaiting_payment'], 'tone' => 'blue'],
+                    ['label' => 'Total Income', 'value' => $financialSummary['income'], 'tone' => 'emerald'],
+                    ['label' => 'Assistance Paid', 'value' => $financialSummary['paid_assistance'], 'tone' => 'amber'],
+                    ['label' => 'Fund Balance', 'value' => $financialSummary['fund_balance'], 'tone' => 'blue'],
+                    ['label' => 'Reserved Amount', 'value' => $financialSummary['approved_assistance'], 'tone' => 'amber'],
+                    ['label' => 'Available for Approvals', 'value' => $financialSummary['available_balance'], 'tone' => 'violet'],
                 ] as $fundCard)
                     <div @class([
                         'rounded-xl p-4',
@@ -130,7 +98,7 @@
         </section>
     @endif
 
-    <section class="grid gap-4 xl:grid-cols-5" aria-label="Dashboard charts">
+    <section class="order-6 grid gap-4 xl:grid-cols-5" aria-label="Dashboard charts">
         <article class="surface-card p-5 sm:p-6 xl:col-span-3">
             <div class="mb-5">
                 <h2 class="text-sm font-semibold text-slate-900">System activity</h2>
@@ -184,7 +152,7 @@
     @if (auth()->user()->can('viewAny', \App\Models\Category::class)
         || auth()->user()->can('viewAny', \App\Models\Project::class)
         || auth()->user()->can('create', \App\Models\Project::class))
-        <section class="surface-card flex flex-col gap-5 border-emerald-100/80 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+        <section class="order-4 surface-card flex flex-col gap-5 border-emerald-100/80 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
             aria-labelledby="project-management-heading">
             <div class="flex items-start gap-3">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-100">
@@ -218,7 +186,7 @@
         </section>
     @endif
 
-    <div class="grid gap-4 xl:grid-cols-12">
+    <div class="order-2 grid gap-4 xl:grid-cols-12">
         @if ($canReviewRoleApplications)
             <section @class([
                 'surface-card min-w-0 overflow-hidden',
@@ -345,7 +313,7 @@
     </div>
 
     <div @class([
-        'grid gap-4',
+        'order-3 grid gap-4',
         'xl:grid-cols-2' => $canManageUsers,
         'xl:grid-cols-1' => ! $canManageUsers,
     ])>

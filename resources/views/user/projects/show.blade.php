@@ -19,7 +19,7 @@ $applyUrl = auth()->guest()
 @inject('currency', 'App\Services\CurrencyService')
 @php($summary = $fundTotals->summary($data))
 
-<section class="bg-[#f5f8f6] py-8 sm:py-10">
+<section class="bg-[#F4F8F5] py-8 sm:py-10">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <nav class="mb-6 flex items-center justify-between gap-4" aria-label="Project breadcrumb">
             <a href="{{ route('public.projects.index') }}"

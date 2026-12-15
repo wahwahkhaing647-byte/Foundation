@@ -3,7 +3,7 @@
 @section('title', 'All Projects')
 
 @section('content')
-<section x-data="{ search: '', projectFilter: 'all' }" class="min-h-[calc(100vh-5rem)] bg-[#f5f8f6] py-5 sm:py-7">
+<section x-data="{ search: '', projectFilter: 'all' }" class="min-h-[calc(100vh-5rem)] bg-[#F4F8F5] py-5 sm:py-7">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div class="min-w-0">
@@ -73,7 +73,7 @@
         </div>
 
         <div
-            class="mt-2 grid auto-rows-[300px] grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:auto-rows-[292px] lg:grid-cols-4">
+            class="mx-auto mt-2 grid w-full max-w-6xl auto-rows-[220px] grid-cols-1 items-stretch gap-4 sm:auto-rows-[340px] sm:grid-cols-2 lg:grid-cols-4">
             @forelse ($projects as $project)
             @php
             $today = now()->startOfDay();

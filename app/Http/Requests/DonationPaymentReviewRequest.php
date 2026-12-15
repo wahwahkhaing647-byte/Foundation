@@ -2,14 +2,13 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Donation;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DonationPaymentReviewRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('manage', Donation::class) ?? false;
+        return $this->user()?->can('verify payments') ?? false;
     }
 
     public function rules(): array

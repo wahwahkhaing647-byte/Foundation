@@ -171,12 +171,12 @@ $categoryCount = $categories->count();
         event.preventDefault();
         event.stopPropagation();
     }
-}" class="min-h-screen bg-[#F5F3ED] text-[#26332F]">
+}" class="min-h-screen bg-[#F4F8F5] text-[#26332F]">
     {{-- =========================================================
     RICH FOREST HERO SECTION
     ========================================================= --}}
     <section
-        class="relative isolate min-h-[560px] overflow-hidden bg-cover bg-center bg-no-repeat text-white sm:min-h-[620px]"
+        class="relative isolate min-h-[500px] overflow-hidden bg-cover bg-center bg-no-repeat text-white sm:min-h-[560px]"
         style="background-image:
         linear-gradient(
             90deg,
@@ -184,7 +184,7 @@ $categoryCount = $categories->count();
             rgba(12, 37, 31, 0.65) 55%,
             rgba(12, 37, 31, 0.20) 100%
         ),
-        url('{{ asset('images/hero.jpg') }}');">
+        url('{{ asset('images/home-hero.png') }}');">
         <div class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl">
         </div>
         <div class="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-teal-300/10 blur-3xl">
@@ -379,14 +379,8 @@ $categoryCount = $categories->count();
                 </a>
             </div>
 
-            <div class="mt-5 flex justify-end">
-                <button type="button" @click="activeCategory = 'all'"
-                    class="text-sm font-semibold text-emerald-900 underline-offset-4 hover:underline">
-                    Show all homepage projects
-                </button>
-            </div>
 
-            <div class="mt-7 grid auto-rows-[380px] grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
+            <div class="mx-auto mt-7 grid w-full max-w-6xl auto-rows-[220px] grid-cols-1 items-stretch gap-4 sm:auto-rows-[340px] sm:grid-cols-2 lg:grid-cols-4">
                 @forelse ($ongoingItems as $project)
                 <div x-show="activeCategory === 'all' || activeCategory === '{{ $project->category_id }}'"
                     x-transition.opacity class="flex h-full min-w-0">

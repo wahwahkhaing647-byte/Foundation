@@ -3,7 +3,7 @@
 @section('title', 'About Us')
 
 @section('content')
-<div class="bg-[#ecf9f2] text-[#173F35]">
+<div class="bg-[#F4F8F5] text-[#173F35]">
     <div class="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
         <section aria-labelledby="about-title"
             class="relative isolate flex min-h-[310px] items-center overflow-hidden rounded-2xl bg-cover bg-center px-6 py-10 text-white shadow-lg sm:min-h-[350px] sm:px-10 lg:px-12"

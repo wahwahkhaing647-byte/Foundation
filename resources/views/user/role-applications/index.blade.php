@@ -22,12 +22,6 @@
                 </a>
             </header>
 
-            @if (session('success'))
-                <div role="status" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                    {{ session('success') }}
-                </div>
-            @endif
-
             <div class="space-y-5">
                 @forelse ($applications as $application)
                     @php

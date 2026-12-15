@@ -12,8 +12,10 @@ class users extends common
 {
     protected UserRepository $userRepository;
 
-    public function __construct(UserRepository $userRepository)
-    {
+    public function __construct(
+        UserRepository $userRepository,
+        private readonly ActivityLogService $activityLogs
+    ) {
         parent::__construct($userRepository);
         $this->userRepository = $userRepository;
     }
@@ -96,8 +98,16 @@ class users extends common
 
             $user = $this->userRepository->create($data);
             $user->syncRoles($roles);
+            $user->load('roles');
+            $this->activityLogs->record(
+                'User Created',
+                'User Management',
+                'User created.',
+                $user
+            );
+            $this->recordRoleAssignments($user, $roles);
 
-            return $user->load('roles');
+            return $user;
         });
     }
 
@@ -105,6 +115,9 @@ class users extends common
     {
         return DB::transaction(function () use ($user, $data): User {
             $roles = $data['roles'] ?? [];
+            $existingRoleIds = $user->roles()->pluck('roles.id')->map(
+                static fn ($id): int => (int) $id
+            )->all();
             unset($data['roles'], $data['roles_present']);
 
             if (blank($data['password'] ?? null)) {
@@ -114,8 +127,35 @@ class users extends common
             $user->update($data);
             $user->syncRoles($roles);
 
-            return $user->refresh()->load('roles');
+            $user = $user->refresh()->load('roles');
+            $newRoleIds = array_values(array_diff(
+                array_map('intval', $roles),
+                $existingRoleIds
+            ));
+            $this->recordRoleAssignments($user, $newRoleIds);
+
+            return $user;
         });
+    }
+
+    private function recordRoleAssignments(User $user, array $roleIds): void
+    {
+        if ($roleIds === []) {
+            return;
+        }
+
+        foreach (Role::query()->whereIn('id', $roleIds)->get() as $role) {
+            $this->activityLogs->record(
+                'Role Assigned',
+                'User Management',
+                'Role assigned to user.',
+                $user,
+                [
+                    'role_id' => $role->getKey(),
+                    'role_name' => $role->name,
+                ]
+            );
+        }
     }
 
     public function deleteForAdministration(User $user): void

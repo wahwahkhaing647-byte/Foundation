@@ -4,11 +4,13 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AddressLocationController;
+use App\Http\Controllers\Web\ActivityLogController;
 use App\Http\Controllers\Web\AssistancePayoutController;
 use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DonationController;
 use App\Http\Controllers\Web\FinancialAssistanceApplicationController;
+use App\Http\Controllers\Web\InAppNotificationController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
 use App\Http\Controllers\Web\MessageController;
@@ -42,6 +44,12 @@ Route::get('/projects/{id}', [ProjectController::class, 'show'])
     ->name('public.projects.show');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [InAppNotificationController::class, 'index'])
+        ->name('notifications.index');
+    Route::patch('/notifications/{notification}/read', [InAppNotificationController::class, 'markAsRead'])
+        ->whereUuid('notification')
+        ->name('notifications.read');
+
     Route::get('/projects/{project}/donate', [DonationController::class, 'create'])
         ->whereNumber('project')->name('donations.create');
     Route::post('/projects/{project}/donate', [DonationController::class, 'userStore'])
@@ -90,11 +98,11 @@ Route::middleware('auth')->group(function () {
                 ->defaults('blade_view', 'user.financial-assistance-applications.index')
                 ->name('index');
             Route::get('/review', 'index')
-                ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                 ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                 ->name('review');
             Route::get('/review/{id}', 'show')
-                ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                 ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                 ->name('review.show');
             Route::get('/{id}/edit', 'editPage')
@@ -153,6 +161,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
         Route::get('/dashboard', DashboardController::class)
             ->middleware('verified')
             ->name('dashboard');
+
+        Route::get('/activity-logs', [ActivityLogController::class, 'index'])
+            ->middleware('can:view activity logs')
+            ->name('activity-logs.index');
 
         // Profile
         Route::get('/profile', [ProfileController::class, 'edit'])
@@ -231,14 +243,14 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('donations.')
             ->controller(DonationController::class)
             ->group(function () {
-                Route::get('/', 'index')->middleware('can:view donations')
+                Route::get('/', 'index')->middleware('can:view payments')
                     ->defaults('blade_view', 'admin.donations.index')->name('index');
-                Route::get('/{id}', 'show')->whereNumber('id')->middleware('can:view donations')
+                Route::get('/{id}', 'show')->whereNumber('id')->middleware('can:view payments')
                     ->defaults('blade_view', 'admin.donations.show')->name('show');
                 Route::patch('/payments/{payment}/verify', 'verifyPayment')->whereNumber('payment')
-                    ->middleware('can:manage donations')->name('payments.verify');
+                    ->middleware('can:verify payments')->name('payments.verify');
                 Route::patch('/payments/{payment}/reject', 'rejectPayment')->whereNumber('payment')
-                    ->middleware('can:manage donations')->name('payments.reject');
+                    ->middleware('can:verify payments')->name('payments.reject');
             });
 
         // User Management
@@ -309,11 +321,11 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->controller(FinancialAssistanceApplicationController::class)
             ->group(function () {
                 Route::get('/review', 'index')
-                    ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                    ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                     ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                     ->name('review');
                 Route::get('/review/{id}', 'show')
-                    ->middleware('can:reviewAny,' . FinancialAssistanceApplication::class)
+                    ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                     ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                     ->name('review.show');
                 Route::get('/{application}/documents/{document}/download', 'downloadDocument')
@@ -382,8 +394,8 @@ Route::middleware(['auth', 'share.active.role'])
 
 // Legacy resource redirects
 foreach ([
-    'users'       => 'manage users',
-    'roles'       => 'manage roles',
+    'users' => 'manage users',
+    'roles' => 'manage roles',
     'permissions' => 'manage permissions',
 ] as $resource => $permission) {
 
@@ -398,13 +410,13 @@ foreach ([
 
         $suffix = $path === null || $path === ''
             ? ''
-            : '/' . implode(
-            '/',
-            array_map('rawurlencode', explode('/', trim($path, '/')))
-        );
+            : '/'.implode(
+                '/',
+                array_map('rawurlencode', explode('/', trim($path, '/')))
+            );
 
-        $target = '/' . AdminDashboardAccess::slugFor($role) . "/{$resource}{$suffix}";
-        $query  = $request->getQueryString();
+        $target = '/'.AdminDashboardAccess::slugFor($role)."/{$resource}{$suffix}";
+        $query = $request->getQueryString();
 
         return redirect()->to(
             $query ? "{$target}?{$query}" : $target,
@@ -468,4 +480,4 @@ Route::middleware('auth')
             });
     });
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';

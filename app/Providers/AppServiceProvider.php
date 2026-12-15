@@ -1,6 +1,7 @@
 <?php
 namespace App\Providers;
 
+use App\Contracts\ActivityLogInterface;
 use App\Contracts\CategoryInterface;
 use App\Contracts\ClientProfileInterface;
 use App\Contracts\CommonTableInterface;
@@ -18,6 +19,7 @@ use App\Contracts\RoleAssignmentInterface;
 use App\Contracts\roleInterface;
 use App\Contracts\RoleRequestApplicationInterface;
 use App\Contracts\UserInterface;
+use App\Repositories\ActivityLogRepository;
 use App\Repositories\CategoryRepository;
 use App\Repositories\ClientProfileRepository;
 use App\Repositories\CommonTableRepository;
@@ -42,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(ActivityLogInterface::class, ActivityLogRepository::class);
         $this->app->bind(
             RoleRequestApplicationInterface::class,
             RoleRequestApplicationRepository::class

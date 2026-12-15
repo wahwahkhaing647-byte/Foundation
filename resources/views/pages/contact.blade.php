@@ -3,7 +3,7 @@
 @section('title', 'Contact Us')
 
 @section('content')
-<div class="min-h-full bg-[#E6F4EE] text-[#173F35]">
+<div class="min-h-full bg-[#F4F8F5] text-[#173F35]">
     <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
         <div class="grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
             <div>
@@ -32,15 +32,15 @@
                                     <p class="whitespace-nowrap text-sm font-bold text-[#173F35] sm:text-base">{{ config('mail.from.address') }}</p>
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-2 pl-14 sm:pl-0">
+                            <div class="flex flex-nowrap items-center gap-1.5 pl-14 sm:pl-0">
                                 <button type="button" data-copy-email
-                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#173F35]">
-                                    <x-icon name="copy" class="h-4 w-4" />
+                                    class="inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#173F35]">
+                                    <x-icon name="copy" class="h-3.5 w-3.5" />
                                     <span data-copy-label>Copy Email</span>
                                 </button>
                                 <a href="mailto:{{ config('mail.from.address') }}"
-                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#e6f4ee] px-3 py-2 text-xs font-semibold text-[#173F35] transition hover:bg-[#d3eee3]">
-                                    Send Email <x-icon name="arrow-up-right" class="h-4 w-4" />
+                                    class="inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-[#e6f4ee] px-2 py-1 text-[11px] font-semibold text-[#173F35] transition hover:bg-[#d3eee3]">
+                                    Send Email <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                                 </a>
                             </div>
                         </article>

@@ -65,6 +65,7 @@ class FoundationRbacSeeder extends Seeder
                 'manage roles',
                 'manage permissions',
                 'manage system permissions',
+                'view activity logs',
                 'manage master data',
 
                 'view categories',
@@ -117,6 +118,7 @@ class FoundationRbacSeeder extends Seeder
                     'manage roles',
                     'manage permissions',
                     'manage system permissions',
+                    'view activity logs',
                     'manage master data',
 
                     'manage categories',
@@ -152,6 +154,12 @@ class FoundationRbacSeeder extends Seeder
                     'review assistance applications',
 
                     'view donations',
+                    'manage donations',
+
+                    'view payments',
+                    'verify payments',
+
+                    'view funds',
                 ],
 
                 'fund-manager'     => [
@@ -165,13 +173,6 @@ class FoundationRbacSeeder extends Seeder
                     'verify payments',
 
                     'view funds',
-                    'manage funds',
-
-                    'view disbursements',
-                    'manage disbursements',
-
-                    'view fund transactions',
-                    'manage fund transactions',
                 ],
 
                 'user'             => [

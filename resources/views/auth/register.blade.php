@@ -4,7 +4,7 @@
 
 @section('content')
 <section
-    class="relative isolate flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-slate-950 bg-cover bg-center px-4 py-2 sm:py-3"
+    class="relative isolate flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-[#F4F8F5] bg-cover bg-center px-4 py-2 sm:py-3"
     style="background-image: linear-gradient(90deg, rgba(126, 157, 148, 0.04), rgba(122, 171, 157, 0.14)), url('{{ asset('images/login.jpg') }}');">
     <div class="relative w-full max-w-md md:max-w-2xl">
         <div

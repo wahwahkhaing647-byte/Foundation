@@ -1,3 +1,11 @@
+@php
+    $showUserNotifications = auth()->check()
+        && ! \App\Support\AdminDashboardAccess::isSuperAdmin(auth()->user());
+    $unreadNotificationCount = $showUserNotifications
+        ? auth()->user()->unreadNotifications()->count()
+        : 0;
+@endphp
+
 <header x-data="{
         mobileMenuOpen: false,
         accountOpen: false
@@ -42,7 +50,7 @@
             <a href="{{ route('join-our-team') }}"
                 @class([ 'ml-2 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200'
                 , 'bg-emerald-50 text-[#1F4730]'=> request()->routeIs('join-our-team'),
-                'bg-[#1F4730] text-white shadow-sm hover:bg-[#163923] hover:shadow-md' => !
+                'text-slate-600 hover:bg-slate-50 hover:text-[#1F4730]' => !
                 request()->routeIs('join-our-team'),
                 ])>
                 Join Our Team
@@ -65,6 +73,19 @@
                 <x-icon name="arrow-right" class="h-4 w-4" />
             </a>
             @else
+            @if ($showUserNotifications)
+                <a href="{{ route('notifications.index') }}"
+                    aria-label="Notifications{{ $unreadNotificationCount ? ', '.$unreadNotificationCount.' unread' : '' }}"
+                    title="Notifications"
+                    class="icon-button relative shrink-0">
+                    <x-icon name="bell" class="h-5 w-5" />
+                    @if ($unreadNotificationCount > 0)
+                        <span class="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold leading-none text-white">
+                            {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
+                        </span>
+                    @endif
+                </a>
+            @endif
             <div class="relative">
                 <button type="button" @click="accountOpen = !accountOpen" @click.outside="accountOpen = false"
                     :aria-expanded="accountOpen" aria-label="Open account menu"
@@ -220,6 +241,21 @@
             </div>
 
             <div class="grid grid-cols-2 gap-2">
+                @if ($showUserNotifications)
+                    <a href="{{ route('notifications.index') }}"
+                        class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
+                        <span class="relative">
+                            <x-icon name="bell" class="h-5 w-5" />
+                            @if ($unreadNotificationCount > 0)
+                                <span class="absolute -right-2 -top-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold leading-none text-white">
+                                    {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
+                                </span>
+                            @endif
+                        </span>
+                        Notifications
+                    </a>
+                @endif
+
                 @can('submit assistance applications')
                 <a href="{{ route('financial-assistance-applications.index') }}"
                     class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">

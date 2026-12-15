@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Policies;
 
 use App\Contracts\DonationInterface;
@@ -7,21 +8,17 @@ use App\Models\User;
 
 class DonationPolicy
 {
-    public function __construct(private readonly DonationInterface $donations)
-    {
-    }
+    public function __construct(private readonly DonationInterface $donations) {}
 
     public function viewAny(User $user): bool
     {
-        return $user->can('view donations')
-            || $user->can('view own donations')
-            || $user->can('manage donations');
+        return $user->can('view payments')
+            || $user->can('view own donations');
     }
 
     public function view(User $user, Donation $donation): bool
     {
-        return $user->can('view donations')
-            || $user->can('manage donations')
+        return $user->can('view payments')
             || (int) $donation->user_id === (int) $user->id;
     }
 

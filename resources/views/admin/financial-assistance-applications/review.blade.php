@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Financial Assistance Review')
-@section('description', 'Review and process financial assistance applications.')
+{{-- @section('title', 'Financial Assistance Review')
+@section('description', 'Review and process financial assistance applications.') --}}
 
 @section('content')
 @inject('currency', 'App\Services\CurrencyService')
@@ -24,7 +24,7 @@
         <span class="font-semibold text-slate-700">Review</span>
     </nav>
 
-    <header class="relative isolate overflow-hidden rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-100 via-green-50 to-emerald-50">
+    {{-- <header class="relative isolate overflow-hidden rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-100 via-green-50 to-emerald-50">
         <div class="absolute -right-12 -top-24 h-64 w-64 rounded-full bg-emerald-300/30 blur-2xl" aria-hidden="true"></div>
         <div class="relative flex min-h-32 items-center gap-5 px-6 py-6 sm:px-9">
             <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-white shadow-lg">
@@ -37,7 +37,7 @@
                 </p>
             </div>
         </div>
-    </header>
+    </header> --}}
 
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">

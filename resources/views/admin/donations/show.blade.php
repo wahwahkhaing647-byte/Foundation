@@ -187,6 +187,7 @@
         </section>
 
         <aside class="space-y-5">
+            @can('verify payments')
             <section x-data="{ mode: 'approve' }" class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
                 <div class="flex items-start justify-between gap-3">
                     <div>
@@ -264,6 +265,7 @@
                     <p class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">No decision is pending for this donation.</p>
                 @endif
             </section>
+            @endcan
 
             @if ($donation->reviews->isNotEmpty())
                 <section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">

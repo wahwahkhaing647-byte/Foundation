@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services;
 
 use App\Models\Category;
@@ -22,21 +23,21 @@ class DashboardReportService
      */
     public function for(User $user): array
     {
-        $canManageUsers            = $user->can('manage users');
-        $canManageRoles            = $user->can('manage roles');
-        $canManagePermissions      = $user->can('manage permissions');
+        $canManageUsers = $user->can('manage users');
+        $canManageRoles = $user->can('manage roles');
+        $canManagePermissions = $user->can('manage permissions');
         $canReviewRoleApplications = $user->can('review role applications');
-        $canViewFundSummary        = $user->can('manage donations')
+        $canViewFundSummary = $user->can('view funds')
             || $user->can('review assistance applications');
-        $canViewCategories         = $user->can('viewAny', Category::class);
-        $canViewProjects           = $user->can('viewAny', Project::class);
-        $pendingApplications       = collect();
-        $pendingApplicationCount   = 0;
+        $canViewCategories = $user->can('viewAny', Category::class);
+        $canViewProjects = $user->can('viewAny', Project::class);
+        $pendingApplications = collect();
+        $pendingApplicationCount = 0;
 
         if ($canReviewRoleApplications) {
-            $applicationPage         = $this->roleApplicationService->pendingApplications();
+            $applicationPage = $this->roleApplicationService->pendingApplications();
             $pendingApplicationCount = $applicationPage->total();
-            $pendingApplications     = collect($applicationPage->items());
+            $pendingApplications = collect($applicationPage->items());
         }
 
         $summaryCards = [];
@@ -45,14 +46,14 @@ class DashboardReportService
             $summaryCards[] = [
                 'label' => 'Total categories',
                 'value' => Category::query()->count(),
-                'icon'  => 'layers',
-                'tone'  => 'emerald',
+                'icon' => 'layers',
+                'tone' => 'emerald',
             ];
             $summaryCards[] = [
                 'label' => 'Active categories',
-                'value' => Category::query()->whereHas('status', fn(Builder $query) => $query->where('key', 'active'))->count(),
-                'icon'  => 'check-circle',
-                'tone'  => 'blue',
+                'value' => Category::query()->whereHas('status', fn (Builder $query) => $query->where('key', 'active'))->count(),
+                'icon' => 'check-circle',
+                'tone' => 'blue',
             ];
         }
 
@@ -60,14 +61,14 @@ class DashboardReportService
             $summaryCards[] = [
                 'label' => 'Total projects',
                 'value' => Project::query()->count(),
-                'icon'  => 'layout-dashboard',
-                'tone'  => 'amber',
+                'icon' => 'layout-dashboard',
+                'tone' => 'amber',
             ];
             $summaryCards[] = [
                 'label' => 'Active projects',
-                'value' => Project::query()->whereHas('status', fn(Builder $query) => $query->where('key', 'active'))->count(),
-                'icon'  => 'check-circle',
-                'tone'  => 'violet',
+                'value' => Project::query()->whereHas('status', fn (Builder $query) => $query->where('key', 'active'))->count(),
+                'icon' => 'check-circle',
+                'tone' => 'violet',
             ];
         }
 
@@ -75,14 +76,14 @@ class DashboardReportService
             $summaryCards[] = [
                 'label' => 'Total users',
                 'value' => User::query()->count(),
-                'icon'  => 'users-round',
-                'tone'  => 'emerald',
+                'icon' => 'users-round',
+                'tone' => 'emerald',
             ];
             $summaryCards[] = [
                 'label' => 'Admin accounts',
                 'value' => $this->adminAccountCount(),
-                'icon'  => 'shield',
-                'tone'  => 'blue',
+                'icon' => 'shield',
+                'tone' => 'blue',
             ];
         }
 
@@ -90,8 +91,8 @@ class DashboardReportService
             $summaryCards[] = [
                 'label' => 'Roles',
                 'value' => Role::query()->where('guard_name', 'web')->count(),
-                'icon'  => 'shield',
-                'tone'  => 'amber',
+                'icon' => 'shield',
+                'tone' => 'amber',
             ];
         }
 
@@ -99,8 +100,8 @@ class DashboardReportService
             $summaryCards[] = [
                 'label' => 'Pending role applications',
                 'value' => $pendingApplicationCount,
-                'icon'  => 'clock-3',
-                'tone'  => 'violet',
+                'icon' => 'clock-3',
+                'tone' => 'violet',
             ];
         }
 
@@ -128,31 +129,31 @@ class DashboardReportService
         }
 
         return [
-            'canManageUsers'            => $canManageUsers,
-            'canManageRoles'            => $canManageRoles,
-            'canManagePermissions'      => $canManagePermissions,
+            'canManageUsers' => $canManageUsers,
+            'canManageRoles' => $canManageRoles,
+            'canManagePermissions' => $canManagePermissions,
             'canReviewRoleApplications' => $canReviewRoleApplications,
-            'financialSummary'          => $canViewFundSummary
+            'financialSummary' => $canViewFundSummary
                 ? $this->fundTotals->globalSummary()
                 : null,
-            'summaryCards'              => $summaryCards,
-            'pendingApplications'       => $pendingApplications,
-            'pendingApplicationCount'   => $pendingApplicationCount,
-            'roleOverview'              => $canManageRoles
+            'summaryCards' => $summaryCards,
+            'pendingApplications' => $pendingApplications,
+            'pendingApplicationCount' => $pendingApplicationCount,
+            'roleOverview' => $canManageRoles
                 ? Role::query()
-                ->where('guard_name', 'web')
-                ->withCount('users')
-                ->orderByDesc('users_count')
-                ->orderBy('name')
-                ->limit(4)
-                ->get()
+                    ->where('guard_name', 'web')
+                    ->withCount('users')
+                    ->orderByDesc('users_count')
+                    ->orderBy('name')
+                    ->limit(4)
+                    ->get()
                 : collect(),
-            'systemOverview'            => $systemOverview,
-            'recentUsers'               => $canManageUsers
+            'systemOverview' => $systemOverview,
+            'recentUsers' => $canManageUsers
                 ? User::query()
-                ->latest()
-                ->limit(4)
-                ->get(['id', 'first_name', 'middle_name', 'last_name', 'email', 'email_verified_at', 'created_at'])
+                    ->latest()
+                    ->limit(4)
+                    ->get(['id', 'first_name', 'middle_name', 'last_name', 'email', 'email_verified_at', 'created_at'])
                 : collect(),
         ];
     }

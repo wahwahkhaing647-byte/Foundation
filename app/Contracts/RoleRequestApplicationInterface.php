@@ -29,4 +29,6 @@ interface RoleRequestApplicationInterface extends BaseInterface
     public function getUserApplications(User $user): LengthAwarePaginator;
 
     public function getPendingApplications(): LengthAwarePaginator;
+
+    public function getApplicationsForReview(): LengthAwarePaginator;
 }

@@ -17,10 +17,12 @@ $applyUrl = $showProjectActions
 
 <article x-data="{ descriptionOpen: false }"
     @class([
-        'group flex h-full w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md',
+        'group flex min-h-[220px] h-full w-full flex-row overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md sm:min-h-0 sm:flex-col',
     ])>
     @if ($coverDataUri)
-    <div @class(['relative w-full shrink-0 overflow-hidden bg-emerald-50', 'h-28' => $showProjectActions, 'h-40' => ! $showProjectActions])>
+    <div @class([
+        'relative w-28 shrink-0 self-stretch overflow-hidden bg-emerald-50 sm:h-28 sm:w-full',
+    ])>
         <img src="{{ $coverDataUri }}" alt="Cover image for {{ $project->name }}" loading="lazy"
             class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]">
         @if ($showProjectActions)
@@ -35,7 +37,9 @@ $applyUrl = $showProjectActions
         @endif
     </div>
     @else
-    <div @class(['relative flex w-full shrink-0 items-center justify-center bg-emerald-50 text-emerald-800', 'h-28' => $showProjectActions, 'h-40' => ! $showProjectActions]) aria-hidden="true">
+    <div @class([
+        'relative flex w-28 shrink-0 items-center justify-center self-stretch overflow-hidden bg-emerald-50 text-emerald-800 sm:h-28 sm:w-full',
+    ]) aria-hidden="true">
         <x-icon name="layers" class="h-10 w-10 opacity-50" />
         @if ($showProjectActions)
             <span @class([
@@ -52,13 +56,12 @@ $applyUrl = $showProjectActions
 
     <div @class([
         'flex min-h-0 min-w-0 flex-1 flex-col',
-        'p-2.5' => $showProjectActions,
-        'p-4' => ! $showProjectActions,
+        'p-3',
     ])>
         <div class="flex items-start justify-between gap-2">
         <h3 @class([
             'line-clamp-2 text-xs font-bold leading-4 text-slate-900 transition-colors group-hover:text-emerald-900',
-            'min-h-12' => ! $showProjectActions,
+            'min-h-10',
         ])>
             {{ $project->name }}
         </h3>
@@ -76,7 +79,7 @@ $applyUrl = $showProjectActions
 
         <p @class([
             'mt-1 line-clamp-3 text-[10px] leading-[1.35] text-slate-600',
-            'min-h-10' => ! $showProjectActions,
+            'min-h-10',
         ])>
             {{ $projectDescription }}
         </p>
@@ -116,8 +119,7 @@ $applyUrl = $showProjectActions
 
         <div @class([
             'mt-auto flex flex-col border-t border-emerald-100',
-            'pt-1.5' => $showProjectActions,
-            'pt-3' => ! $showProjectActions,
+            'pt-2',
         ])>
             @if ($showProjectActions)
                 <div class="grid grid-cols-2 gap-2">

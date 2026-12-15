@@ -116,6 +116,14 @@ class RoleRequestApplicationRepository extends BaseRepository implements RoleReq
             ->withQueryString();
     }
 
+    public function getApplicationsForReview(): LengthAwarePaginator
+    {
+        return $this->applicationQuery()
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+    }
+
     public function findForUpdate(int $applicationId): RoleRequestApplication
     {
         return $this->query()

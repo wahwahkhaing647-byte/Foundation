@@ -90,6 +90,46 @@ class AdminDashboardTest extends TestCase
             ->assertRedirect('/super-admin/dashboard');
     }
 
+    public function test_super_admin_dashboard_does_not_render_the_hero_section(): void
+    {
+        $role = Role::query()->create([
+            'name' => 'super-admin',
+            'guard_name' => 'web',
+        ]);
+        $role->givePermissionTo(Permission::query()->create([
+            'name' => 'manage system permissions',
+            'guard_name' => 'web',
+        ]));
+        $user = User::factory()->create();
+        $user->assignRole($role);
+
+        $this->actingAs($user)
+            ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertDontSee('Administrative dashboard')
+            ->assertDontSee('Monitor projects, users, and applications across the foundation.')
+            ->assertSee('Key system totals');
+    }
+
+    public function test_super_admin_dashboard_orders_existing_summary_cards_for_the_reference_design(): void
+    {
+        $user = $this->createAdminUser();
+        $user->roles()->firstOrFail()->givePermissionTo([
+            Permission::query()->create(['name' => 'view projects', 'guard_name' => 'web']),
+            Permission::query()->create(['name' => 'review role applications', 'guard_name' => 'web']),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Total users',
+                'Admin accounts',
+                'Active projects',
+                'Pending role applications',
+            ]);
+    }
+
     public function test_dashboard_renders_database_backed_totals_and_the_recent_registration_panel(): void
     {
         $user = $this->createAdminUser();
@@ -147,18 +187,17 @@ class AdminDashboardTest extends TestCase
     {
         $user = $this->createAdminUser();
         $user->roles()->firstOrFail()->givePermissionTo(
-            Permission::create(['name' => 'manage donations', 'guard_name' => 'web'])
+            Permission::create(['name' => 'view funds', 'guard_name' => 'web'])
         );
 
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertSee('Verified donation income')
-            ->assertSee('Assistance paid (outflow)')
-            ->assertSee('Fund balance')
-            ->assertSee('Available for approval')
-            ->assertSee('Donation payments awaiting verification')
-            ->assertSee('Approved assistance awaiting payment');
+            ->assertSee('Total Income')
+            ->assertSee('Assistance Paid')
+            ->assertSee('Fund Balance')
+            ->assertSee('Reserved Amount')
+            ->assertSee('Available for Approvals');
     }
 
     public function test_dashboard_only_shows_statistics_allowed_by_the_users_permissions(): void
@@ -230,6 +269,20 @@ class AdminDashboardTest extends TestCase
 
         $created = User::query()->where('email', 'riley@example.com')->firstOrFail();
         $this->assertTrue($created->hasRole($role));
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $manager->getKey(),
+            'action' => 'User Created',
+            'module' => 'User Management',
+            'subject_type' => $created->getMorphClass(),
+            'subject_id' => $created->getKey(),
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $manager->getKey(),
+            'action' => 'Role Assigned',
+            'module' => 'User Management',
+            'subject_type' => $created->getMorphClass(),
+            'subject_id' => $created->getKey(),
+        ]);
 
         $this->actingAs($manager)
             ->get($this->roleRoute('role.users.show', 'user-manager', ['user' => $created]))
