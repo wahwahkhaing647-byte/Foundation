@@ -221,81 +221,53 @@ document.querySelectorAll("[data-live-search]").forEach((form) => {
 
 const contactForm = document.querySelector("[data-contact-form]");
 
-if (contactForm) {
-    const contactTopics = [...document.querySelectorAll("[data-contact-topic]")];
-    const subjectSelect = contactForm.querySelector('[name="subject"]');
-    const contactStatus = contactForm.querySelector("[data-contact-status]");
-    const fallbackLink = contactForm.querySelector("[data-contact-fallback]");
-
-    const setSelectedTopic = (topic) => {
-        contactTopics.forEach((button) => {
-            const selected = button.dataset.contactTopic === topic;
-            button.setAttribute("aria-pressed", String(selected));
-        });
-    };
-
-    contactTopics.forEach((button) => {
-        button.addEventListener("click", () => {
-            subjectSelect.value = button.dataset.contactTopic;
-            setSelectedTopic(subjectSelect.value);
-        });
-    });
-
-    subjectSelect.addEventListener("change", () => setSelectedTopic(subjectSelect.value));
-
-    contactForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const recipient = contactForm.dataset.recipient.trim();
-
-        contactStatus.classList.remove("hidden", "bg-rose-50", "text-rose-800");
-        contactStatus.classList.add("bg-[#e6f4ee]", "text-[#173F35]");
-        contactStatus.setAttribute("role", "status");
-
-        if (!recipient) {
-            contactStatus.classList.remove("bg-[#e6f4ee]", "text-[#173F35]");
-            contactStatus.classList.add("bg-rose-50", "text-rose-800");
-            contactStatus.setAttribute("role", "alert");
-            contactStatus.textContent = "We couldn't prepare your message because the contact email is not configured.";
-            fallbackLink.classList.add("hidden");
-            return;
-        }
-
-        const formData = new FormData(contactForm);
-        const subject = `[Foundation Contact] ${formData.get("subject")}`;
-        const body = [
-            `Name: ${formData.get("name")}`,
-            `Email: ${formData.get("email")}`,
-            "",
-            "Message:",
-            formData.get("message"),
-        ].join("\n");
-        const query = new URLSearchParams({ subject, body });
-        const mailto = `mailto:${recipient}?${query.toString()}`;
-
-        fallbackLink.href = mailto;
-        fallbackLink.classList.remove("hidden");
-        contactStatus.textContent = "Your email draft is ready. Send it from your email app to complete your message.";
-        window.location.href = mailto;
-    });
-}
-
 const copyEmailButton = document.querySelector("[data-copy-email]");
 
 if (copyEmailButton) {
     const copyLabel = copyEmailButton.querySelector("[data-copy-label]");
     const copyStatus = document.querySelector("#copy-email-status");
-    const recipient = contactForm?.dataset.recipient.trim();
+    const recipient = contactForm?.dataset.recipient?.trim();
     let resetTimer;
+
+    const copyText = async (text) => {
+        if (navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch {
+                // Fall back when clipboard permission or browser support is unavailable.
+            }
+        }
+
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.append(textarea);
+
+        let copied = false;
+        try {
+            textarea.select();
+            copied = document.execCommand("copy");
+        } finally {
+            textarea.remove();
+        }
+
+        if (!copied) {
+            throw new Error("Clipboard copy was rejected.");
+        }
+    };
 
     copyEmailButton.addEventListener("click", async () => {
         clearTimeout(resetTimer);
 
         try {
-            if (!recipient || !navigator.clipboard) {
-                throw new Error("Clipboard access is unavailable.");
+            if (!recipient) {
+                throw new Error("The contact email address is unavailable.");
             }
 
-            await navigator.clipboard.writeText(recipient);
+            await copyText(recipient);
             copyLabel.textContent = "Copied!";
             copyStatus.textContent = "Email address copied to clipboard.";
         } catch {

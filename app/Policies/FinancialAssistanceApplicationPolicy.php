@@ -9,7 +9,8 @@ class FinancialAssistanceApplicationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('submit assistance applications')
+        return $user->can('view own assistance applications')
+            || $user->can('submit assistance applications')
             || $user->can('review assistance applications');
     }
 
