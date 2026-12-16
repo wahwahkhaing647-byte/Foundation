@@ -354,6 +354,72 @@ class AdminDashboardTest extends TestCase
             ->assertRedirect(route('role.dashboard', ['roleSlug' => $slugB]));
     }
 
+    public function test_staff_workspace_hides_personal_history_links_without_records(): void
+    {
+        $memberRole = Role::create([
+            'name' => 'user',
+            'guard_name' => 'web',
+        ]);
+        $memberRole->givePermissionTo([
+            Permission::create(['name' => 'view own donations', 'guard_name' => 'web']),
+            Permission::create(['name' => 'submit assistance applications', 'guard_name' => 'web']),
+        ]);
+
+        $fundManagerRole = Role::create([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $fundManagerRole->givePermissionTo([
+            Permission::create(['name' => 'view funds', 'guard_name' => 'web']),
+            Permission::create(['name' => 'view payments', 'guard_name' => 'web']),
+            Permission::create(['name' => 'view own assistance applications', 'guard_name' => 'web']),
+        ]);
+
+        $user = User::factory()->create();
+        $user->assignRole([$memberRole, $fundManagerRole]);
+
+        $this->actingAs($user)
+            ->get(route('role.dashboard', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertDontSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
+            ->assertDontSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false);
+
+        $this->assertTrue($user->fresh()->hasRole('user'));
+        $this->assertTrue($user->fresh()->hasRole('fund-manager'));
+    }
+
+    public function test_personal_histories_stay_in_the_selected_staff_workspace(): void
+    {
+        $staffRole = Role::create([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $staffRole->givePermissionTo([
+            Permission::create(['name' => 'view funds', 'guard_name' => 'web']),
+            Permission::create(['name' => 'view payments', 'guard_name' => 'web']),
+            Permission::create(['name' => 'view own assistance applications', 'guard_name' => 'web']),
+        ]);
+        $user = User::factory()->create();
+        $user->assignRole($staffRole);
+
+        $this->actingAs($user)
+            ->get(route('role.my-donations', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertSee('My donations')
+            ->assertSee('FOUNDATION')
+            ->assertDontSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
+            ->assertDontSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false)
+            ->assertDontSee('No donations yet')
+            ->assertDontSee('Explore projects');
+
+        $this->get(route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertSee('My aid applications')
+            ->assertSee('FOUNDATION')
+            ->assertDontSee('No applications yet')
+            ->assertDontSee('Explore projects');
+    }
+
     public function test_role_profile_routes_are_assignment_bound_and_use_the_role_dashboard_layout(): void
     {
         $role = Role::create(['name' => 'profile-administrator', 'guard_name' => 'web']);

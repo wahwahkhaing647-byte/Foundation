@@ -1,28 +1,35 @@
 @inject('currency', 'App\Services\CurrencyService')
-@extends('layouts.public')
+@extends(request()->routeIs('role.*') ? 'layouts.app' : 'layouts.public')
 
 @section('title', 'My donations')
 @section('content')
-<section class="bg-[#f5f8f6] py-8 sm:py-12">
+@php
+    $workspaceHistory = request()->routeIs('role.*');
+@endphp
+<section class="bg-[#f5f8f6] {{ $workspaceHistory ? 'py-2 sm:py-3' : 'py-8 sm:py-12' }}">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+            {{-- <div>
                 <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Donor workspace</p>
                 <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">My donations</h1>
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
                     Track your contributions, review feedback, and resubmissions.
                 </p>
-            </div>
+            </div> --}}
+            @unless ($workspaceHistory)
             <a href="{{ route('public.projects.index') }}"
                 class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1F4730] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
                 Explore projects
                 <x-icon name="arrow-right" class="h-4 w-4" />
             </a>
+            @endunless
         </header>
 
+        @unless ($workspaceHistory)
         <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
             Donations are added to fund income only after an administrator verifies a full payment.
         </div>
+        @endunless
 
         @if (session('status'))
         <div class="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 shadow-sm"
@@ -61,8 +68,9 @@
                             <th scope="col" class="px-4 py-4">Donation status</th>
                             <th scope="col" class="px-4 py-4">Review details</th>
                             <th scope="col" class="px-5 py-4 sm:px-6">Date</th>
-                            <th scope="col" class="px-4 py-4">Certificate</th>
+                            @unless ($workspaceHistory)
                             <th scope="col" class="px-5 py-4 text-right sm:px-6">Action</th>
+                            @endunless
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -149,20 +157,7 @@
                             <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600 sm:px-6">
                                 {{ $donation->donated_at?->format('M j, Y') ?? 'Date unavailable' }}
                             </td>
-                            <td class="whitespace-nowrap px-4 py-4">
-                                @if ($donationStatus === 'received' && $donation->certificate)
-                                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                                    <x-icon name="check-circle" class="h-3.5 w-3.5" />
-                                    Certificate ready
-                                </span>
-                                @elseif ($donationStatus === 'pending')
-                                <span class="text-xs leading-5 text-slate-500">Certificate will be available after donation verification.</span>
-                                @elseif ($donationStatus === 'received')
-                                <span class="text-xs leading-5 text-amber-700">Certificate is not available. Please contact an administrator.</span>
-                                @else
-                                <span class="text-xs leading-5 text-slate-500">Certificate unavailable for this donation.</span>
-                                @endif
-                            </td>
+                            @unless ($workspaceHistory)
                             <td class="whitespace-nowrap px-5 py-4 text-right sm:px-6">
                                 @if ($donationStatus === 'received' && $donation->certificate)
                                 <div class="flex flex-col items-end gap-2">
@@ -186,6 +181,7 @@
                                 <span class="text-sm text-slate-400">—</span>
                                 @endif
                             </td>
+                            @endunless
                         </tr>
                         @endforeach
                     </tbody>
@@ -197,7 +193,7 @@
             </div>
             @endif
         </div>
-        @else
+        @elseif (! $workspaceHistory)
         <section
             class="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center shadow-sm">
             <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800">

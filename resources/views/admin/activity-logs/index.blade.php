@@ -9,16 +9,15 @@
         <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}"
             class="text-sm font-medium text-emerald-700 hover:text-emerald-800">Back to dashboard</a>
     </div>
-
     <form method="GET"
         action="{{ route('role.activity-logs.index', ['roleSlug' => request()->route('roleSlug')]) }}"
-        class="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
-        <label class="min-w-0 text-sm font-medium text-slate-700">
+        class="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+        {{-- <label class="min-w-0 text-sm font-medium text-slate-700">
             Search
             <input type="search" name="search" value="{{ $filters['search'] ?? '' }}"
                 class="input-control mt-1 w-full" placeholder="Actor, action, or description">
-        </label>
-        <label class="min-w-0 text-sm font-medium text-slate-700">
+        </label> --}}
+        {{-- <label class="min-w-0 text-sm font-medium text-slate-700">
             User
             <select name="user_id" class="input-control mt-1 w-full">
                 <option value="">All users</option>
@@ -28,7 +27,7 @@
                     </option>
                 @endforeach
             </select>
-        </label>
+        </label> --}}
         <label class="min-w-0 text-sm font-medium text-slate-700">
             Module
             <select name="module" class="input-control mt-1 w-full">
@@ -38,7 +37,7 @@
                 @endforeach
             </select>
         </label>
-        <label class="min-w-0 text-sm font-medium text-slate-700">
+        {{-- <label class="min-w-0 text-sm font-medium text-slate-700">
             Action
             <select name="action" class="input-control mt-1 w-full">
                 <option value="">All actions</option>
@@ -46,7 +45,7 @@
                     <option value="{{ $action }}" @selected(($filters['action'] ?? '') === $action)>{{ $action }}</option>
                 @endforeach
             </select>
-        </label>
+        </label> --}}
         <label class="min-w-0 text-sm font-medium text-slate-700">
             From
             <input type="date" name="from" value="{{ $filters['from'] ?? '' }}" class="input-control mt-1 w-full">
@@ -55,7 +54,7 @@
             To
             <input type="date" name="to" value="{{ $filters['to'] ?? '' }}" class="input-control mt-1 w-full">
         </label>
-        <div class="flex items-end gap-2 sm:col-span-2 lg:justify-end xl:col-span-2">
+        <div class="flex items-end justify-end gap-2 sm:col-span-2 lg:col-span-1">
             <button type="submit" class="btn-primary">Filter</button>
             <a href="{{ route('role.activity-logs.index', ['roleSlug' => request()->route('roleSlug')]) }}"
                 class="btn-secondary">Clear</a>

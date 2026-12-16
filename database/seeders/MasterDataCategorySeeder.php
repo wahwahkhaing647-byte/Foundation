@@ -87,6 +87,12 @@ class MasterDataCategorySeeder extends Seeder
                 'description' => 'Document classifications used by role applications.',
                 'sort_order'  => 10,
             ],
+            [
+                'key'         => 'contact-message-status',
+                'name'        => 'Contact Message Status',
+                'description' => 'Administrative review statuses for contact messages.',
+                'sort_order'  => 14,
+            ],
         ];
 
         foreach ($categories as $category) {

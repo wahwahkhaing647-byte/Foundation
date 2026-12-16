@@ -92,7 +92,7 @@
                         </div>
                         <div>
                             <h3 class="font-semibold text-[#173F35]">How do I ask about a grant?</h3>
-                            <p class="mt-1 leading-5 text-slate-600">Choose “Grant Application” in the message form and our team will follow up.</p>
+                            <p class="mt-1 leading-5 text-slate-600">Send us a message through this form, and our team will follow up.</p>
                         </div>
                     </div>
                 </details>
@@ -100,43 +100,44 @@
 
             <section aria-labelledby="send-message-title" class="rounded-2xl border border-white/80 bg-white p-5 shadow-lg shadow-emerald-950/5 sm:p-7 lg:p-8">
                 <h2 id="send-message-title" class="text-2xl font-bold tracking-tight text-[#173F35]">Send Us a Message</h2>
-                <p class="mt-1 text-sm leading-6 text-slate-600">Email our team directly and tell us how we can help.</p>
+                <p class="mt-1 text-sm leading-6 text-slate-600">Use this form to send a message to our team.</p>
 
-                <div class="mt-4 flex flex-wrap gap-2" aria-label="Choose a message topic">
-                    @foreach (['General Inquiry', 'Donation Support', 'Grant Application', 'Volunteering'] as $topic)
-                        <button type="button" data-contact-topic="{{ $topic }}" aria-pressed="false"
-                            class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-400 hover:bg-[#f1faf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#173F35]">
-                            {{ $topic }}
-                        </button>
-                    @endforeach
-                </div>
-
-                <form action="mailto:{{ config('mail.from.address') }}" method="post" enctype="text/plain"
-                    class="mt-5 space-y-3.5" data-contact-form data-recipient="{{ config('mail.from.address') }}">
-                    <div>
-                        <label for="contact-name" class="mb-1.5 block text-sm font-semibold text-slate-800">Full Name</label>
-                        <input id="contact-name" name="name" type="text" autocomplete="name" required placeholder="Enter your name"
-                            class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
-                    </div>
-                    <div>
-                        <label for="contact-email" class="mb-1.5 block text-sm font-semibold text-slate-800">Email Address</label>
-                        <input id="contact-email" name="email" type="email" autocomplete="email" required placeholder="Enter your email"
-                            class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
-                    </div>
-                    <div>
-                        <label for="contact-subject" class="mb-1.5 block text-sm font-semibold text-slate-800">Subject</label>
-                        <select id="contact-subject" name="subject" required
-                            class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
-                            <option value="" selected disabled>What is this regarding?</option>
-                            @foreach (['General Inquiry', 'Donation Support', 'Grant Application', 'Volunteering'] as $topic)
-                                <option value="{{ $topic }}">{{ $topic }}</option>
+                @if ($errors->any())
+                    <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">
+                        <p class="font-semibold">Please correct the following fields:</p>
+                        <ul class="mt-1 list-inside list-disc">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
                             @endforeach
-                        </select>
+                        </ul>
                     </div>
+                @endif
+
+                <form action="{{ route('public.contact.store') }}" method="POST"
+                    class="mt-5 space-y-3.5" data-contact-form
+                    data-recipient="{{ config('mail.from.address') }}">
+                    @csrf
+
+                    @guest
+                        <div>
+                            <label for="contact-name" class="mb-1.5 block text-sm font-semibold text-slate-800">Full Name</label>
+                            <input id="contact-name" name="visitor_name" type="text" autocomplete="name" required value="{{ old('visitor_name') }}" placeholder="Enter your name"
+                                class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
+                        </div>
+                        <div>
+                            <label for="contact-email" class="mb-1.5 block text-sm font-semibold text-slate-800">Email Address</label>
+                            <input id="contact-email" name="visitor_email" type="email" autocomplete="email" required value="{{ old('visitor_email') }}" placeholder="Enter your email"
+                                class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">
+                        </div>
+                    @else
+                        <p class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                            Submitting as <strong>{{ auth()->user()->name }}</strong>
+                        </p>
+                    @endguest
                     <div>
                         <label for="contact-message" class="mb-1.5 block text-sm font-semibold text-slate-800">Message</label>
                         <textarea id="contact-message" name="message" rows="3" required placeholder="Enter your message here..."
-                            class="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15"></textarea>
+                            class="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#173F35] focus:outline-none focus:ring-2 focus:ring-[#173F35]/15">{{ old('message') }}</textarea>
                     </div>
 
                     <div class="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
@@ -146,8 +147,6 @@
                         </button>
                         <p class="text-xs leading-5 text-slate-500">By submitting, you agree to our privacy policy.</p>
                     </div>
-                    <p data-contact-status class="hidden rounded-lg bg-[#e6f4ee] px-3 py-2 text-sm text-[#173F35]" role="status" aria-live="polite"></p>
-                    <a data-contact-fallback class="hidden text-sm font-semibold text-[#176b53] underline underline-offset-2">Open email draft</a>
                 </form>
             </section>
         </div>

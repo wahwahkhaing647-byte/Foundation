@@ -10,6 +10,7 @@ use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Permission;
 use App\Models\Project;
+use App\Models\Role;
 use App\Models\User;
 use App\Contracts\ActivityLogInterface;
 use App\Services\ActivityLogService;
@@ -404,6 +405,74 @@ class FinancialAssistanceApplicationTest extends TestCase
             'id' => $application->id,
             'requested_amount' => '1750.00',
         ]);
+    }
+
+    public function test_staff_role_history_pages_show_only_the_signed_in_users_records(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $staffRole = Role::query()->create([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $staffRole->givePermissionTo([
+            Permission::query()->create(['name' => 'view funds', 'guard_name' => 'web']),
+            Permission::query()->create(['name' => 'view payments', 'guard_name' => 'web']),
+            Permission::query()->create([
+                'name' => 'view own assistance applications',
+                'guard_name' => 'web',
+            ]),
+        ]);
+        $staff = User::factory()->create();
+        $staff->assignRole($staffRole);
+        $otherUser = User::factory()->create();
+
+        Donation::query()->create([
+            'user_id' => $staff->id,
+            'project_id' => $project->id,
+            'donation_code' => 'DON-STAFF-HISTORY',
+            'amount' => '500.00',
+            'status_id' => $statuses['pending']->id,
+            'donated_at' => now(),
+        ]);
+        Donation::query()->create([
+            'user_id' => $otherUser->id,
+            'project_id' => $project->id,
+            'donation_code' => 'DON-OTHER-HISTORY',
+            'amount' => '750.00',
+            'status_id' => $statuses['pending']->id,
+            'donated_at' => now(),
+        ]);
+
+        $this->actingAs($staff)
+            ->get(route('role.my-donations', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertSee('DON-STAFF-HISTORY')
+            ->assertDontSee('DON-OTHER-HISTORY')
+            ->assertSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
+            ->assertDontSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false)
+            ->assertSee('FOUNDATION');
+
+        FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->id,
+            'user_id' => $staff->id,
+            'status_id' => $statuses['pending']->id,
+            ...$this->validApplication(),
+        ]);
+        FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->id,
+            'user_id' => $otherUser->id,
+            'status_id' => $statuses['pending']->id,
+            ...$this->validApplication(),
+            'requested_amount' => '2250.00',
+        ]);
+
+        $this->get(route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertSee('MMK 1,250.00')
+            ->assertDontSee('MMK 2,250.00')
+            ->assertSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
+            ->assertSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false)
+            ->assertSee('FOUNDATION');
     }
 
     public function test_closed_project_cannot_accept_an_assistance_application(): void

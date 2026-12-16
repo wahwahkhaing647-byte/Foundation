@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DonationController;
 use App\Http\Controllers\Web\FinancialAssistanceApplicationController;
 use App\Http\Controllers\Web\InAppNotificationController;
+use App\Http\Controllers\Web\ContactMessageController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
 use App\Http\Controllers\Web\MessageController;
@@ -29,7 +30,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', PublicHomeController::class)->name('home');
 Route::view('/about', 'pages.about')->name('public.about');
-Route::view('/contact', 'pages.contact')->name('public.contact');
+Route::get('/contact', [ContactMessageController::class, 'index'])->name('public.contact');
+Route::post('/contact', [ContactMessageController::class, 'submit'])->name('public.contact.store');
 // Join Our Team
 Route::view('/join-our-team', 'pages.join-our-team')
     ->name('join-our-team');
@@ -169,9 +171,30 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->middleware('verified')
             ->name('dashboard');
 
+        Route::get('/my-donations', [DonationController::class, 'userDonationHistory'])
+            ->middleware('can:viewAny,App\Models\Donation')
+            ->name('my-donations');
+
+        Route::get('/my-assistance-applications', [FinancialAssistanceApplicationController::class, 'index'])
+            ->middleware('can:view own assistance applications')
+            ->defaults('blade_view', 'user.financial-assistance-applications.index')
+            ->name('my-assistance-applications');
+
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])
             ->middleware('can:view activity logs')
             ->name('activity-logs.index');
+
+        Route::get('/contact-messages', [ContactMessageController::class, 'adminIndex'])
+            ->middleware('can:viewAny,App\Models\ContactMessage')
+            ->name('contact-messages.index');
+
+        Route::get('/contact-messages/{contactMessage}', [ContactMessageController::class, 'adminShow'])
+            ->whereNumber('contactMessage')
+            ->name('contact-messages.show');
+
+        Route::patch('/contact-messages/{contactMessage}/status', [ContactMessageController::class, 'adminUpdateStatus'])
+            ->whereNumber('contactMessage')
+            ->name('contact-messages.status.update');
 
         Route::get('/reports/financial', [ReportController::class, 'financial'])
             ->middleware('can:view reports')

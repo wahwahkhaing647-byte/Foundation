@@ -75,6 +75,7 @@ class FoundationRbacSeeder extends Seeder
                 'manage projects',
 
                 'view assistance applications',
+                'view own assistance applications',
                 'review assistance applications',
                 'submit assistance applications',
 
@@ -101,6 +102,8 @@ class FoundationRbacSeeder extends Seeder
 
                 'manage own profile',
                 'review role applications',
+                'view contact messages',
+                'manage contact messages',
             ];
 
             $permissions = [];
@@ -131,6 +134,7 @@ class FoundationRbacSeeder extends Seeder
                     'view projects',
 
                     'view assistance applications',
+                    'view own assistance applications',
                     'review assistance applications',
 
                     'view donations',
@@ -145,6 +149,8 @@ class FoundationRbacSeeder extends Seeder
                     'view assistance reports',
 
                     'review role applications',
+                    'view contact messages',
+                    'manage contact messages',
                 ],
 
                 'assistance-admin' => [
@@ -157,6 +163,7 @@ class FoundationRbacSeeder extends Seeder
                     'manage projects',
 
                     'view assistance applications',
+                    'view own assistance applications',
                     'review assistance applications',
                     'view assistance reports',
 
@@ -177,6 +184,8 @@ class FoundationRbacSeeder extends Seeder
                     'view donations',
                     'manage donations',
 
+                    'view own assistance applications',
+
                     'view payments',
                     'verify payments',
 
@@ -189,6 +198,7 @@ class FoundationRbacSeeder extends Seeder
                     'view projects',
 
                     'submit assistance applications',
+                    'view own assistance applications',
 
                     'view own donations',
                     'donate',
