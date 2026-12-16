@@ -22,7 +22,8 @@ class Donations extends Common
     public function __construct(
         private readonly DonationInterface $donations,
         private readonly DonationPaymentInterface $payments,
-        private readonly ActivityLogService $activityLogs
+        private readonly ActivityLogService $activityLogs,
+        private readonly DonationCertificateService $certificates
     ) {
         parent::__construct($donations);
     }
@@ -157,74 +158,94 @@ class Donations extends Common
 
     public function verifyPayment(int $paymentId, User $reviewer, ?string $note = null): DonationPayment
     {
-        return DB::transaction(function () use ($paymentId, $reviewer, $note): DonationPayment {
-            $payment = $this->payments->findForUpdate($paymentId);
-            $donation = $this->donations->findForUpdate((int) $payment->donation_id);
-            $this->ensurePendingPayment($payment, $donation);
+        $certificatePath = null;
 
-            if ($payment->amount !== $donation->amount) {
-                throw ValidationException::withMessages([
-                    'payment' => 'Only a full payment matching the donation amount can be verified.',
+        try {
+            return DB::transaction(function () use ($paymentId, $reviewer, $note, &$certificatePath): DonationPayment {
+                $payment = $this->payments->findForUpdate($paymentId);
+                $donation = $this->donations->findForUpdate((int) $payment->donation_id);
+                $this->ensurePendingPayment($payment, $donation);
+
+                if ($payment->amount !== $donation->amount) {
+                    throw ValidationException::withMessages([
+                        'payment' => 'Only a full payment matching the donation amount can be verified.',
+                    ]);
+                }
+
+                if ($this->payments->hasVerifiedPaymentForDonation((int) $donation->getKey())) {
+                    throw ValidationException::withMessages([
+                        'payment' => 'This donation already has a verified payment.',
+                    ]);
+                }
+
+                $reviewedAt = now();
+                $this->payments->update($paymentId, [
+                    'status_id' => $this->payments->statusId('received'),
+                    'verified_by' => $reviewer->getKey(),
+                    'verified_at' => $reviewedAt,
                 ]);
-            }
-
-            if ($this->payments->hasVerifiedPaymentForDonation((int) $donation->getKey())) {
-                throw ValidationException::withMessages([
-                    'payment' => 'This donation already has a verified payment.',
+                $this->donations->update((int) $donation->getKey(), [
+                    'status_id' => $this->donations->statusId('received'),
+                    'confirmed_at' => $reviewedAt,
+                    'reviewed_by' => $reviewer->getKey(),
+                    'reviewed_at' => $reviewedAt,
+                    'review_note' => $note,
                 ]);
+                $donation->reviews()->create([
+                    'donation_payment_id' => $paymentId,
+                    'reviewed_by' => $reviewer->getKey(),
+                    'decision' => DonationReview::DECISION_APPROVED,
+                    'review_note' => $note,
+                    'reviewed_at' => $reviewedAt,
+                ]);
+
+                $verifiedPayment = $this->payments->findForUpdate($paymentId);
+                $this->activityLogs->record(
+                    'Verified',
+                    'Donation Payment',
+                    'Donation payment verified.',
+                    $verifiedPayment,
+                    [
+                        'amount' => $verifiedPayment->amount,
+                        'previous_status' => $payment->status?->key,
+                        'new_status' => 'received',
+                        'project_id' => $donation->project_id,
+                    ]
+                );
+
+                $donation->loadMissing(['project', 'user']);
+                $projectName = $donation->project?->name ?? 'your project';
+                $message = "Your donation payment for {$projectName} was verified and accepted. Your certificate is now available in My donations.";
+
+                if (filled($note)) {
+                    $message .= ' Administrator response: '.$note;
+                }
+
+                $this->notifyDonor(
+                    $donation,
+                    'Donation payment verified',
+                    $message
+                );
+
+                $approvedDonation = $donation->refresh();
+                $certificate = $this->certificates->issueForVerifiedDonation($approvedDonation, $verifiedPayment);
+                $certificatePath = $certificate->file_path;
+
+                return $verifiedPayment;
+            });
+        } catch (Throwable $exception) {
+            if ($certificatePath !== null) {
+                try {
+                    if (! Storage::disk('private')->delete($certificatePath)) {
+                        report(new RuntimeException('A donation certificate PDF could not be removed after a failed approval transaction.'));
+                    }
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+                }
             }
 
-            $reviewedAt = now();
-            $this->payments->update($paymentId, [
-                'status_id' => $this->payments->statusId('received'),
-                'verified_by' => $reviewer->getKey(),
-                'verified_at' => $reviewedAt,
-            ]);
-            $this->donations->update((int) $donation->getKey(), [
-                'status_id' => $this->donations->statusId('received'),
-                'confirmed_at' => $reviewedAt,
-                'reviewed_by' => $reviewer->getKey(),
-                'reviewed_at' => $reviewedAt,
-                'review_note' => $note,
-            ]);
-            $donation->reviews()->create([
-                'donation_payment_id' => $paymentId,
-                'reviewed_by' => $reviewer->getKey(),
-                'decision' => DonationReview::DECISION_APPROVED,
-                'review_note' => $note,
-                'reviewed_at' => $reviewedAt,
-            ]);
-
-            $verifiedPayment = $this->payments->findForUpdate($paymentId);
-            $this->activityLogs->record(
-                'Verified',
-                'Donation Payment',
-                'Donation payment verified.',
-                $verifiedPayment,
-                [
-                    'amount' => $verifiedPayment->amount,
-                    'previous_status' => $payment->status?->key,
-                    'new_status' => 'received',
-                    'project_id' => $donation->project_id,
-                ]
-            );
-
-            $donation->loadMissing('project');
-            $projectName = $donation->project?->name ?? 'your project';
-            $message = "Your donation payment for {$projectName} was verified and accepted.";
-
-            if (filled($note)) {
-                $message .= ' Administrator response: '.$note;
-            }
-
-            $this->notifyDonor(
-                $donation,
-                'Donation payment verified',
-                $message
-            );
-
-            return $verifiedPayment;
-        });
+            throw $exception;
+        }
     }
 
     public function rejectPayment(int $paymentId, User $reviewer, string $note): DonationPayment

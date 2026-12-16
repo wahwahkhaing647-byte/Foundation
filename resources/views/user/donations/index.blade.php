@@ -61,6 +61,7 @@
                             <th scope="col" class="px-4 py-4">Donation status</th>
                             <th scope="col" class="px-4 py-4">Review details</th>
                             <th scope="col" class="px-5 py-4 sm:px-6">Date</th>
+                            <th scope="col" class="px-4 py-4">Certificate</th>
                             <th scope="col" class="px-5 py-4 text-right sm:px-6">Action</th>
                         </tr>
                     </thead>
@@ -148,8 +149,35 @@
                             <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600 sm:px-6">
                                 {{ $donation->donated_at?->format('M j, Y') ?? 'Date unavailable' }}
                             </td>
+                            <td class="whitespace-nowrap px-4 py-4">
+                                @if ($donationStatus === 'received' && $donation->certificate)
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                                    <x-icon name="check-circle" class="h-3.5 w-3.5" />
+                                    Certificate ready
+                                </span>
+                                @elseif ($donationStatus === 'pending')
+                                <span class="text-xs leading-5 text-slate-500">Certificate will be available after donation verification.</span>
+                                @elseif ($donationStatus === 'received')
+                                <span class="text-xs leading-5 text-amber-700">Certificate is not available. Please contact an administrator.</span>
+                                @else
+                                <span class="text-xs leading-5 text-slate-500">Certificate unavailable for this donation.</span>
+                                @endif
+                            </td>
                             <td class="whitespace-nowrap px-5 py-4 text-right sm:px-6">
-                                @if ($donationStatus === 'rejected')
+                                @if ($donationStatus === 'received' && $donation->certificate)
+                                <div class="flex flex-col items-end gap-2">
+                                    {{-- <a href="{{ route('donations.certificate.view', $donation) }}" target="_blank" rel="noopener"
+                                        class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#1F4730] px-3 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                                        <x-icon name="file-text" class="h-4 w-4" />
+                                        View certificate
+                                    </a> --}}
+                                    <a href="{{ route('donations.certificate', $donation) }}"
+                                        class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#1F4730] px-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                                        <x-icon name="download" class="h-4 w-4" />
+                                        Download PDF
+                                    </a>
+                                </div>
+                                @elseif ($donationStatus === 'rejected')
                                 <a href="{{ route('donations.resubmit.create', $donation) }}"
                                     class="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#1F4730] px-3 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
                                     Resubmit
