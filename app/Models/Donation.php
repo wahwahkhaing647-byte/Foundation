@@ -76,4 +76,9 @@ class Donation extends BaseModel
         return $this->hasMany(DonationReview::class)->orderByDesc('reviewed_at')->orderByDesc('id');
     }
 
+    public function certificate(): HasOne
+    {
+        return $this->hasOne(DonationCertificate::class);
+    }
+
 }

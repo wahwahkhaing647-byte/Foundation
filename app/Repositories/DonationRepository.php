@@ -55,6 +55,7 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'payments.status',
             'payments.media',
             'payments.verifier',
+            'certificate',
         ])
             ->where('user_id', $userId)->latest()->paginate(config('pagination.default'))->withQueryString();
     }

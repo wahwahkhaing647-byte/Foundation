@@ -1131,7 +1131,13 @@ class ProjectManagementTest extends TestCase
             ->assertSee('href="' . route('public.projects.index') . '"', false)
             ->assertSee('My Donations')
             ->assertSee('KPay')
-            ->assertSee('Awaiting admin review');
+            ->assertSee('Awaiting admin review')
+            ->assertSee('Certificate will be available after donation verification.');
+        $this->get(route('donations.certificate', $donation))
+            ->assertNotFound();
+        $this->get(route('donations.certificate.view', $donation))
+            ->assertNotFound();
+        $this->assertDatabaseCount('donation_certificates', 0);
 
         $detailUrl = route('role.donations.show', [
             'roleSlug' => $roleSlug,
@@ -1204,6 +1210,10 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Rejected')
             ->assertSee($rejectionNote)
             ->assertSee('Resubmit');
+        $this->get(route('donations.certificate', $donation))
+            ->assertNotFound();
+        $this->get(route('donations.certificate.view', $donation))
+            ->assertNotFound();
 
         $this->get(route('donations.resubmit.create', $donation))
             ->assertOk()
@@ -1253,6 +1263,21 @@ class ProjectManagementTest extends TestCase
             ->assertSee('View 1 review');
 
         $approvalNote = 'Full payment matched and verified.';
+        \Illuminate\Support\Facades\DB::table('donation_payments')
+            ->where('id', $latestPayment->id)
+            ->update(['amount' => 34999.99]);
+        $this->actingAs($admin)
+            ->patch(route('role.donations.payments.verify', [
+                'roleSlug' => $roleSlug,
+                'payment' => $latestPayment,
+            ]), ['review_note' => $approvalNote])
+            ->assertSessionHasErrors('payment');
+        $this->assertSame('pending', $donation->fresh()->status?->key);
+        $this->assertDatabaseCount('donation_certificates', 0);
+        \Illuminate\Support\Facades\DB::table('donation_payments')
+            ->where('id', $latestPayment->id)
+            ->update(['amount' => 35000]);
+
         $activityLogs = \Mockery::mock(ActivityLogInterface::class);
         $activityLogs->shouldReceive('append')
             ->once()
@@ -1274,6 +1299,7 @@ class ProjectManagementTest extends TestCase
             'subject_type' => $latestPayment->getMorphClass(),
             'subject_id'   => $latestPayment->getKey(),
         ]);
+        $this->assertDatabaseCount('donation_certificates', 0);
         $this->assertSame(1, $donor->notifications()->count());
         $this->app->bind(ActivityLogInterface::class, ActivityLogRepository::class);
         $this->app->forgetInstance(ActivityLogService::class);
@@ -1306,6 +1332,63 @@ class ProjectManagementTest extends TestCase
             'subject_type' => $latestPayment->getMorphClass(),
             'subject_id'   => $latestPayment->getKey(),
         ]);
+        $certificate = $donation->fresh()->certificate;
+        $this->assertNotNull($certificate);
+        $this->assertSame('35000.00', $certificate->amount);
+        $this->assertSame($donor->name, $certificate->donor_name);
+        $this->assertSame($project->name, $certificate->project_name);
+        $this->assertSame($admin->name, $certificate->authorized_signer_name);
+        $this->assertSame($latestPayment->id, $certificate->donation_payment_id);
+        $this->assertDatabaseCount('donation_certificates', 1);
+        Storage::disk('private')->assertExists($certificate->file_path);
+        $pdfContents = Storage::disk('private')->get($certificate->file_path);
+        $this->assertStringStartsWith('%PDF-', $pdfContents);
+        $this->assertStringContainsString('/MediaBox [0.000 0.000 841.890 595.280]', $pdfContents);
+        preg_match_all('/\/Type\s*\/Page\b/', $pdfContents, $pageObjects, PREG_OFFSET_CAPTURE);
+        $pageObjectDetails = array_map(
+            static fn (array $match): string => substr($pdfContents, max(0, $match[1] - 30), 100),
+            $pageObjects[0]
+        );
+        $this->assertCount(1, $pageObjects[0], implode("\n", $pageObjectDetails));
+        $certificatePath = $certificate->file_path;
+        $certificateNumber = $certificate->certificate_number;
+        $certificate->delete();
+        Storage::disk('private')->delete($certificatePath);
+        $this->artisan('donations:certificates:generate-missing', ['--dry-run' => true])
+            ->expectsOutputToContain('1 previously approved donation(s) are eligible')
+            ->assertExitCode(0);
+        $this->artisan('donations:certificates:generate-missing')
+            ->expectsOutputToContain("Generated {$certificateNumber}")
+            ->assertExitCode(0);
+        $certificate = $donation->fresh()->certificate;
+        $this->assertNotNull($certificate);
+        Storage::disk('private')->assertExists($certificate->file_path);
+        $downloadName = 'Foundation_Certificate_'.$donation->donation_code.'.pdf';
+        $this->actingAs($donor)
+            ->get(route('donations.certificate', $donation))
+            ->assertDownload($downloadName);
+        $this->actingAs($donor)
+            ->get(route('donations.certificate.view', $donation))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'inline; filename='.$downloadName);
+        $this->actingAs($admin)
+            ->get(route('donations.certificate', $donation))
+            ->assertDownload($downloadName);
+        $this->actingAs($admin)
+            ->get(route('donations.certificate.view', $donation))
+            ->assertOk();
+        $this->actingAs(User::factory()->create())
+            ->get(route('donations.certificate', $donation))
+            ->assertForbidden();
+        $this->get(route('donations.certificate.view', $donation))
+            ->assertForbidden();
+        $this->actingAs($donor)
+            ->get(route('donations.mine'))
+            ->assertOk()
+            ->assertSee('Certificate ready')
+            ->assertSee('View certificate')
+            ->assertSee('Download PDF');
         $this->assertSame(2, $donor->notifications()->count());
         $this->actingAs($donor)
             ->get(route('notifications.index'))
@@ -1320,6 +1403,7 @@ class ProjectManagementTest extends TestCase
                 'payment'  => $latestPayment,
             ]))
             ->assertSessionHasErrors('payment');
+        $this->assertDatabaseCount('donation_certificates', 1);
 
         $this->get($detailUrl)
             ->assertOk()
@@ -1358,6 +1442,11 @@ class ProjectManagementTest extends TestCase
         $cashDonation->refresh()->load('status', 'payments.status');
         $this->assertSame('received', $cashDonation->status?->key);
         $this->assertSame('received', $cashPayment->fresh()->status?->key);
+        $cashCertificate = $cashDonation->fresh()->certificate;
+        $this->assertNotNull($cashCertificate);
+        $this->assertSame('15000.00', $cashCertificate->amount);
+        Storage::disk('private')->assertExists($cashCertificate->file_path);
+        $this->assertDatabaseCount('donation_certificates', 2);
         $activityData = \Illuminate\Support\Facades\DB::table('activity_logs')
             ->get(['description', 'properties'])
             ->toJson();

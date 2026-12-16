@@ -56,6 +56,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/donate', [DonationController::class, 'userStore'])
         ->whereNumber('project')->name('donations.pledge');
     Route::get('/my-donations', [DonationController::class, 'userDonationHistory'])->name('donations.mine');
+    Route::get('/my-donations/{donation}/certificate', [DonationController::class, 'downloadCertificate'])
+        ->whereNumber('donation')
+        ->name('donations.certificate');
+    Route::get('/my-donations/{donation}/certificate/view', [DonationController::class, 'viewCertificate'])
+        ->whereNumber('donation')
+        ->name('donations.certificate.view');
     Route::get('/my-donations/{donation}/resubmit', [DonationController::class, 'userResubmitPage'])
         ->whereNumber('donation')->name('donations.resubmit.create');
     Route::post('/my-donations/{donation}/resubmit', [DonationController::class, 'userResubmit'])
