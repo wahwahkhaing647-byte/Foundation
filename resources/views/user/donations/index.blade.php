@@ -159,7 +159,20 @@
                             </td>
                             @unless ($workspaceHistory)
                             <td class="whitespace-nowrap px-5 py-4 text-right sm:px-6">
-                                @if ($donationStatus === 'rejected')
+                                @if ($donationStatus === 'received' && $donation->certificate)
+                                <div class="flex flex-col items-end gap-2">
+                                    {{-- <a href="{{ route('donations.certificate.view', $donation) }}" target="_blank" rel="noopener"
+                                        class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#1F4730] px-3 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                                        <x-icon name="file-text" class="h-4 w-4" />
+                                        View certificate
+                                    </a> --}}
+                                    <a href="{{ route('donations.certificate', $donation) }}"
+                                        class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#1F4730] px-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                                        <x-icon name="download" class="h-4 w-4" />
+                                        Download PDF
+                                    </a>
+                                </div>
+                                @elseif ($donationStatus === 'rejected')
                                 <a href="{{ route('donations.resubmit.create', $donation) }}"
                                     class="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#1F4730] px-3 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
                                     Resubmit

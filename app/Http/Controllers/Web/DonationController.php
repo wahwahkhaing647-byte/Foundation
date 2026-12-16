@@ -6,11 +6,13 @@ use App\Http\Requests\DonationPaymentReviewRequest;
 use App\Http\Requests\DonationsRequest;
 use App\Models\Donation;
 use App\Models\Project;
+use App\Services\DonationCertificateService;
 use App\Services\Donations;
 use App\Services\Projects;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DonationController extends Controller
 {
@@ -53,6 +55,20 @@ class DonationController extends Controller
         return view('user.donations.index', [
             'donations' => $this->donations->forUser($request->user()),
         ]);
+    }
+
+    public function downloadCertificate(Donation $donation, DonationCertificateService $certificates): StreamedResponse
+    {
+        $this->authorize('view', $donation);
+
+        return $certificates->download($donation);
+    }
+
+    public function viewCertificate(Donation $donation, DonationCertificateService $certificates): StreamedResponse
+    {
+        $this->authorize('view', $donation);
+
+        return $certificates->view($donation);
     }
 
     public function userResubmitPage(Donation $donation): View
