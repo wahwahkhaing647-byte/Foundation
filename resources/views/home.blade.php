@@ -171,7 +171,7 @@ $categoryCount = $categories->count();
         event.preventDefault();
         event.stopPropagation();
     }
-}" class="min-h-screen bg-[#F4F8F5] text-[#26332F]">
+}" class="min-h-screen bg-emerald-100 text-[#26332F]">
     {{-- =========================================================
     RICH FOREST HERO SECTION
     ========================================================= --}}
@@ -180,9 +180,9 @@ $categoryCount = $categories->count();
         style="background-image:
         linear-gradient(
             90deg,
-            rgba(12, 37, 31, 0.88) 0%,
-            rgba(12, 37, 31, 0.65) 55%,
-            rgba(12, 37, 31, 0.20) 100%
+            rgba(6, 32, 25, 0.94) 0%,
+            rgba(10, 48, 37, 0.88) 55%,
+            rgba(10, 48, 37, 0.76) 100%
         ),
         url('{{ asset('images/home-hero.png') }}');">
         <div class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl">
@@ -213,18 +213,48 @@ $categoryCount = $categories->count();
 
                     <div class="mt-7 flex flex-wrap items-center gap-3">
                         <a href="{{ route('public.projects.index') }}"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-emerald-950 shadow-md transition hover:bg-emerald-50">
-                            <span>Explore Projects</span>
+                            class="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-emerald-900 transition hover:bg-[#FFE07D]">
+
+                            <span>Explore Programs</span>
+
                             <x-icon name="arrow-right" class="h-4 w-4" />
                         </a>
 
                         <a href="{{ route('public.projects.index') }}"
-                            class="inline-flex items-center justify-center rounded-xl border border-emerald-300/40 bg-emerald-800/60 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                            class="inline-flex items-center justify-center rounded-full border border-white/40 bg-white/10 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/20">
                             Apply or Donate
                         </a>
                     </div>
                 </div>
 
+                <aside class="lg:col-span-5 lg:pl-8">
+                    <div
+                        class="mx-auto max-w-md rounded-3xl border border-white/20 bg-white/10 p-4 shadow-xl backdrop-blur-md sm:p-5">
+                        <h2 class="px-2 text-sm font-bold text-white">Where your support goes</h2>
+                        <div class="mt-4 space-y-3">
+                            @forelse ($categories->take(3) as $category)
+                            <article class="flex items-center gap-3 rounded-2xl bg-white/10 p-3">
+                                <span
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-300 text-emerald-950">
+                                    <x-icon name="layers" class="h-5 w-5" />
+                                </span>
+                                <div class="min-w-0">
+                                    <h3 class="truncate text-sm font-bold text-white">{{ $category->name }}</h3>
+                                    <p class="mt-1 text-xs text-emerald-50/85">
+                                        {{ $category->active_projects_count }}
+                                        {{ \Illuminate\Support\Str::plural('active project',
+                                        $category->active_projects_count) }}
+                                    </p>
+                                </div>
+                            </article>
+                            @empty
+                            <p class="rounded-2xl bg-white/10 p-4 text-sm leading-6 text-emerald-50">
+                                Explore public projects and discover the support programs available.
+                            </p>
+                            @endforelse
+                        </div>
+                    </div>
+                </aside>
             </div>
         </div>
     </section>
@@ -233,7 +263,8 @@ $categoryCount = $categories->count();
     {{-- =========================================================
     CATEGORIES & FILTER BAR (COLOR-CODED)
     ========================================================= --}}
-    <section id="categories" @mouseenter="onMouseEnter()" @mouseleave="onMouseLeave()" class="w-full bg-emerald-200/55 py-7 sm:py-8">
+    <section id="categories" @mouseenter="onMouseEnter()" @mouseleave="onMouseLeave()"
+        class="w-full bg-emerald-100 py-8 sm:py-10">
         <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div>
                 <span
@@ -287,38 +318,39 @@ $categoryCount = $categories->count();
                     @endphp
 
                     <article @click="activeCategory = '{{ $cat->id }}'"
-                        :class="activeCategory === '{{ $cat->id }}' ? 'border-[#173F35] ring-1 ring-[#173F35]/10' : 'border-slate-200/80'"
-                        class="flex h-[280px] min-w-0 shrink-0 basis-full cursor-pointer flex-col items-center rounded-2xl border bg-white px-4 pb-3 pt-5 text-center shadow-[0_8px_24px_rgba(23,63,53,0.07)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(23,63,53,0.12)] sm:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_3rem)/4)]">
-                        @if ($categoryImage)
-                        <img src="{{ route('categories.image', ['id' => $cat->id, 'v' => $categoryImage->cacheVersion()]) }}"
-                            alt="{{ $cat->name }}" loading="lazy"
-                            class="h-14 w-14 shrink-0 rounded-full border-4 border-white bg-[#D1FAE5] object-cover shadow-[0_4px_14px_rgba(23,63,53,0.12)]">
-                        @else
-                        <span
-                            class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#D1FAE5] text-[#173F35]">
-                            <x-icon :name="$categoryCopy['icon']" class="h-7 w-7" />
-                        </span>
-                        @endif
+                        :class="activeCategory === '{{ $cat->id }}' ? 'border-emerald-800 ring-1 ring-emerald-800/10' : 'border-emerald-900/10'"
+                        class="flex h-[320px] min-w-0 shrink-0 basis-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white text-left shadow-[0_10px_30px_rgba(10,61,49,0.08)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(10,61,49,0.14)] sm:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_3rem)/4)]">
+                        <div class="relative h-28 w-full shrink-0 bg-emerald-100">
+                            @if ($categoryImage)
+                            <img src="{{ route('categories.image', ['id' => $cat->id, 'v' => $categoryImage->cacheVersion()]) }}"
+                                alt="{{ $cat->name }}" loading="lazy" class="h-full w-full object-cover">
+                            @else
+                            <div
+                                class="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-50 via-amber-50 to-sky-100 text-emerald-800">
+                                <x-icon :name="$categoryCopy['icon']" class="h-10 w-10" />
+                            </div>
+                            @endif
+                            <span
+                                class="absolute right-3 top-3 rounded-full bg-emerald-900 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm">
+                                {{ $cat->active_projects_count }}
+                                {{ \Illuminate\Support\Str::plural('project', $cat->active_projects_count) }}
+                            </span>
+                        </div>
 
-                        <span class="mt-2 rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#173F35]">
-                            {{ $cat->active_projects_count }}
-                            {{ \Illuminate\Support\Str::plural('project', $cat->active_projects_count) }}
-                        </span>
-
-                        <h3 class="mt-2 min-h-8 text-base font-extrabold leading-snug text-[#173F35]">
-                            {{ $cat->name }}
-                        </h3>
-
-                        <p class="mt-1 line-clamp-3 min-h-14 text-sm leading-5 text-slate-600">
-                            {{ $categoryCopy['description'] }}
-                        </p>
-
-                        <a href="{{ route('public.projects.index', ['category' => $cat->id]) }}"
-                            class="mt-auto inline-flex items-center gap-2 border-t border-slate-100 pt-3 text-sm font-extrabold text-[#173F35] transition hover:gap-3 hover:text-emerald-700"
-                            @click.stop>
-                            Explore Projects
-                            <x-icon name="arrow-right" class="h-4 w-4" />
-                        </a>
+                        <div class="flex min-h-0 flex-1 flex-col p-4">
+                            <h3 class="min-h-10 text-sm font-extrabold leading-snug text-emerald-950">
+                                {{ $cat->name }}
+                            </h3>
+                            <p class="mt-1 line-clamp-3 text-xs leading-5 text-slate-600">
+                                {{ $categoryCopy['description'] }}
+                            </p>
+                            <a href="{{ route('public.projects.index', ['category' => $cat->id]) }}"
+                                class="mt-auto inline-flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-bold text-emerald-900 transition hover:text-emerald-700"
+                                @click.stop>
+                                Explore Projects
+                                <x-icon name="arrow-right" class="h-4 w-4" />
+                            </a>
+                        </div>
                     </article>
                     @empty
                     <p
@@ -353,7 +385,7 @@ $categoryCount = $categories->count();
     {{-- =========================================================
     ONGOING PROJECTS SECTION
     ========================================================= --}}
-    <section id="ongoing-projects" class="w-full border-y border-emerald-900/15 bg-emerald-200/55 py-14">
+    <section id="ongoing-projects" class="w-full border-y border-emerald-900/10 bg-emerald-100 py-14 pb-6">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
@@ -397,7 +429,7 @@ $categoryCount = $categories->count();
         </div>
     </section>
 
-    <section id="how-it-works" class="w-full bg-emerald-200/55 py-16">
+    <section id="how-it-works" class="w-full bg-emerald-100 py-16 pt-8">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="mx-auto max-w-2xl text-center">
                 <span
@@ -412,29 +444,35 @@ $categoryCount = $categories->count();
 
             <div class="mt-10 grid gap-5 md:grid-cols-3">
                 @foreach ([
-                ['number' => '01', 'icon' => 'user-round', 'title' => 'Create your account', 'description' => 'Sign up to
+                ['number' => '1', 'icon' => 'user-round', 'title' => 'Create your account', 'description' => 'Sign up to
                 explore projects, contribute, or apply to join our team.'],
-                ['number' => '02', 'icon' => 'users', 'title' => 'Choose your path', 'description' => 'Select a role that
+                ['number' => '2', 'icon' => 'users', 'title' => 'Choose your path', 'description' => 'Select a role that
                 matches how you would like to support our foundation.'],
-                ['number' => '03', 'icon' => 'check-circle', 'title' => 'Make an impact', 'description' => 'Our team reviews
+                ['number' => '3', 'icon' => 'check-circle', 'title' => 'Make an impact', 'description' => 'Our team
+                reviews
                 position applications, then approved members can get involved.'],
                 ] as $step)
-                <article class="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
-                    <div class="flex items-center justify-between">
-                        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-900 text-white">
+                <article
+                    class="relative overflow-hidden rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-[0_12px_30px_rgba(10,61,49,0.07)]">
+                    <span
+                        class="pointer-events-none absolute right-3 top-0 text-[112px] font-black leading-none text-emerald-900/5">
+                        {{ $step['number'] }}
+                    </span>
+                    <div class="relative z-10">
+                        <span
+                            class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-800 text-amber-300">
                             <x-icon :name="$step['icon']" class="h-5 w-5" />
                         </span>
-                        <span class="text-sm font-bold tracking-widest text-emerald-700/50">{{ $step['number'] }}</span>
+                        <h3 class="mt-5 text-lg font-bold text-emerald-950">{{ $step['title'] }}</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">{{ $step['description'] }}</p>
                     </div>
-                    <h3 class="mt-5 text-lg font-bold text-emerald-950">{{ $step['title'] }}</h3>
-                    <p class="mt-2 text-sm leading-6 text-slate-600">{{ $step['description'] }}</p>
                 </article>
                 @endforeach
             </div>
         </div>
     </section>
 
-    <section id="join-our-team" class="w-full bg-emerald-200/55 px-4 py-16 text-emerald-950 sm:px-6 lg:px-8">
+    <section id="join-our-team" class="w-full bg-emerald-100 px-4 py-6 pb-6 text-emerald-950 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl">
             <div class="mx-auto max-w-2xl text-center">
                 <span
@@ -450,18 +488,18 @@ $categoryCount = $categories->count();
 
             <div class="mx-auto mt-10 grid max-w-4xl gap-5 md:grid-cols-2">
                 <article
-                    class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
-                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+                    class="flex flex-col rounded-2xl border border-emerald-950/10 bg-white p-6 text-slate-800 shadow-[0_14px_35px_rgba(10,61,49,0.18)]">
+                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-300 text-emerald-950">
                         <x-icon name="activity" class="h-6 w-6" />
                     </span>
-                    <h3 class="mt-5 text-xl font-bold text-emerald-950">Fund Manager</h3>
+                    <h3 class="mt-5 text-xl font-bold text-slate">Fund Manager</h3>
                     <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">
                         Help steward donations, track fund activity, and support transparent project disbursements.
                     </p>
                     <a href="{{ auth()->check()
     ? route('role-applications.create')
     : route('register', ['role' => 'fund-manager']) }}"
-                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-800 px-4 py-2.5 text-sm font-bold text-emerald-950 transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
 
                         Apply for Fund Manager
                         <x-icon name="arrow-right" class="h-4 w-4" />
@@ -478,7 +516,7 @@ $categoryCount = $categories->count();
                         Support assistance programs by helping review requests and coordinate project activities.
                     </p>
                     <a href="{{ route('register', ['role' => 'assistance-admin']) }}"
-                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
                         Apply for Assistant Admin
                         <x-icon name="arrow-right" class="h-4 w-4" />
                     </a>
@@ -496,8 +534,7 @@ $categoryCount = $categories->count();
     COMPLETED PROJECTS SECTION
     ========================================================= --}}
     @if ($completedItems->isNotEmpty())
-    <section id="completed-projects"
-        class="w-full border-emerald-900/15 bg-emerald-200/55 py-14">
+    <section id="completed-projects" class="w-full border-emerald-900/10 bg-emerald-100 py-14">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div>
                 <span
@@ -563,7 +600,7 @@ $categoryCount = $categories->count();
     {{-- =========================================================
     ABOUT US SECTION
     ========================================================= --}}
-    <section id="about-us" class="w-full bg-emerald-200/55 py-12">
+    <section id="about-us" class="w-full bg-emerald-100 py-12">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div
                 class="grid items-center gap-8 rounded-3xl border border-emerald-900/15 bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
@@ -580,7 +617,8 @@ $categoryCount = $categories->count();
                     </h2>
 
                     <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-                        Our foundation helps individuals and families who cannot afford essential education, healthcare, or
+                        Our foundation helps individuals and families who cannot afford essential education, healthcare,
+                        or
                         basic living costs. Instead of complicated intermediaries, we focus on clear eligibility review,
                         dedicated project funds, and transparent financial tracking.
                     </p>
@@ -592,13 +630,13 @@ $categoryCount = $categories->count();
 
                     <div class="mt-6 flex flex-wrap gap-3">
                         <a href="#ongoing-projects"
-                            class="inline-flex items-center gap-2 rounded-xl bg-emerald-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-800 sm:text-sm">
+                            class="inline-flex items-center gap-2 rounded-full bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-900 sm:text-sm">
                             <span>Browse Active Initiatives</span>
                             <x-icon name="arrow-right" class="h-4 w-4" />
                         </a>
 
                         <a href="#cta-banner"
-                            class="inline-flex items-center gap-2 rounded-xl border border-emerald-900/20 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-100 sm:text-sm">
+                            class="inline-flex items-center gap-2 rounded-full border border-emerald-900/20 bg-white px-4 py-2.5 text-xs font-bold text-emerald-950 transition hover:bg-emerald-50 sm:text-sm">
                             <span>Support or Apply</span>
                         </a>
                     </div>
@@ -662,20 +700,30 @@ $categoryCount = $categories->count();
     {{-- =========================================================
     MAKE A DIFFERENCE CTA BANNER
     ========================================================= --}}
-    <section id="cta-banner" class="w-full bg-emerald-200/55 pt-2 pb-16">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a href="{{ route('register') }}"
-                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-emerald-950 shadow-sm transition hover:bg-emerald-50">
-                    <x-icon name="heart-pulse" class="h-4 w-4 text-emerald-800" />
-                    <span>Donate Now</span>
-                </a>
+    <section id="cta-banner"
+        class="relative isolate w-full bg-emerald-100 px-4 pb-48 pt-12 sm:px-6 sm:pb-28 sm:pt-20 lg:px-8 lg:pb-48">
+        <div class="relative z-10 mx-auto -mt-8 max-w-6xl sm:-mt-10">
+            <div
+                class="rounded-3xl border border-white/20 bg-slate-800 px-6 py-10 text-center shadow-[0_24px_60px_rgba(15,23,42,0.28)] ring-1 ring-slate-950/10 sm:px-10 sm:py-12">
+                <h2 class="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                    Ready to make a difference?
+                </h2>
+                <p class="mx-auto mt-3 max-w-xl text-sm leading-6 text-white/90 sm:text-base">
+                    Donate to a project or apply for assistance. Every contribution is tracked from start to finish.
+                </p>
+                <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+                    <a href="{{ route('register') }}"
+                        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-sm font-bold text-emerald-950 transition hover:bg-amber-200">
+                        <x-icon name="heart-pulse" class="h-4 w-4" />
+                        <span>Donate Now</span>
+                    </a>
 
-                <a href="{{ route('register') }}"
-                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/45 bg-emerald-800/70 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
-                    <span>Apply for Assistance</span>
-                    <x-icon name="arrow-right" class="h-4 w-4" />
-                </a>
+                    <a href="{{ route('register') }}"
+                        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/50 bg-white/5 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/15">
+                        <span>Apply for Assistance</span>
+                        <x-icon name="arrow-right" class="h-4 w-4" />
+                    </a>
+                </div>
             </div>
         </div>
     </section>

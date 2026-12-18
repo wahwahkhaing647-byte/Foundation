@@ -1,14 +1,14 @@
 @php
-    $navigationUser = auth()->user();
-    $navigationProfileImage = $navigationUser?->profileImage();
-    $navigationProfileImageVersion = $navigationProfileImage
-        ? sha1($navigationProfileImage->url)
-        : null;
-    $showUserNotifications = auth()->check()
-        && ! \App\Support\AdminDashboardAccess::isSuperAdmin(auth()->user());
-    $unreadNotificationCount = $showUserNotifications
-        ? auth()->user()->unreadNotifications()->count()
-        : 0;
+$navigationUser = auth()->user();
+$navigationProfileImage = $navigationUser?->profileImage();
+$navigationProfileImageVersion = $navigationProfileImage
+? sha1($navigationProfileImage->url)
+: null;
+$showUserNotifications = auth()->check()
+&& ! \App\Support\AdminDashboardAccess::isSuperAdmin(auth()->user());
+$unreadNotificationCount = $showUserNotifications
+? auth()->user()->unreadNotifications()->count()
+: 0;
 @endphp
 
 <header x-data="{
@@ -35,7 +35,7 @@
         </a>
 
         {{-- Desktop Navigation --}}
-        <nav aria-label="Primary navigation" class="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary navigation" class="h-16 hidden items-center gap-1 lg:flex">
 
             @foreach ([
             ['label' => 'Home', 'route' => 'home'],
@@ -79,17 +79,17 @@
             </a>
             @else
             @if ($showUserNotifications)
-                <a href="{{ route('notifications.index') }}"
-                    aria-label="Notifications{{ $unreadNotificationCount ? ', '.$unreadNotificationCount.' unread' : '' }}"
-                    title="Notifications"
-                    class="icon-button relative shrink-0">
-                    <x-icon name="bell" class="h-5 w-5" />
-                    @if ($unreadNotificationCount > 0)
-                        <span class="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold leading-none text-white">
-                            {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
-                        </span>
-                    @endif
-                </a>
+            <a href="{{ route('notifications.index') }}"
+                aria-label="Notifications{{ $unreadNotificationCount ? ', '.$unreadNotificationCount.' unread' : '' }}"
+                title="Notifications" class="icon-button relative shrink-0">
+                <x-icon name="bell" class="h-5 w-5" />
+                @if ($unreadNotificationCount > 0)
+                <span
+                    class="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold leading-none text-white">
+                    {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
+                </span>
+                @endif
+            </a>
             @endif
             <div class="relative">
                 <button type="button" @click="accountOpen = !accountOpen" @click.outside="accountOpen = false"
@@ -99,10 +99,10 @@
                     <span
                         class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1F4730] text-sm font-bold text-white shadow-sm">
                         @if ($navigationProfileImage)
-                            <img src="{{ route('profile.image', ['user' => $navigationUser]) }}?v={{ $navigationProfileImageVersion }}"
-                                alt="" class="h-full w-full object-cover">
+                        <img src="{{ route('profile.image', ['user' => $navigationUser]) }}?v={{ $navigationProfileImageVersion }}"
+                            alt="" class="h-full w-full object-cover">
                         @else
-                            {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                        {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
                         @endif
                     </span>
 
@@ -211,7 +211,7 @@
             ] as $item)
             <a href="{{ route($item['route']) }}" @click="mobileMenuOpen = false"
                 @class([ 'flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition'
-                , 'bg-emerald-50 text-[#1F4730]'=> request()->routeIs($item['route']),
+                , 'bg-emerald-100 text-[#1F4730]'=> request()->routeIs($item['route']),
                 'text-slate-600 hover:bg-slate-50 hover:text-[#1F4730]' => ! request()->routeIs($item['route']),
                 ])>
                 <x-icon :name="$item['icon']" class="h-5 w-5" />
@@ -240,10 +240,10 @@
                 <span
                     class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1F4730] font-bold text-white">
                     @if ($navigationProfileImage)
-                        <img src="{{ route('profile.image', ['user' => $navigationUser]) }}?v={{ $navigationProfileImageVersion }}"
-                            alt="" class="h-full w-full object-cover">
+                    <img src="{{ route('profile.image', ['user' => $navigationUser]) }}?v={{ $navigationProfileImageVersion }}"
+                        alt="" class="h-full w-full object-cover">
                     @else
-                        {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
+                    {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
                     @endif
                 </span>
 
@@ -257,18 +257,19 @@
 
             <div class="grid grid-cols-2 gap-2">
                 @if ($showUserNotifications)
-                    <a href="{{ route('notifications.index') }}"
-                        class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
-                        <span class="relative">
-                            <x-icon name="bell" class="h-5 w-5" />
-                            @if ($unreadNotificationCount > 0)
-                                <span class="absolute -right-2 -top-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold leading-none text-white">
-                                    {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
-                                </span>
-                            @endif
+                <a href="{{ route('notifications.index') }}"
+                    class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
+                    <span class="relative">
+                        <x-icon name="bell" class="h-5 w-5" />
+                        @if ($unreadNotificationCount > 0)
+                        <span
+                            class="absolute -right-2 -top-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold leading-none text-white">
+                            {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
                         </span>
-                        Notifications
-                    </a>
+                        @endif
+                    </span>
+                    Notifications
+                </a>
                 @endif
 
                 @can('submit assistance applications')

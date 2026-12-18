@@ -30,7 +30,7 @@ class ProjectsRequest extends FormRequest
                 'status_id'                   => [
                     'nullable',
                     'integer',
-                    MasterDataItemRule::inCategory('project-status'),
+                    MasterDataItemRule::inCategory('project-status', ['active', 'inactive']),
                 ],
             ];
         }
@@ -86,7 +86,7 @@ class ProjectsRequest extends FormRequest
             'status_id'                   => [
                 'required',
                 'integer',
-                MasterDataItemRule::inCategory('project-status'),
+                MasterDataItemRule::inCategory('project-status', ['active', 'inactive']),
             ],
         ];
     }

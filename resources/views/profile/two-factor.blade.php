@@ -10,17 +10,6 @@
         <p class="mt-2 text-sm leading-6 text-slate-500">Protect sign-in with a one-time authenticator code.</p>
     </div>
 
-    @if (session('success'))
-        <div role="status" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            {{ session('success') }}
-        </div>
-    @endif
-    @if (session('error'))
-        <div role="alert" class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-            {{ session('error') }}
-        </div>
-    @endif
-
     @if (! $user->two_factor_enabled)
         <div class="surface-card overflow-hidden">
             <div class="grid gap-6 p-5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:p-6">

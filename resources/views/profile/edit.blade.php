@@ -1,4 +1,4 @@
-@extends(($roleDashboard ?? false) && ($activeRole?->name ?? null) !== 'user' ? 'layouts.app' : 'layouts.public')
+@extends(($roleDashboard ?? false) && ($activeRole?->name ?? null) !== config('foundation.roles.default') ? 'layouts.app' : 'layouts.public')
 
 @section('title', 'My profile')
 
@@ -386,7 +386,7 @@
                     <x-icon name="key-round" class="h-4 w-4" />
                     Change Password
                 </button>
-                <a href="{{ route(($roleDashboard ?? false) ? 'role.twofactor.setup' : 'twofactor.setup') }}"
+                <a href="{{ route(($roleDashboard ?? false) && ($activeRole?->name ?? null) !== config('foundation.roles.default') ? 'role.twofactor.setup' : 'twofactor.setup') }}"
                     class="btn-secondary">
                     {{ $user->two_factor_enabled ? 'Manage 2FA' : 'Set up 2FA' }}
                 </a>

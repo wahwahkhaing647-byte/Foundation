@@ -50,6 +50,48 @@ class ContactMessageSubmissionTest extends TestCase
             ->assertDontSee('contact-subject');
     }
 
+    public function test_guest_contact_form_shows_empty_editable_identity_fields(): void
+    {
+        $this->get(route('public.contact'))
+            ->assertOk()
+            ->assertSee('id="contact-name" name="visitor_name"', false)
+            ->assertSee('id="contact-email" name="visitor_email"', false)
+            ->assertSee('value=""', false)
+            ->assertDontSee('readonly', false)
+            ->assertDontSee('disabled', false);
+    }
+
+    public function test_guest_and_authenticated_contact_pages_keep_the_same_top_aligned_layout(): void
+    {
+        $layoutClass = 'grid items-start gap-8 lg:grid-cols-2 lg:gap-10';
+
+        $this->get(route('public.contact'))
+            ->assertOk()
+            ->assertSee($layoutClass, false);
+
+        $user = User::factory()->create();
+        $response = $this->actingAs($user)
+            ->withSession(['success' => 'Welcome back.'])
+            ->get(route('public.contact'))
+            ->assertOk()
+            ->assertSee($layoutClass, false)
+            ->assertSee('Submitting as', false)
+            ->assertSee($user->name)
+            ->assertSee('id="contact-name" name="visitor_name"', false)
+            ->assertSee('id="contact-email" name="visitor_email"', false)
+            ->assertSee('value="'.$user->name.'"', false)
+            ->assertSee('value="'.$user->email.'"', false)
+            ->assertSee('readonly', false)
+            ->assertDontSee('disabled', false);
+
+        $html = $response->getContent();
+        $formCardPosition = strpos($html, 'aria-labelledby="send-message-title"');
+        $successNoticePosition = strpos($html, 'Welcome back.');
+
+        $this->assertNotFalse($formCardPosition);
+        $this->assertGreaterThan($formCardPosition, $successNoticePosition);
+    }
+
     public function test_authenticated_user_submission_uses_account_identity(): void
     {
         $user = User::factory()->create([

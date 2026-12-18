@@ -308,7 +308,7 @@ class ProjectManagementTest extends TestCase
     public function test_category_form_and_filter_use_only_category_status_items(): void
     {
         [$user, $roleSlug]                                  = $this->projectManager();
-        [$projectActive, $projectInactive, $projectPending] = $this->statusItems();
+        [$projectActive, $projectInactive]                  = $this->statusItems();
         $categoryActive                                     = $this->categoryStatusItem('active');
         $categoryInactive                                   = $this->categoryStatusItem('inactive');
         $activeCategory                                     = $this->category($user, $projectActive, 'Education');
@@ -319,7 +319,6 @@ class ProjectManagementTest extends TestCase
             ->assertOk()
             ->assertSee('value="' . $categoryActive->id . '"', false)
             ->assertSee('value="' . $categoryInactive->id . '"', false)
-            ->assertDontSee('value="' . $projectPending->id . '"', false)
             ->assertDontSee('Pending');
 
         $this->actingAs($user)
@@ -384,6 +383,21 @@ class ProjectManagementTest extends TestCase
             ->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
             ->assertRedirect(route('role.projects.create', ['roleSlug' => $roleSlug]))
             ->assertSessionHasErrors('category_id');
+
+        $legacyStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $active->master_data_category_id,
+            'key' => 'pending',
+            'value' => 'Pending',
+            'label' => 'Pending',
+            'is_active' => true,
+        ]);
+        $payload = $this->projectData($user, $activeCategory, $active, $inactive);
+        $payload['status_id'] = $legacyStatus->id;
+        $payload['image'] = UploadedFile::fake()->image('pending-project.png');
+        $this->from(route('role.projects.create', ['roleSlug' => $roleSlug]))
+            ->post(route('role.projects.store', ['roleSlug' => $roleSlug]), $payload)
+            ->assertRedirect(route('role.projects.create', ['roleSlug' => $roleSlug]))
+            ->assertSessionHasErrors('status_id');
 
         $payload              = $this->projectData($user, $activeCategory, $active, $inactive);
         $requestedProjectCode = $payload['project_code'];
@@ -685,16 +699,16 @@ class ProjectManagementTest extends TestCase
     public function test_project_list_filters_and_multistep_form_render(): void
     {
         [$user, $roleSlug]             = $this->projectManager();
-        [$active, $inactive, $pending] = $this->statusItems();
-        $category                      = $this->category($user, $active, 'Education');
-        $project                       = Project::query()->create($this->projectData($user, $category, $pending, $active));
+        [$active, $inactive] = $this->statusItems();
+        $category            = $this->category($user, $active, 'Education');
+        $project             = Project::query()->create($this->projectData($user, $category, $inactive, $active));
 
         $this->actingAs($user)
             ->get(route('role.projects.index', [
                 'roleSlug'                    => $roleSlug,
                 'search'                      => $project->project_code,
                 'category_id'                 => $category->id,
-                'status_id'                   => $pending->id,
+                'status_id'                   => $inactive->id,
             ]))
             ->assertOk()
             ->assertSee($project->project_code)
@@ -715,7 +729,13 @@ class ProjectManagementTest extends TestCase
             ->assertSee('Project image')
             ->assertSee('Continue to timeline')
             ->assertSee('Application deadline')
-            ->assertSee('MMK');
+            ->assertSee('MMK')
+            ->assertSee('Active')
+            ->assertSee('Inactive')
+            ->assertDontSee('Pending')
+            ->assertDontSee('Approved')
+            ->assertDontSee('Rejected')
+            ->assertDontSee('Archived');
 
         $user->markEmailAsVerified();
         $user->givePermissionTo(Permission::query()->firstOrCreate([
@@ -762,6 +782,15 @@ class ProjectManagementTest extends TestCase
             'size'              => $cover->getSize(),
             'uploaded_at'       => now(),
         ]);
+        $additionalImage     = UploadedFile::fake()->image('visible-project-second.png');
+        $additionalImagePath = $additionalImage->store('uploads', 'private');
+        $activeProject->media()->create([
+            'url'               => $additionalImagePath,
+            'original_filename' => $additionalImage->getClientOriginalName(),
+            'mime_type'         => $additionalImage->getMimeType(),
+            'size'              => $additionalImage->getSize(),
+            'uploaded_at'       => now(),
+        ]);
 
         $inactiveProject = Project::query()->create($this->projectData($admin, $activeCategory, $inactive, $active));
         $inactiveProject->update(['name' => 'Inactive saved project']);
@@ -783,8 +812,10 @@ class ProjectManagementTest extends TestCase
             ->assertSee('data:image/png;base64,', false)
             ->assertSee(route('public.projects.show', ['id' => $activeProject->id]), false)
             ->assertSee(route('public.projects.index'), false)
-            ->assertSee('Apply or Donate')
+            ->assertSee('Meaningful financial support where it matters most.')
+            ->assertSee('How It Works')
             ->assertSee('Donate Now')
+            ->assertSee('Apply for Assistance')
             ->assertDontSee('Hidden category')
             ->assertDontSee('Inactive saved project')
             ->assertDontSee('Project in hidden category')
@@ -808,7 +839,12 @@ class ProjectManagementTest extends TestCase
             ->assertSee('A project supporting local community needs.')
             ->assertSee('Donate')
             ->assertSee('Apply')
-            ->assertSee('MMK 25,000.00');
+            ->assertSee('MMK 25,000.00')
+            ->assertSee('aria-label="Next project photo"', false)
+            ->assertSee('aria-label="Previous project photo"', false)
+            ->assertSee('Show project photo', false)
+            ->assertDontSee('visible-project.png')
+            ->assertDontSee('visible-project-second.png');
 
         $this->get(route('public.projects.show', ['id' => $inactiveProject->id]))
             ->assertNotFound();
@@ -823,7 +859,7 @@ class ProjectManagementTest extends TestCase
             ->get(route('home'))
             ->assertOk()
             ->assertSee('Visible saved project')
-            ->assertSee('Apply or Donate')
+            ->assertSee('Meaningful financial support where it matters most.')
             ->assertSee('Donate Now')
             ->assertSee('My Donations')
             ->assertSee('aria-label="Notifications"', false)
@@ -1493,7 +1529,6 @@ class ProjectManagementTest extends TestCase
         return collect([
             ['key' => 'active', 'value' => 'Active'],
             ['key' => 'inactive', 'value' => 'Inactive'],
-            ['key' => 'pending', 'value' => 'Pending'],
         ])->map(fn(array $status) => MasterDataItem::query()->create([
             'master_data_category_id' => $category->id,
             'key'                     => $status['key'],
