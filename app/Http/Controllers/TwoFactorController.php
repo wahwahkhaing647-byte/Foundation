@@ -37,7 +37,8 @@ class TwoFactorController extends Controller
             'user'             => $user,
             'qrCode'           => $qrCode,
             'newRecoveryCodes' => session('new_recovery_codes', []),
-            'roleDashboard'    => $request->routeIs('role.twofactor.setup'),
+            'roleDashboard'    => $request->routeIs('role.twofactor.setup')
+                && AdminDashboardAccess::activeRole($user)?->name !== config('foundation.roles.default'),
         ]);
     }
 
@@ -196,7 +197,7 @@ class TwoFactorController extends Controller
 
         $role = AdminDashboardAccess::activeRole($request->user());
 
-        if (! $role) {
+        if (! $role || $role->name === config('foundation.roles.default')) {
             return null;
         }
 

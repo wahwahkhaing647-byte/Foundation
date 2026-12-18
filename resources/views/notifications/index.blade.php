@@ -4,7 +4,8 @@
 @section('description', 'Your latest account updates.')
 
 @section('content')
-<section class="mx-auto max-w-4xl space-y-4" aria-labelledby="notifications-heading">
+<section class="mx-auto min-h-[calc(100vh-4.5rem)] max-w-4xl space-y-4 px-4 py-8 sm:px-6 sm:py-10"
+    aria-labelledby="notifications-heading">
     <div class="flex items-center justify-between gap-4">
         <div>
             <h2 id="notifications-heading" class="text-xl font-bold text-slate-900">Notifications</h2>

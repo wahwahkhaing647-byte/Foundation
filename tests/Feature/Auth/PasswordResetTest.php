@@ -16,7 +16,13 @@ class PasswordResetTest extends TestCase
     {
         $response = $this->get('/forgot-password');
 
-        $response->assertStatus(200);
+        $response->assertOk()
+            ->assertSee('Forgot Password?')
+            ->assertSee(asset('images/login.jpg'), false)
+            ->assertSee('action="'.route('password.email').'"', false)
+            ->assertSee('data-recaptcha-action="forgot_password"', false)
+            ->assertSee('Back to login')
+            ->assertSee('Register here');
     }
 
     public function test_reset_password_link_can_be_requested(): void
@@ -38,10 +44,22 @@ class PasswordResetTest extends TestCase
 
         $this->post('/forgot-password', ['email' => $user->email]);
 
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-            $response = $this->get('/reset-password/'.$notification->token);
+        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+            $response = $this->get(route('password.reset', [
+                'token' => $notification->token,
+                'email' => $user->email,
+            ]));
 
-            $response->assertStatus(200);
+            $response->assertOk()
+                ->assertSee('Choose a new password')
+                ->assertSee(asset('images/login.jpg'), false)
+                ->assertSee('action="'.route('password.store').'"', false)
+                ->assertSee('name="token" value="'.$notification->token.'"', false)
+                ->assertSee('name="email" value="'.$user->email.'"', false)
+                ->assertSee('name="password"', false)
+                ->assertSee('name="password_confirmation"', false)
+                ->assertSee('Back to login')
+                ->assertSee('Register here');
 
             return true;
         });

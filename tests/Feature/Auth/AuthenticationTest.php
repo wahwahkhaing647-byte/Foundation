@@ -67,6 +67,42 @@ class AuthenticationTest extends TestCase
         $this->assertNotEmpty($user->fresh()->google2fa_secret);
     }
 
+    public function test_default_role_profile_keeps_two_factor_setup_in_the_public_layout(): void
+    {
+        $role = Role::create([
+            'name' => config('foundation.roles.default'),
+            'guard_name' => 'web',
+        ]);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+
+        $this->actingAs($user)
+            ->get(route('role.profile', ['roleSlug' => AdminDashboardAccess::slugFor($role)]))
+            ->assertOk()
+            ->assertSee('href="'.route('twofactor.setup').'"', false);
+
+        $this->get(route('twofactor.setup'))
+            ->assertOk()
+            ->assertViewHas('roleDashboard', false)
+            ->assertSee('action="'.route('twofactor.enable').'"', false);
+
+        $this->get(route('role.twofactor.setup', [
+            'roleSlug' => AdminDashboardAccess::slugFor($role),
+        ]))
+            ->assertOk()
+            ->assertViewHas('roleDashboard', false)
+            ->assertSee('action="'.route('twofactor.enable').'"', false);
+
+        $secret = $user->fresh()->google2fa_secret;
+        $code = app('pragmarx.google2fa')->getCurrentOtp($secret);
+
+        $this->post(route('twofactor.enable'), ['code' => $code])
+            ->assertRedirect(route('twofactor.setup'))
+            ->assertSessionHas('success', 'Two-factor authentication enabled.');
+
+        $this->assertTrue($user->fresh()->two_factor_enabled);
+    }
+
     public function test_authenticator_code_can_complete_two_factor_enrollment(): void
     {
         $user = User::factory()->create();
@@ -82,6 +118,12 @@ class AuthenticationTest extends TestCase
         $recoveryCodes = $user->fresh()->two_factor_recovery_codes;
         $this->assertIsArray($recoveryCodes);
         $this->assertCount(10, $recoveryCodes);
+
+        $setupPage = $this->get(route('twofactor.setup'))->assertOk();
+        $this->assertSame(
+            1,
+            substr_count($setupPage->getContent(), 'Two-factor authentication enabled.')
+        );
     }
 
     public function test_two_factor_routes_follow_the_active_role_and_reject_cross_role_requests(): void

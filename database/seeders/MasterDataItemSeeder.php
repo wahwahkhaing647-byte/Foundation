@@ -4,6 +4,7 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
+use App\Models\Project;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -15,10 +16,6 @@ class MasterDataItemSeeder extends Seeder
             'project-status'  => [
                 ['key' => 'active', 'value' => 'Active', 'label' => 'Active'],
                 ['key' => 'inactive', 'value' => 'Inactive', 'label' => 'Inactive'],
-                ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
-                ['key' => 'approved', 'value' => 'Approved', 'label' => 'Approved'],
-                ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
-                ['key' => 'archived', 'value' => 'Archived', 'label' => 'Archived'],
             ],
             'financial-assistance-application-status' => [
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
@@ -139,6 +136,33 @@ class MasterDataItemSeeder extends Seeder
                         'is_active'   => true,
                     ]
                 );
+            }
+        }
+
+        $projectStatusCategory = MasterDataCategory::where('key', 'project-status')->first();
+
+        if ($projectStatusCategory) {
+            $obsoleteProjectStatuses = MasterDataItem::query()
+                ->where('master_data_category_id', $projectStatusCategory->id)
+                ->whereNotIn('key', ['active', 'inactive'])
+                ->get(['id']);
+            $inactiveStatusId = MasterDataItem::query()
+                ->where('master_data_category_id', $projectStatusCategory->id)
+                ->where('key', 'inactive')
+                ->value('id');
+
+            if ($obsoleteProjectStatuses->isNotEmpty() && ! $inactiveStatusId) {
+                throw new RuntimeException('Inactive project status was not seeded.');
+            }
+
+            if ($obsoleteProjectStatuses->isNotEmpty()) {
+                Project::query()
+                    ->whereIn('status_id', $obsoleteProjectStatuses->pluck('id'))
+                    ->update(['status_id' => $inactiveStatusId]);
+
+                MasterDataItem::query()
+                    ->whereIn('id', $obsoleteProjectStatuses->pluck('id'))
+                    ->update(['is_active' => false]);
             }
         }
 

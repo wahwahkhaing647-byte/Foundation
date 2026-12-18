@@ -1,43 +1,38 @@
 @extends('layouts.public')
 
 @php
-    $application = $application ?? ($data ?? null);
-    $project = $project ?? $application?->project;
+$application = $application ?? ($data ?? null);
+$project = $project ?? $application?->project;
 @endphp
 
 @section('title', $application ? 'Edit Financial Assistance Application' : 'Apply for Financial Assistance')
 
 @section('content')
 @php
-    $isEditing = $application !== null;
-    $applicationHomeAddress = filled($homeAddressText ?? null)
-        ? $homeAddressText
-        : ($application?->home_address ?? '');
-    $hasAddressForApplication = filled($applicationHomeAddress);
-    $returnToProfileForm = request()->getRequestUri();
+$isEditing = $application !== null;
+$applicationHomeAddress = filled($homeAddressText ?? null)
+? $homeAddressText
+: ($application?->home_address ?? '');
+$hasAddressForApplication = filled($applicationHomeAddress);
+$returnToProfileForm = request()->getRequestUri();
 @endphp
-<section class="bg-[#f5f8f6] pb-5 pt-2 sm:pb-8 sm:pt-3">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+<section class="min-h-[calc(100vh-4rem)] bg-[#f3f7f5] py-4 sm:py-6">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <a href="{{ $isEditing
             ? route('financial-assistance-applications.show', $application)
             : route('public.projects.show', ['id' => $project->id]) }}"
-            class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-[#1F4730]">
+            class="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-emerald-900">
             <x-icon name="arrow-left" class="h-4 w-4" />
             {{ $isEditing ? 'Back to application' : 'Back to project' }}
         </a>
 
-        <div class="mb-5 mt-4">
-            <p class="text-xs font-bold uppercase tracking-wider text-emerald-800">Project assistance</p>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                {{ $isEditing ? 'Update your request' : 'Request financial assistance' }}
-            </h1>
-            <p class="mt-1 text-sm font-medium text-[#1F4730]">{{ $project->name }}</p>
-            <p class="mt-1 text-xs text-slate-500">Only authorized assistance reviewers can view your request.</p>
-        </div>
+
 
         @if ($errors->any())
-        <div role="alert" class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
-            Please check the highlighted fields.
+        <div role="alert"
+            class="mb-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <x-icon name="circle-help" class="mt-0.5 h-5 w-5 shrink-0" />
+            <span>Please check the highlighted fields before continuing.</span>
         </div>
         @endif
 
@@ -46,23 +41,65 @@
                 ? route('financial-assistance-applications.update', $application)
                 : route('financial-assistance-applications.store', ['project' => $project]) }}" method="POST"
                 enctype="multipart/form-data"
-                class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
+                class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.04]">
                 @csrf
                 @if ($isEditing)
                 @method('PUT')
                 @endif
-                <div class="space-y-5 p-4 sm:p-6">
+                <header class="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                            {{ $isEditing ? 'Update your request' : 'Apply for Financial Assistance' }}
+                        </h1>
+                        <p class="mt-1 text-sm text-slate-600">
+                            Project #{{ $project->getKey() }} <span class="px-1 text-slate-400">·</span> {{ $project->name }}
+                        </p>
+                        <p class="mt-0.5 text-xs text-slate-500">
+                            {{ $isEditing ? 'Review and update your application details.' : 'Request financial assistance by completing the form below.' }}
+                        </p>
+                    </div>
+                    <ol aria-label="Application progress" class="flex shrink-0 items-center gap-2 text-xs">
+                        <li aria-current="step" class="flex items-center gap-2">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-800 text-[11px] font-bold text-white">1</span>
+                            <span class="whitespace-nowrap font-semibold text-slate-800">Form details</span>
+                        </li>
+                        <li aria-hidden="true" class="h-px w-7 bg-slate-300"></li>
+                        <li class="flex items-center gap-2 text-slate-500">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-full border border-slate-300 bg-white text-[11px] font-semibold">2</span>
+                            <span class="whitespace-nowrap">Submit</span>
+                        </li>
+                    </ol>
+                </header>
+
+                <div class="space-y-6 p-5 sm:px-7 sm:py-6">
                     <section>
-                        <h2 class="text-base font-bold text-slate-900">Application details</h2>
-                        <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        <div class="mb-5 flex items-center gap-3">
+                            <span
+                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+                                <x-icon name="coins" class="h-5 w-5" />
+                            </span>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900">Application details</h2>
+                                <p class="mt-0.5 text-xs text-slate-500">Share the amount and circumstances behind your
+                                    request.</p>
+                            </div>
+                        </div>
+                        <div class="grid gap-4 sm:grid-cols-2">
                             <div>
                                 <label for="requested_amount"
-                                    class="mb-1.5 block text-sm font-semibold text-slate-700">Requested amount ({{
-                                    $currency->code() }}) <span class="text-rose-600">*</span></label>
-                                <input id="requested_amount" name="requested_amount" type="number" min="1000"
-                                    step="1000" max="9999999999999.99" required
-                                    value="{{ old('requested_amount', $application->requested_amount ?? '') }}"
-                                    class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">
+                                    class="mb-1.5 block text-sm font-semibold text-slate-700">Requested amount <span
+                                        class="text-rose-600">*</span></label>
+                                <div
+                                    class="flex overflow-hidden rounded-xl border border-slate-300 bg-white transition focus-within:border-emerald-700 focus-within:ring-4 focus-within:ring-emerald-900/10">
+                                    <span
+                                        class="inline-flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-600">{{
+                                        $currency->code() }}</span>
+                                    <input id="requested_amount" name="requested_amount" type="number" min="1000"
+                                        step="1000" max="9999999999999.99" required
+                                        value="{{ old('requested_amount', $application->requested_amount ?? '') }}"
+                                        class="min-w-0 flex-1 border-0 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:ring-0">
+                                </div>
+                                <p class="mt-1 text-xs text-slate-500">Enter the amount in {{ $currency->code() }}.</p>
                                 @error('requested_amount')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                                 @enderror
                             </div>
@@ -73,34 +110,53 @@
                                 <input id="family_member_count" name="family_member_count" type="number" min="1"
                                     max="100" step="1" required
                                     value="{{ old('family_member_count', $application->family_member_count ?? 1) }}"
-                                    class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10">
+                                <p class="mt-1 text-xs text-slate-500">Total number of people living in your household.</p>
                                 @error('family_member_count')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                                 @enderror
                             </div>
                             <div class="sm:col-span-2">
-                                <label for="reason" class="mb-1.5 block text-sm font-semibold text-slate-700">Why do you need assistance? <span class="text-rose-600">*</span></label>
+                                <div class="mb-1.5 flex items-center justify-between gap-3">
+                                    <label for="reason" class="block text-sm font-semibold text-slate-700">Why do you
+                                        need assistance? <span class="text-rose-600">*</span></label>
+                                    <span class="text-xs text-slate-400">Required</span>
+                                </div>
                                 <textarea id="reason" name="reason" rows="3" minlength="10" maxlength="5000" required
-                                    class="w-full resize-y rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm leading-6 outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">{{ old('reason', $application->reason ?? '') }}</textarea>
+                                    class="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm leading-6 outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                                    placeholder="Explain your situation and how this assistance would help...">{{ old('reason', $application->reason ?? '') }}</textarea>
                                 @error('reason')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
                         </div>
                     </section>
 
                     <section class="border-t border-slate-200 pt-5">
-                        <h2 class="text-base font-bold text-slate-900">Contact details</h2>
-                        <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        <div class="mb-5 flex items-center gap-3">
+                            <span
+                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+                                <x-icon name="user-round" class="h-5 w-5" />
+                            </span>
                             <div>
-                                <label for="contact_phone" class="mb-1.5 block text-sm font-semibold text-slate-700">Phone
+                                <h2 class="text-base font-bold text-slate-900">Contact details</h2>
+                                <p class="mt-0.5 text-xs text-slate-500">How our team can reach you about your request.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="contact_phone"
+                                    class="mb-1.5 block text-sm font-semibold text-slate-700">Phone
                                     number <span class="text-rose-600">*</span></label>
                                 <input id="contact_phone" name="contact_phone" type="tel" maxlength="40" required
                                     value="{{ old('contact_phone', $application->contact_phone ?? '') }}"
-                                    class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1F4730] focus:ring-4 focus:ring-emerald-900/10">
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10">
                                 @error('contact_phone')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
-                            <div class="sm:col-span-2">
-                                <p class="mb-1.5 text-sm font-semibold text-slate-700">Home address <span class="text-rose-600">*</span></p>
+                            <div>
+                                <p class="mb-1.5 text-sm font-semibold text-slate-700">Home address <span
+                                        class="text-rose-600">*</span></p>
                                 @if ($hasAddressForApplication)
-                                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-5 text-slate-700" aria-label="Home address from your profile">
+                                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-5 text-slate-700"
+                                    aria-label="Home address from your profile">
                                     {{ $applicationHomeAddress }}
                                 </div>
                                 <input type="hidden" name="home_address" value="{{ $applicationHomeAddress }}">
@@ -111,7 +167,8 @@
                                 </a>
                                 @endif
                                 @else
-                                <div class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                                <div
+                                    class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
                                     No address is saved in your profile yet. Add one to continue with your application.
                                 </div>
                                 <a href="{{ route('profile.edit', ['add_address' => 1, 'return_to' => $returnToProfileForm]) }}#address-form"
@@ -126,11 +183,19 @@
                     </section>
 
                     <section class="border-t border-slate-200 pt-5">
-                        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                            <h2 class="text-base font-bold text-slate-900">Supporting documents <span class="text-sm font-normal text-slate-500">(optional)</span></h2>
-                            <p class="text-xs text-slate-500">
-                                @if ($isEditing) Existing files are kept | @endif PDF, JPG or PNG | up to 5 files | 5 MB each
-                            </p>
+                        <div class="flex items-center gap-3">
+                            <span
+                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+                                <x-icon name="file-text" class="h-5 w-5" />
+                            </span>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900">Supporting documents <span
+                                        class="text-sm font-normal text-slate-500">(optional)</span></h2>
+                                <p class="mt-0.5 text-xs text-slate-500">
+                                    @if ($isEditing) Existing files are kept. @endif PDF, JPG or PNG · up to 5 files · 5
+                                    MB each
+                                </p>
+                            </div>
                         </div>
                         @if ($isEditing && $application->media->isNotEmpty())
                         <ul class="mt-2 flex flex-wrap gap-2">
@@ -144,9 +209,16 @@
                             @endforeach
                         </ul>
                         @endif
-                        <input id="supporting_documents" name="supporting_documents[]" type="file" multiple
-                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                            class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#1F4730] hover:file:bg-emerald-100">
+                        <div
+                            class="mt-4 flex flex-col gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-800">Choose files to upload</p>
+                                <p class="mt-0.5 text-xs text-slate-500">PDF, JPG or PNG · up to 5 files · 5 MB each</p>
+                            </div>
+                            <input id="supporting_documents" name="supporting_documents[]" type="file" multiple
+                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                class="block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-emerald-900 file:shadow-sm hover:file:bg-emerald-100">
+                        </div>
                         @error('supporting_documents')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                         @foreach ($errors->getMessages() as $key => $messages)
                         @if (str_starts_with($key, 'supporting_documents.'))
@@ -159,7 +231,7 @@
                 </div>
 
                 <div
-                    class="sticky bottom-0 flex flex-col-reverse gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    class="sticky bottom-0 flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-7">
                     <a href="{{ $isEditing
                     ? route('financial-assistance-applications.show', $application)
                     : route('public.projects.show', ['id' => $project->id]) }}" class="btn-secondary">
@@ -167,7 +239,7 @@
                     </a>
                     @if ($hasAddressForApplication)
                     <x-primary-button type="submit">
-                        {{ $isEditing ? 'Save changes' : 'Submit assistance application' }}
+                        {{ $isEditing ? 'Save changes' : 'Submit application' }}
                         <x-icon name="arrow-right" class="h-4 w-4" />
                     </x-primary-button>
                     @else
@@ -179,23 +251,24 @@
                     @endif
                 </div>
             </form>
+
         </div>
     </div>
 </section>
 @if (! $hasAddressForApplication)
-    <script>
-        sessionStorage.setItem(
+<script>
+    sessionStorage.setItem(
             'financial-assistance-address-return-to',
             window.location.pathname + window.location.search
         );
-    </script>
+</script>
 @endif
 @if ($hasAddressForApplication)
-    <script>
-        if (sessionStorage.getItem('financial-assistance-address-reload') === '1') {
+<script>
+    if (sessionStorage.getItem('financial-assistance-address-reload') === '1') {
             sessionStorage.removeItem('financial-assistance-address-reload');
             window.location.reload();
         }
-    </script>
+</script>
 @endif
 @endsection

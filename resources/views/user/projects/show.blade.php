@@ -9,9 +9,21 @@ $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applic
 $projectImages = $data->media->filter(
     fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)
 );
-$cover = $projectImages->first();
-$additionalImages = $projectImages->skip(1);
-$coverDataUri = $cover?->inlineDataUri();
+$carouselImages = $projectImages
+    ->map(function ($image) use ($data) {
+        $src = $image->inlineDataUri();
+
+        if (! $src) {
+            return null;
+        }
+
+        return [
+            'src' => $src,
+            'alt' => 'Project photo for ' . $data->name,
+        ];
+    })
+    ->filter()
+    ->values();
 $applyUrl = auth()->guest()
 ? route('financial-assistance-applications.create', ['project' => $data])
 : ($canSubmitAssistanceApplication
@@ -41,11 +53,47 @@ $applyUrl = auth()->guest()
 
         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div class="grid lg:grid-cols-2">
-                <div class="overflow-hidden">
+                <div
+                    x-data="{
+                        images: @js($carouselImages),
+                        activeIndex: 0,
+                        previous() {
+                            this.activeIndex = (this.activeIndex - 1 + this.images.length) % this.images.length;
+                        },
+                        next() {
+                            this.activeIndex = (this.activeIndex + 1) % this.images.length;
+                        }
+                    }"
+                    class="overflow-hidden"
+                    role="region"
+                    aria-label="Project photos">
                     <div class="relative min-h-[340px] overflow-hidden lg:min-h-[390px]">
-                    @if ($coverDataUri)
-                        <img src="{{ $coverDataUri }}" alt="Cover image for {{ $data->name }}"
+                    @if ($carouselImages->isNotEmpty())
+                        <img
+                            :src="images[activeIndex].src"
+                            :alt="images[activeIndex].alt"
                             class="absolute inset-0 h-full w-full object-cover">
+
+                        @if ($carouselImages->count() > 1)
+                            <button
+                                type="button"
+                                aria-label="Previous project photo"
+                                @click="previous()"
+                                class="absolute left-4 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-slate-800 shadow-md transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                                <x-icon name="arrow-left" class="h-4 w-4" />
+                            </button>
+                            <button
+                                type="button"
+                                aria-label="Next project photo"
+                                @click="next()"
+                                class="absolute right-4 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-slate-800 shadow-md transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                                <x-icon name="arrow-right" class="h-4 w-4" />
+                            </button>
+                            <span
+                                aria-live="polite"
+                                class="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1.5 text-xs font-semibold text-white"
+                                x-text="(activeIndex + 1) + ' / ' + images.length">{{ '1 / ' . $carouselImages->count() }}</span>
+                        @endif
                     @else
                         <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#dceadf] via-[#eef4ef] to-[#bfd8c8] text-emerald-800">
                             <x-icon name="layers" class="h-20 w-20 opacity-50" />
@@ -62,22 +110,25 @@ $applyUrl = auth()->guest()
                         </div>
                     </div>
 
-                    @if ($additionalImages->isNotEmpty())
-                    <div class="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4">
-                        @foreach ($additionalImages as $image)
-                        @php($imageDataUri = $image->inlineDataUri())
-                        @if ($imageDataUri)
-                        <figure class="min-w-0">
-                            <img src="{{ $imageDataUri }}"
-                                alt="Project photo {{ $loop->iteration + 1 }} for {{ $data->name }}"
-                                class="h-20 w-full rounded-lg object-cover sm:h-24">
-                            <figcaption class="mt-1 truncate text-xs text-slate-500">
-                                {{ $image->original_filename ?? 'Project photo' }}
-                            </figcaption>
-                        </figure>
-                        @endif
-                        @endforeach
-                    </div>
+                    @if ($carouselImages->count() > 1)
+                        <div class="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4" aria-label="Choose a project photo">
+                            <template x-for="(image, index) in images" :key="index">
+                                <figure class="min-w-0">
+                                    <button
+                                        type="button"
+                                        :aria-label="'Show project photo ' + (index + 1)"
+                                        :aria-pressed="activeIndex === index"
+                                        @click="activeIndex = index"
+                                        :class="activeIndex === index ? 'ring-2 ring-emerald-600' : 'ring-1 ring-slate-200'"
+                                        class="block w-full overflow-hidden rounded-lg ring-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                                        <img
+                                            :src="image.src"
+                                            :alt="image.alt"
+                                            class="h-20 w-full object-cover sm:h-24">
+                                    </button>
+                                </figure>
+                            </template>
+                        </div>
                     @endif
                 </div>
 

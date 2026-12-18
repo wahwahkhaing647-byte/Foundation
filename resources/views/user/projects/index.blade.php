@@ -3,7 +3,7 @@
 @section('title', 'All Projects')
 
 @section('content')
-<section x-data="{ search: '', projectFilter: 'all' }" class="min-h-[calc(100vh-5rem)] bg-[#F4F8F5] py-5 sm:py-7">
+<section x-data="{ search: '', projectFilter: 'all' }" class="min-h-[calc(100vh-5rem)] bg-emerald-100 py-5 sm:py-7">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div class="min-w-0">

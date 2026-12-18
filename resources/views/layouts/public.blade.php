@@ -28,22 +28,26 @@
 
         {{-- Main Content --}}
         <main class="flex-1">
+            @unless (request()->routeIs('public.contact'))
             @if (session('success'))
-                <div role="status" data-success-notice class="mx-auto mt-6 flex max-w-7xl items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 transition-opacity duration-300 sm:px-6 lg:px-8">
-                    <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />
-                    <p>{{ session('success') }}</p>
-                </div>
+            <div role="status" data-success-notice
+                class="mx-auto mt-6 flex max-w-7xl items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 transition-opacity duration-300 sm:px-6 lg:px-8">
+                <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />
+                <p>{{ session('success') }}</p>
+            </div>
             @endif
             @if (session('error'))
-                <div role="alert" class="mx-auto mt-6 max-w-7xl rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:px-6 lg:px-8">
-                    {{ session('error') }}
-                </div>
+            <div role="alert"
+                class="mx-auto mt-6 max-w-7xl rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:px-6 lg:px-8">
+                {{ session('error') }}
+            </div>
             @endif
+            @endunless
             @yield('content')
         </main>
 
         @hasSection('public-footer')
-            @yield('public-footer')
+        @yield('public-footer')
         @else
         {{-- Footer --}}
         <footer class="bg-[#163322] text-emerald-50">
@@ -77,16 +81,16 @@
                             <li><a href="{{ url('/') }}" class="transition hover:text-white">Home</a></li>
                             <li><a href="{{ url('/#ongoing-projects') }}"
                                     class="transition hover:text-white">Projects</a></li>
-                            <li><a href="{{ url('/#how-it-works') }}"
-                                    class="transition hover:text-white">How It Works</a></li>
-                            <li><a href="{{ route('join-our-team') }}"
-                                    class="transition hover:text-white">Join Our Team</a></li>
+                            <li><a href="{{ url('/#how-it-works') }}" class="transition hover:text-white">How It
+                                    Works</a></li>
+                            <li><a href="{{ route('join-our-team') }}" class="transition hover:text-white">Join Our
+                                    Team</a></li>
                             {{-- <li><a href="{{ url('/#categories') }}"
                                     class="transition hover:text-white">Categories</a>
                             </li> --}}
                             <li><a href="{{ url('/#about-us') }}" class="transition hover:text-white">About Us</a>
                             </li>
-                            <li><a href="{{ url('/#cta-banner') }}" class="transition hover:text-white">Contact</a></li>
+                            <li><a href="{{ url('contact') }}" class="transition hover:text-white">Contact</a></li>
                         </ul>
                     </div>
 

@@ -32,7 +32,7 @@ class CategoryProjectSeeder extends Seeder
 
         $categoryStatus = $this->statusId('category-status', 'active');
         $activeProjectStatus = $this->statusId('project-status', 'active');
-        $pendingProjectStatus = $this->statusId('project-status', 'pending');
+        $inactiveProjectStatus = $this->statusId('project-status', 'inactive');
 
         $categories = [
             'Education Assistance' => 'Helping students and families meet essential education costs, from supplies to continued study.',
@@ -100,7 +100,7 @@ class CategoryProjectSeeder extends Seeder
                 'duration_months' => 9,
                 'application_start_days' => 12,
                 'application_deadline_days' => 70,
-                'status' => $pendingProjectStatus,
+                'status' => $inactiveProjectStatus,
             ],
             [
                 'code' => 'LIV-2026-101',

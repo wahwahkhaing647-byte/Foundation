@@ -95,6 +95,7 @@ class ProjectRepository extends BaseRepository implements ProjectInterface
             ->whereHas('category', static fn(Builder $query): Builder => $query
                     ->where('key', 'project-status')
                     ->where('is_active', true))
+            ->whereIn('key', ['active', 'inactive'])
             ->orderBy('sort_order')
             ->orderBy('value')
             ->get(['id', 'key', 'value', 'label']);

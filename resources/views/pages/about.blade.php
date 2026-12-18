@@ -3,213 +3,256 @@
 @section('title', 'About Us')
 
 @section('content')
-<div class="bg-[#F4F8F5] text-[#173F35]">
-    <div class="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
-        <section aria-labelledby="about-title"
-            class="relative isolate flex min-h-[310px] items-center overflow-hidden rounded-2xl bg-cover bg-center px-6 py-10 text-white shadow-lg sm:min-h-[350px] sm:px-10 lg:px-12"
-            style="background-image: url('{{ asset('images/bdf1eb3c739e885d6b11b06d71a180e7.jpg') }}');">
-            <div aria-hidden="true" class="absolute inset-0 z-0 bg-gradient-to-r from-[#102f28]/95 via-[#102f28]/75 to-[#102f28]/10"></div>
-            <div class="relative z-10 max-w-2xl">
-                <span class="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#173F35]">
-                    About Our Foundation
+<div class="overflow-hidden bg-white text-[#163f2e]">
+    <section aria-labelledby="about-title" class="relative isolate overflow-hidden bg-[#eff8e9]">
+        <div class="absolute inset-y-0 right-0 hidden w-[58%] sm:block">
+            <img src="{{ asset('images/bdf1eb3c739e885d6b11b06d71a180e7.jpg') }}"
+                alt="A hand nurturing a young plant" class="h-full w-full object-cover object-center">
+            <div aria-hidden="true"
+                class="absolute inset-0 bg-gradient-to-r from-[#eff8e9] via-[#eff8e9]/35 to-transparent"></div>
+        </div>
+        <div class="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-9 sm:px-6 sm:py-12 md:grid-cols-2 lg:px-8 lg:py-14">
+            <div class="relative z-10 max-w-xl">
+                <span class="inline-flex rounded-full bg-[#d8efcf] px-3 py-1 text-xs font-semibold text-[#17623b]">
+                    About Us
                 </span>
-                <h1 id="about-title" class="mt-4 max-w-xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-                    Community &amp; Educational Support Foundation
+                <h1 id="about-title" class="mt-3 text-3xl font-bold leading-[1.08] tracking-tight text-[#104b34] sm:text-4xl lg:text-5xl">
+                    Together for<br>
+                    <span class="text-[#179447]">a Better Tomorrow</span>
                 </h1>
-                <p class="mt-3 max-w-xl text-sm leading-6 text-white/90 sm:text-base">
-                    Connecting compassionate donors with communities in need through education, healthcare, and essential support.
+                <p class="mt-4 max-w-lg text-sm leading-6 text-[#33483d] sm:text-base">
+                    We are a community-focused foundation supporting people in need through education, healthcare, and
+                    essential assistance.
                 </p>
-                <p class="mt-5 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-xs font-medium text-white backdrop-blur-sm sm:text-sm">
-                    <span>Founded 2024</span><span aria-hidden="true">•</span>
-                    <span>12+ Active Projects</span><span aria-hidden="true">•</span>
-                    <span>4,500+ Lives Impacted</span>
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <a href="{{ route('public.projects.index') }}"
+                        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#08723d] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#075d34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08723d] focus-visible:ring-offset-2">
+                        Explore Projects
+                        <x-icon name="arrow-right" class="h-4 w-4" />
+                    </a>
+                    <a href="{{ route('public.contact') }}"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-[#168348] px-5 py-2.5 text-sm font-semibold text-[#145b38] transition hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08723d] focus-visible:ring-offset-2">
+                        Contact Us
+                    </a>
+                </div>
+            </div>
+            <div class="-mx-4 h-52 overflow-hidden sm:hidden">
+                <img src="{{ asset('images/bdf1eb3c739e885d6b11b06d71a180e7.jpg') }}"
+                    alt="A hand nurturing a young plant" class="h-full w-full object-cover object-center">
+            </div>
+        </div>
+        <div aria-hidden="true"
+            class="pointer-events-none absolute -bottom-16 left-[36%] hidden h-40 w-40 rounded-full border-[24px] border-[#73c876]/20 lg:block">
+        </div>
+    </section>
+
+    <section aria-labelledby="story-title" class="mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-11 lg:px-8">
+        <div class="grid items-center gap-7 md:grid-cols-2 md:gap-10">
+            <div class="max-w-lg">
+                <h2 id="story-title" class="text-3xl font-bold tracking-tight text-[#104b34]">Our Story</h2>
+                <span aria-hidden="true" class="mt-2 block h-1 w-12 rounded-full bg-[#159447]"></span>
+                <p class="mt-4 text-sm leading-6 text-[#3d4d43] sm:text-base">
+                    We believe kindness can change lives. Our foundation works to bridge the gap between generosity and
+                    need, helping individuals and communities access the support they need to thrive.
                 </p>
+                <a href="#core-values"
+                    class="mt-5 inline-flex min-h-10 items-center gap-2 rounded-full bg-[#e0f2d8] px-4 py-2 text-sm font-semibold text-[#145b38] transition hover:bg-[#d2ebc7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08723d] focus-visible:ring-offset-2">
+                    Learn About Our Values
+                    <x-icon name="arrow-right" class="h-4 w-4" />
+                </a>
             </div>
-        </section>
+            <div class="relative">
+                <div aria-hidden="true" class="absolute -left-4 -top-4 h-20 w-20 rounded-full bg-[#e5f4dc]"></div>
+                <img src="{{ asset('images/home-hero.png') }}"
+                    alt="Community members joining hands in a show of teamwork"
+                    class="relative h-52 w-full rounded-2xl object-cover object-center shadow-md sm:h-60">
+            </div>
+        </div>
+    </section>
 
-        <section aria-labelledby="mission-title" class="py-9 sm:py-11">
-            <div class="text-center">
-                <span class="rounded-full bg-[#d5f4e5] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#176b53]">Our Purpose</span>
-                <h2 id="mission-title" class="mt-3 text-2xl font-bold tracking-tight text-[#173F35] sm:text-3xl">Our Mission</h2>
-            </div>
-            <div class="mt-6 grid items-center gap-6 md:grid-cols-2 md:gap-8">
-                <blockquote class="rounded-xl border border-emerald-900/10 bg-white p-6 shadow-md sm:p-8">
-                    <span aria-hidden="true" class="block h-9 text-5xl font-bold leading-none text-[#14785e]">“</span>
-                    <p class="mt-2 text-base leading-7 text-slate-800 sm:text-lg">
-                        We strive to empower individuals and families by providing transparent, accessible education, healthcare, and community support.
-                    </p>
-                </blockquote>
-                <ul class="space-y-5 px-1 sm:px-3">
-                    <li class="flex items-start gap-3">
-                        <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0 text-[#14785e]" />
-                        <div>
-                            <h3 class="font-bold text-slate-900">Empowering Communities</h3>
-                            <p class="mt-1 text-sm leading-5 text-slate-600">Supporting grassroots education and localized family aid.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0 text-[#14785e]" />
-                        <div>
-                            <h3 class="font-bold text-slate-900">Accessible Healthcare</h3>
-                            <p class="mt-1 text-sm leading-5 text-slate-600">Facilitating essential medical care, treatment, and supplies.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0 text-[#14785e]" />
-                        <div>
-                            <h3 class="font-bold text-slate-900">Transparent Impact</h3>
-                            <p class="mt-1 text-sm leading-5 text-slate-600">Direct, accountable distribution with zero hidden fees.</p>
-                        </div>
-                    </li>
-                </ul>
-            </div>
-        </section>
+    <section id="core-values" aria-labelledby="values-title"
+        class="mx-auto max-w-7xl px-4 pb-9 sm:px-6 sm:pb-11 lg:px-8">
+        <div class="mb-5 flex items-center justify-center gap-4">
+            <span aria-hidden="true" class="hidden h-px w-20 bg-gradient-to-r from-transparent to-[#249a58] sm:block"></span>
+            <h2 id="values-title" class="text-center text-2xl font-bold tracking-tight text-[#104b34] sm:text-3xl">
+                Our Core Values
+            </h2>
+            <span aria-hidden="true" class="hidden h-px w-20 bg-gradient-to-l from-transparent to-[#249a58] sm:block"></span>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <article class="rounded-2xl border border-[#e7eee7] bg-white px-5 py-5 text-center shadow-[0_8px_24px_rgba(14,70,43,0.07)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e0f3db] text-[#118143]">
+                    <x-icon name="check-circle" class="h-7 w-7" />
+                </span>
+                <h3 class="mt-3 text-base font-bold text-[#174c34]">Compassion</h3>
+                <p class="mt-1 text-sm leading-5 text-[#4c5a50]">We listen and respond with care to people and communities.</p>
+            </article>
+            <article class="rounded-2xl border border-[#e7eee7] bg-white px-5 py-5 text-center shadow-[0_8px_24px_rgba(14,70,43,0.07)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e0f3db] text-[#118143]">
+                    <x-icon name="shield" class="h-7 w-7" />
+                </span>
+                <h3 class="mt-3 text-base font-bold text-[#174c34]">Transparency</h3>
+                <p class="mt-1 text-sm leading-5 text-[#4c5a50]">We steward contributions responsibly and openly.</p>
+            </article>
+            <article class="rounded-2xl border border-[#e7eee7] bg-white px-5 py-5 text-center shadow-[0_8px_24px_rgba(14,70,43,0.07)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e0f3db] text-[#118143]">
+                    <x-icon name="users" class="h-7 w-7" />
+                </span>
+                <h3 class="mt-3 text-base font-bold text-[#174c34]">Collaboration</h3>
+                <p class="mt-1 text-sm leading-5 text-[#4c5a50]">We achieve more by working together.</p>
+            </article>
+            <article class="rounded-2xl border border-[#e7eee7] bg-white px-5 py-5 text-center shadow-[0_8px_24px_rgba(14,70,43,0.07)]">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e0f3db] text-[#118143]">
+                    <x-icon name="activity" class="h-7 w-7" />
+                </span>
+                <h3 class="mt-3 text-base font-bold text-[#174c34]">Sustainability</h3>
+                <p class="mt-1 text-sm leading-5 text-[#4c5a50]">We support lasting progress for future generations.</p>
+            </article>
+        </div>
+    </section>
 
-        <section aria-labelledby="commitment-title" class="border-t border-emerald-900/10 py-9 sm:py-11">
-            <div class="text-center">
-                <span class="rounded-full bg-[#d5f4e5] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#176b53]">Core Values</span>
-                <h2 id="commitment-title" class="mt-3 text-2xl font-bold tracking-tight text-[#173F35] sm:text-3xl">Our Commitment</h2>
+    <section aria-labelledby="impact-title" class="mx-auto max-w-7xl px-4 pb-9 sm:px-6 lg:px-8">
+        <div class="grid gap-5 rounded-2xl bg-gradient-to-r from-[#075332] via-[#087343] to-[#0c6840] p-5 text-white shadow-lg sm:p-7 lg:grid-cols-5 lg:items-center">
+            <div class="lg:col-span-1">
+                <h2 id="impact-title" class="text-2xl font-bold tracking-tight sm:text-3xl">Our Impact</h2>
+                <p class="mt-2 text-sm leading-5 text-emerald-50/90">Together, we make a difference in people’s lives.</p>
             </div>
-            <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <article class="rounded-xl border border-emerald-900/10 bg-white p-6 text-center shadow-md">
-                    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#d9f7e9] text-[#14785e]">
-                        <x-icon name="users" class="h-6 w-6" />
-                    </span>
-                    <h3 class="mt-3 font-bold text-slate-900">Community First</h3>
-                    <p class="mt-2 text-sm leading-5 text-slate-600">Support shaped around the needs of people and families, listening first to prioritize local priorities.</p>
-                    <span class="mt-3 inline-flex rounded-full bg-[#d9f7e9] px-2.5 py-1 text-[11px] font-medium text-[#176b53]">Impact-Driven</span>
-                </article>
-                <article class="rounded-xl border border-emerald-900/10 bg-white p-6 text-center shadow-md">
-                    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#d9f7e9] text-[#14785e]">
-                        <x-icon name="activity" class="h-6 w-6" />
-                    </span>
-                    <h3 class="mt-3 font-bold text-slate-900">Purposeful Projects</h3>
-                    <p class="mt-2 text-sm leading-5 text-slate-600">Education, health, and community initiatives designed with clear, measurable purpose and long-term sustainability.</p>
-                    <span class="mt-3 inline-flex rounded-full bg-[#d9f7e9] px-2.5 py-1 text-[11px] font-medium text-[#176b53]">Sustainable Aid</span>
-                </article>
-                <article class="rounded-xl border border-emerald-900/10 bg-white p-6 text-center shadow-md sm:col-span-2 lg:col-span-1">
-                    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#d9f7e9] text-[#14785e]">
-                        <x-icon name="shield" class="h-6 w-6" />
-                    </span>
-                    <h3 class="mt-3 font-bold text-slate-900">Transparent Support</h3>
-                    <p class="mt-2 text-sm leading-5 text-slate-600">Thoughtful review, responsible stewardship of contributions, and 100% visible project accounting.</p>
-                    <span class="mt-3 inline-flex rounded-full bg-[#d9f7e9] px-2.5 py-1 text-[11px] font-medium text-[#176b53]">Verified Ledger</span>
-                </article>
-            </div>
-        </section>
-    </div>
-
-    <section aria-labelledby="impact-title" class="bg-[#d9f6e8] py-7 sm:py-9">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 id="impact-title" class="text-center text-xl font-bold tracking-tight text-[#173F35] sm:text-2xl">Our Impact in Numbers</h2>
-            <dl class="mt-6 grid grid-cols-2 gap-y-6 text-center md:grid-cols-4 md:gap-4">
-                <div>
-                    <dt class="text-2xl font-bold tracking-tight text-[#14785e] sm:text-3xl">MMK 24.5M+</dt>
-                    <dd class="mt-1 text-xs text-slate-700 sm:text-sm">Funds Distributed</dd>
+            <dl class="grid grid-cols-2 gap-4 text-center lg:col-span-4 lg:grid-cols-4">
+                <div class="border-white/25 lg:border-l">
+                    <dt class="text-2xl font-bold sm:text-3xl">4,500+</dt>
+                    <dd class="mt-1 text-xs text-emerald-50/90 sm:text-sm">Families Supported</dd>
                 </div>
-                <div>
-                    <dt class="text-2xl font-bold tracking-tight text-[#14785e] sm:text-3xl">4,500+</dt>
-                    <dd class="mt-1 text-xs text-slate-700 sm:text-sm">Families Supported</dd>
+                <div class="border-white/25 lg:border-l">
+                    <dt class="text-2xl font-bold sm:text-3xl">18</dt>
+                    <dd class="mt-1 text-xs text-emerald-50/90 sm:text-sm">Communities Reached</dd>
                 </div>
-                <div>
-                    <dt class="text-2xl font-bold tracking-tight text-[#14785e] sm:text-3xl">18</dt>
-                    <dd class="mt-1 text-xs text-slate-700 sm:text-sm">Communities Reached</dd>
+                <div class="border-white/25 lg:border-l">
+                    <dt class="text-2xl font-bold sm:text-3xl">MMK 24.5M+</dt>
+                    <dd class="mt-1 text-xs text-emerald-50/90 sm:text-sm">Funds Distributed</dd>
                 </div>
-                <div>
-                    <dt class="text-2xl font-bold tracking-tight text-[#14785e] sm:text-3xl">98.4%</dt>
-                    <dd class="mt-1 text-xs text-slate-700 sm:text-sm">Transparency Rating</dd>
+                <div class="border-white/25 lg:border-l">
+                    <dt class="text-2xl font-bold sm:text-3xl">98.4%</dt>
+                    <dd class="mt-1 text-xs text-emerald-50/90 sm:text-sm">Transparency Rating</dd>
                 </div>
             </dl>
         </div>
     </section>
 
-    <div class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <section aria-label="Aid assurance" class="flex flex-col gap-4 rounded-xl border border-emerald-900/10 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:px-6">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e1f8ec] text-[#14785e]">
-                <x-icon name="shield" class="h-6 w-6" />
-            </span>
-            <div class="flex-1">
-                <h2 class="text-sm font-bold text-slate-900">Committed to responsible and direct aid distribution.</h2>
-                <p class="mt-1 text-xs leading-5 text-slate-600">100% of community project donations directly reach families in need.</p>
-            </div>
-            <span class="shrink-0 text-xs font-semibold text-[#176b53]">Verified Non-Profit</span>
-        </section>
+    <section aria-labelledby="help-title" class="mx-auto max-w-7xl px-4 pb-9 sm:px-6 sm:pb-11 lg:px-8">
+        <div class="mb-5 flex items-center justify-center gap-4">
+            <span aria-hidden="true" class="hidden h-px w-20 bg-gradient-to-r from-transparent to-[#249a58] sm:block"></span>
+            <h2 id="help-title" class="text-center text-2xl font-bold tracking-tight text-[#104b34] sm:text-3xl">
+                How We Help
+            </h2>
+            <span aria-hidden="true" class="hidden h-px w-20 bg-gradient-to-l from-transparent to-[#249a58] sm:block"></span>
+        </div>
+        <div class="grid items-center gap-6 md:grid-cols-12">
+            <ol class="grid gap-5 sm:grid-cols-3 md:col-span-8">
+                <li class="relative text-center">
+                    <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e5f4df] text-[#138143]">
+                        <x-icon name="coins" class="h-7 w-7" />
+                    </span>
+                    <h3 class="mt-3 font-bold text-[#174c34]">Donate</h3>
+                    <p class="mx-auto mt-1 max-w-[190px] text-sm leading-5 text-[#4c5a50]">Your generosity helps fund projects that matter.</p>
+                </li>
+                <li class="relative text-center">
+                    <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e5f4df] text-[#138143]">
+                        <x-icon name="check-circle" class="h-7 w-7" />
+                    </span>
+                    <h3 class="mt-3 font-bold text-[#174c34]">Support</h3>
+                    <p class="mx-auto mt-1 max-w-[190px] text-sm leading-5 text-[#4c5a50]">We connect resources with community needs.</p>
+                </li>
+                <li class="relative text-center">
+                    <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e5f4df] text-[#138143]">
+                        <x-icon name="users" class="h-7 w-7" />
+                    </span>
+                    <h3 class="mt-3 font-bold text-[#174c34]">Empower</h3>
+                    <p class="mx-auto mt-1 max-w-[190px] text-sm leading-5 text-[#4c5a50]">We help people build a brighter future.</p>
+                </li>
+            </ol>
+            <img src="{{ asset('images/b4bb33ff2fd6a58323208b3dde23fb06.jpg') }}"
+                alt="Books representing education and learning"
+                class="h-48 w-full rounded-[2rem] object-cover object-center sm:h-56 md:col-span-4 md:h-48">
+        </div>
+    </section>
 
-        <section aria-labelledby="support-title" class="flex flex-col gap-5 rounded-xl border border-emerald-900/10 bg-white p-5 shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <div>
-                <p class="text-sm text-slate-600">Want to make a difference?</p>
-                <h2 id="support-title" class="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Explore ways to support our community.</h2>
+    <section aria-labelledby="mission-cta-title" class="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
+        <div class="relative isolate flex flex-col gap-5 overflow-hidden rounded-2xl bg-gradient-to-r from-[#2da953] via-[#15934b] to-[#08713e] p-5 text-white shadow-md sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6">
+            <div aria-hidden="true" class="absolute -right-8 -top-16 h-48 w-48 rounded-full border-[24px] border-white/10"></div>
+            <div class="relative flex items-center gap-4">
+                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15">
+                    <x-icon name="layers" class="h-8 w-8" />
+                </span>
+                <div>
+                    <h2 id="mission-cta-title" class="text-xl font-bold sm:text-2xl">Be Part of Our Mission</h2>
+                    <p class="mt-1 text-sm text-white/90">Together, we can build a brighter future for everyone.</p>
+                </div>
             </div>
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <a href="{{ route('public.projects.index') }}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#173F35] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#105946]">
-                    Explore Projects <x-icon name="arrow-right" class="h-4 w-4" />
-                </a>
-                <a href="{{ route('public.contact') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
-                    Contact Our Team
-                </a>
-            </div>
-        </section>
-    </div>
+            <a href="{{ route('public.projects.index') }}"
+                class="relative inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#145b38] transition hover:bg-[#eaf6e4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#15934b]">
+                Explore Projects
+                <x-icon name="arrow-right" class="h-4 w-4" />
+            </a>
+        </div>
+    </section>
 </div>
 @endsection
 
 @section('public-footer')
-<footer class="bg-[#123d33] text-emerald-50">
-    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
+<footer class="bg-[#064b30] text-emerald-50">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-9 lg:px-8">
+        <div class="grid gap-7 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
             <div>
                 <a href="{{ route('home') }}" class="inline-flex items-center gap-2.5" aria-label="Foundation home">
-                    <span class="flex h-9 w-9 items-center justify-center text-white">
-                        <x-icon name="layers" class="h-8 w-8" />
+                    <span class="flex h-10 w-10 items-center justify-center text-white">
+                        <x-icon name="layers" class="h-9 w-9" />
                     </span>
                     <span class="leading-tight">
                         <span class="block text-lg font-bold tracking-tight text-white">Foundation</span>
-                        <span class="block text-[9px] font-medium uppercase tracking-[0.1em] text-emerald-100/70">Community &amp; Education Aid</span>
+                        <span class="block text-[10px] text-emerald-100/80">Together for a Better Tomorrow</span>
                     </span>
                 </a>
-                <p class="mt-4 max-w-xs text-xs leading-5 text-emerald-100/75">
-                    Connecting compassionate donors with communities in need through education, healthcare, and essential support.
+                <p class="mt-3 max-w-xs text-xs leading-5 text-emerald-100/75">
+                    Supporting people and communities through education, healthcare, and essential assistance.
                 </p>
             </div>
 
             <nav aria-label="Quick links">
-                <h2 class="text-xs font-bold text-white">Quick Links</h2>
-                <ul class="mt-3 space-y-2 text-xs text-emerald-100/80">
-                    <li><a href="{{ route('home') }}" class="hover:text-white">Home</a></li>
-                    <li><a href="{{ route('public.projects.index') }}" class="hover:text-white">Projects</a></li>
-                    <li><a href="{{ route('public.about') }}" class="hover:text-white">About</a></li>
-                    <li><a href="{{ route('public.contact') }}" class="hover:text-white">Contact</a></li>
-                    <li><a href="{{ route('join-our-team') }}" class="hover:text-white">Join Our Team</a></li>
+                <h2 class="text-sm font-bold text-white">Quick Links</h2>
+                <ul class="mt-3 space-y-1.5 text-xs text-emerald-100/85">
+                    <li><a href="{{ route('home') }}" class="transition hover:text-white">Home</a></li>
+                    <li><a href="{{ route('public.projects.index') }}" class="transition hover:text-white">Projects</a></li>
+                    <li><a href="{{ route('public.about') }}" class="transition hover:text-white">About</a></li>
+                    <li><a href="{{ route('public.contact') }}" class="transition hover:text-white">Contact</a></li>
                 </ul>
             </nav>
 
             <div>
-                <h2 class="text-xs font-bold text-white">Areas of Support</h2>
-                <ul class="mt-3 space-y-2 text-xs text-emerald-100/80">
-                    <li>Education Assistance</li>
-                    <li>Emergency Family Support</li>
-                    <li>Healthcare Support</li>
-                    <li>Living Expenses Relief</li>
-                </ul>
-            </div>
-
-            <div>
-                <h2 class="text-xs font-bold text-white">Contact</h2>
-                <ul class="mt-3 space-y-2 text-xs text-emerald-100/80">
+                <h2 class="text-sm font-bold text-white">Get In Touch</h2>
+                <ul class="mt-3 space-y-2 text-xs text-emerald-100/85">
                     <li class="flex items-start gap-2">
-                        <x-icon name="mail" class="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <a href="mailto:{{ config('mail.from.address') }}" class="break-all hover:text-white">{{ config('mail.from.address') }}</a>
+                        <x-icon name="mail" class="mt-0.5 h-4 w-4 shrink-0" />
+                        <a href="mailto:{{ config('mail.from.address') }}" class="break-all transition hover:text-white">
+                            {{ config('mail.from.address') }}
+                        </a>
                     </li>
                     <li class="flex items-center gap-2">
-                        <x-icon name="house" class="h-3.5 w-3.5 shrink-0" />
+                        <x-icon name="house" class="h-4 w-4 shrink-0" />
                         <span>Yangon, Myanmar</span>
                     </li>
                 </ul>
             </div>
-        </div>
 
-        <div class="mt-8 border-t border-white/10 pt-5 text-center text-[11px] text-emerald-100/65">
-            &copy; {{ date('Y') }} Foundation - Community &amp; Education Aid. All rights reserved.
+            <div>
+                <h2 class="text-sm font-bold text-white">Our Promise</h2>
+                <p class="mt-3 text-xs leading-5 text-emerald-100/85">
+                    Building a kinder, healthier, and more hopeful world together.
+                </p>
+            </div>
+        </div>
+        <div class="mt-7 flex flex-col gap-2 border-t border-white/20 pt-4 text-[11px] text-emerald-100/75 sm:flex-row sm:items-center sm:justify-between">
+            <p>&copy; {{ date('Y') }} Foundation. All rights reserved.</p>
+            <p>Building a kinder and more hopeful world.</p>
         </div>
     </div>
 </footer>
