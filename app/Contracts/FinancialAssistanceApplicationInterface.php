@@ -6,13 +6,23 @@ use App\Models\Address;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 interface FinancialAssistanceApplicationInterface extends BaseInterface
 {
     public function getUserApplications(User $user): LengthAwarePaginator;
 
-    public function getReviewApplications(): LengthAwarePaginator;
+    public function getReviewApplications(array $filters = []): LengthAwarePaginator;
+
+    public function reviewApplicationsExportQuery(array $filters = []): Builder;
+
+    /**
+     * @return array{total: int, requested: float, approved: float, approved_count: int, pending_count: int, rejected_count: int}
+     */
+    public function reviewApplicationsSummary(): array;
+
+    public function projectsForReview(): Collection;
     public function profileAddress(User $user): ?Address;
     public function lockUser(int $userId): void;
 

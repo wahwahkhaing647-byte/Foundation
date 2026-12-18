@@ -130,6 +130,17 @@ class FinancialAssistanceApplicationController extends Controller
         );
     }
 
+    public function exportReview(Request $request): StreamedResponse
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,approved,rejected'],
+            'project_id' => ['nullable', 'integer', 'exists:projects,id'],
+        ]);
+
+        return $this->service->exportReviewCsv($filters);
+    }
+
     private function redirectToApplication(
         FinancialAssistanceApplication $application
     ): RedirectResponse {

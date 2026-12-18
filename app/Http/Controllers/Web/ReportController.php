@@ -10,6 +10,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -20,14 +21,25 @@ class ReportController extends Controller
         parent::__construct($reports);
     }
 
-    public function financial(): View
+    public function financial(Request $request): View
     {
-        return view('admin.reports.financial', $this->reports->financial());
+        return view('admin.reports.financial', $this->reports->financial(
+            $this->financialDateFilters($request)
+        ));
     }
 
-    public function financialPdf(): Response
+    public function financialPdf(Request $request): Response
     {
-        return $this->reportExports->financial($this->reports->financial());
+        return $this->reportExports->financial($this->reports->financial(
+            $this->financialDateFilters($request)
+        ));
+    }
+
+    public function financialCsv(Request $request): StreamedResponse
+    {
+        return $this->reportExports->financialCsv($this->reports->financial(
+            $this->financialDateFilters($request)
+        ));
     }
 
     public function donations(Request $request): View
@@ -58,6 +70,13 @@ class ReportController extends Controller
         );
     }
 
+    public function assistanceCsv(Request $request): StreamedResponse
+    {
+        return $this->reportExports->assistanceCsv(
+            $this->reports->assistance($this->dateFilters($request))
+        );
+    }
+
     public function projects(Request $request): View
     {
         $filters = $this->projectFilters($request);
@@ -72,12 +91,33 @@ class ReportController extends Controller
         );
     }
 
+    public function projectsCsv(Request $request): StreamedResponse
+    {
+        return $this->reportExports->projectsCsv(
+            $this->reports->projectsForExport($this->projectFilters($request))
+        );
+    }
+
     private function dateFilters(Request $request): array
     {
         return $request->validate([
             'from_date' => ['nullable', 'date_format:Y-m-d'],
             'to_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from_date'],
         ]);
+    }
+
+    private function financialDateFilters(Request $request): array
+    {
+        $filters = $this->dateFilters($request);
+
+        if (! filled($filters['from_date'] ?? null) && ! filled($filters['to_date'] ?? null)) {
+            return [
+                'from_date' => today()->startOfMonth()->toDateString(),
+                'to_date' => today()->toDateString(),
+            ];
+        }
+
+        return $filters;
     }
 
     private function projectFilters(Request $request): array

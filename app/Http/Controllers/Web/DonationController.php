@@ -118,6 +118,19 @@ class DonationController extends Controller
         return back()->with('status', $this->donationMessage('DONATION_PAYMENT_REJECTED'));
     }
 
+    public function export(Request $request): StreamedResponse
+    {
+        $this->authorize('viewAny', Donation::class);
+
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'method' => ['nullable', 'in:kpay,wavepay,bank_transfer,cash'],
+            'status' => ['nullable', 'in:received,pending,failed'],
+        ]);
+
+        return $this->donations->exportCsv($filters);
+    }
+
     private function donationMessage(string $key): string
     {
         return $this->customMessages->getMessage($this->customVariables->get($key));

@@ -3,26 +3,32 @@
         <div>
             <h2 class="text-base font-semibold tracking-tight text-slate-900">All categories</h2>
         </div>
-        <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/10">
-            {{ number_format($categories->total()) }} {{ \Illuminate\Support\Str::plural('category', $categories->total()) }}
+        <span class="text-xs text-slate-500">
+            Showing {{ number_format($categories->count()) }} {{ \Illuminate\Support\Str::plural('category', $categories->count()) }}
         </span>
     </div>
 
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[620px] table-fixed divide-y divide-slate-100 text-sm">
+        <table class="w-full min-w-[760px] table-fixed divide-y divide-slate-100 text-sm">
             <colgroup>
+                <col class="w-[24%]">
                 <col class="w-[30%]">
-                <col class="w-[34%]">
-                <col class="w-[14%]">
-                <col class="w-[12%]">
-                <col class="w-[10%]">
+                @if ($canViewProjects)
+                    <col class="w-[14%]">
+                @endif
+                <col class="w-[11%]">
+                <col class="w-[13%]">
+                <col class="w-[8%]">
             </colgroup>
             <thead class="bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                     <th scope="col" class="px-5 py-2.5 sm:px-6">Category</th>
                     <th scope="col" class="px-4 py-2.5">Description</th>
+                    @if ($canViewProjects)
+                        <th scope="col" class="px-4 py-2.5">Projects Linked</th>
+                    @endif
                     <th scope="col" class="px-4 py-2.5">Status</th>
-                    <th scope="col" class="hidden px-4 py-2.5 xl:table-cell">Created</th>
+                    <th scope="col" class="whitespace-nowrap px-4 py-2.5">Created On</th>
                     <th scope="col" class="px-5 py-2.5 text-right sm:px-6">Actions</th>
                 </tr>
             </thead>
@@ -56,12 +62,18 @@
                                 {{ $category->description ?: 'No description provided.' }}
                             </span>
                         </td>
+                        @if ($canViewProjects)
+                            <td class="whitespace-nowrap px-4 py-2.5 text-slate-600">
+                                @php($linkedProjects = (int) $projectCountsByCategory->get($category->id, 0))
+                                {{ number_format($linkedProjects) }} {{ \Illuminate\Support\Str::plural('Project', $linkedProjects) }}
+                            </td>
+                        @endif
                         <td class="whitespace-nowrap px-4 py-2.5">
                             <x-crud.status-badge :active="$category->status?->key === 'active'"
                                 :active-label="$category->status?->label ?? $category->status?->value ?? '—'"
                                 :inactive-label="$category->status?->label ?? $category->status?->value ?? '—'" />
                         </td>
-                        <td class="hidden whitespace-nowrap px-4 py-2.5 text-slate-500 xl:table-cell">
+                        <td class="whitespace-nowrap px-4 py-2.5 text-slate-500">
                             {{ $category->created_at?->format('M j, Y') ?? '—' }}
                         </td>
                         <td class="whitespace-nowrap px-5 py-2.5 sm:px-6">
@@ -89,7 +101,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="px-5 py-12 text-center">
+                        <td colspan="{{ $canViewProjects ? 6 : 5 }}" class="px-5 py-12 text-center">
                             <x-crud.empty-state icon="layers" title="No categories found"
                                 description="Try changing your search or create a category to get started." />
                         </td>
@@ -99,6 +111,12 @@
         </table>
     </div>
     @if ($categories->hasPages())
-        <div class="border-t border-slate-100 px-5 py-3 sm:px-6">{{ $categories->links('vendor.pagination.default') }}</div>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 sm:px-6">
+            <p class="text-xs text-slate-500">
+                Showing {{ number_format($categories->firstItem()) }} to {{ number_format($categories->lastItem()) }}
+                of {{ number_format($categories->total()) }} categories
+            </p>
+            {{ $categories->links('vendor.pagination.default') }}
+        </div>
     @endif
 </section>

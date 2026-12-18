@@ -38,13 +38,112 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
             ->withQueryString();
     }
 
-    public function getReviewApplications(): LengthAwarePaginator
+    public function getReviewApplications(array $filters = []): LengthAwarePaginator
     {
-        return $this->model
-            ->with(['project', 'user', 'status', 'media'])
+        return $this->reviewApplicationsQuery($filters)
             ->latest()
             ->paginate($this->perPage())
             ->withQueryString();
+    }
+
+    public function reviewApplicationsExportQuery(array $filters = []): Builder
+    {
+        return $this->reviewApplicationsQuery($filters)
+            ->orderBy('financial_assistance_applications.id');
+    }
+
+    public function reviewApplicationsSummary(): array
+    {
+        $summary = FinancialAssistanceApplication::query()
+            ->join(
+                'master_data_items as application_status',
+                'application_status.id',
+                '=',
+                'financial_assistance_applications.status_id'
+            )
+            ->join(
+                'master_data_categories as application_status_category',
+                'application_status_category.id',
+                '=',
+                'application_status.master_data_category_id'
+            )
+            ->where('application_status_category.key', 'financial-assistance-application-status')
+            ->selectRaw('COUNT(financial_assistance_applications.id) as total')
+            ->selectRaw('COALESCE(SUM(financial_assistance_applications.requested_amount), 0) as requested')
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN application_status.key = ? THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as approved',
+                ['approved']
+            )
+            ->selectRaw('SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as approved_count', ['approved'])
+            ->selectRaw('SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as pending_count', ['pending'])
+            ->selectRaw('SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as rejected_count', ['rejected'])
+            ->first();
+
+        return [
+            'total' => (int) $summary->total,
+            'requested' => (float) $summary->requested,
+            'approved' => (float) $summary->approved,
+            'approved_count' => (int) $summary->approved_count,
+            'pending_count' => (int) $summary->pending_count,
+            'rejected_count' => (int) $summary->rejected_count,
+        ];
+    }
+
+    public function projectsForReview(): Collection
+    {
+        return Project::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    private function reviewApplicationsQuery(array $filters): Builder
+    {
+        $query = $this->model->newQuery()->with([
+            'project:id,name,project_code,category_id',
+            'project.category:id,name',
+            'user:id,first_name,middle_name,last_name,email',
+            'status:id,master_data_category_id,key,value,label',
+        ]);
+
+        if (filled($filters['search'] ?? null)) {
+            $search = trim($filters['search']);
+            $query->where(static function (Builder $query) use ($search): void {
+                if (ctype_digit($search)) {
+                    $query->where('financial_assistance_applications.id', (int) $search);
+                }
+
+                $query->orWhere('contact_phone', 'like', "%{$search}%")
+                    ->orWhereHas('user', static function (Builder $user) use ($search): void {
+                        $user->where(static function (Builder $identity) use ($search): void {
+                            $identity->where('email', 'like', "%{$search}%")
+                                ->orWhere(static function (Builder $name) use ($search): void {
+                                    foreach (preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $term) {
+                                        $name->where(static fn (Builder $part): Builder => $part
+                                            ->where('first_name', 'like', "%{$term}%")
+                                            ->orWhere('middle_name', 'like', "%{$term}%")
+                                            ->orWhere('last_name', 'like', "%{$term}%"));
+                                    }
+                                });
+                        });
+                    })
+                    ->orWhereHas('project', static fn (Builder $project): Builder => $project
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('project_code', 'like', "%{$search}%"));
+            });
+        }
+
+        if (filled($filters['status'] ?? null)) {
+            $query->whereHas('status', static fn (Builder $status): Builder => $status
+                ->where('key', $filters['status'])
+                ->whereHas('category', static fn (Builder $category): Builder => $category
+                    ->where('key', 'financial-assistance-application-status')));
+        }
+
+        if (filled($filters['project_id'] ?? null)) {
+            $query->where('project_id', (int) $filters['project_id']);
+        }
+
+        return $query;
     }
 
     public function lockUser(int $userId): void

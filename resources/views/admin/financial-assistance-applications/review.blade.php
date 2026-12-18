@@ -1,144 +1,223 @@
 @extends('layouts.app')
+@inject('currency', 'App\Services\CurrencyService')
 
-{{-- @section('title', 'Financial Assistance Review')
-@section('description', 'Review and process financial assistance applications.') --}}
+@section('title', 'Financial Assistance Applications')
+@section('description', 'Review, approve, and manage grant requests and funding disbursement applications.')
 
 @section('content')
-@inject('currency', 'App\Services\CurrencyService')
 @php
     $isRoleRoute = request()->routeIs('role.*');
     $routePrefix = $isRoleRoute ? 'role.' : '';
     $roleParams = $isRoleRoute ? ['roleSlug' => request()->route('roleSlug')] : [];
+    $reviewRouteName = $routePrefix.'financial-assistance-applications.review';
+    $activeFilters = array_filter([
+        'search' => $filters['search'] ?? null,
+        'status' => $filters['status'] ?? null,
+        'project_id' => $filters['project_id'] ?? null,
+    ], fn ($value) => filled($value));
+    $filterUrl = fn (array $overrides = []) => route(
+        $reviewRouteName,
+        $roleParams + array_filter(array_merge($activeFilters, $overrides), fn ($value) => filled($value))
+    );
+    $statusFilters = [
+        ['key' => null, 'label' => 'All Applications', 'count' => $reviewSummary['total']],
+        ['key' => 'approved', 'label' => 'Approved', 'count' => $reviewSummary['approved_count']],
+        ['key' => 'pending', 'label' => 'Pending', 'count' => $reviewSummary['pending_count']],
+        ['key' => 'rejected', 'label' => 'Rejected', 'count' => $reviewSummary['rejected_count']],
+    ];
 @endphp
 
-<div class="space-y-6">
-    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sm text-slate-500">
-        <a href="{{ $isRoleRoute ? route('role.dashboard', $roleParams) : route('dashboard') }}"
-            class="inline-flex items-center gap-2 transition hover:text-emerald-800">
-            <x-icon name="layout-dashboard" class="h-4 w-4" />
-            <span class="sr-only">Dashboard</span>
-        </a>
+<div class="space-y-4">
+    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500">
+        <a href="{{ route($routePrefix.'dashboard', $roleParams) }}" class="transition hover:text-emerald-800">Financial Assistance</a>
         <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-        <span>Financial Assistance</span>
+        <span>Applications</span>
         <x-icon name="arrow-right" class="h-3.5 w-3.5" />
         <span class="font-semibold text-slate-700">Review</span>
     </nav>
 
-    {{-- <header class="relative isolate overflow-hidden rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-100 via-green-50 to-emerald-50">
-        <div class="absolute -right-12 -top-24 h-64 w-64 rounded-full bg-emerald-300/30 blur-2xl" aria-hidden="true"></div>
-        <div class="relative flex min-h-32 items-center gap-5 px-6 py-6 sm:px-9">
-            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-white shadow-lg">
-                <x-icon name="file-text" class="h-7 w-7" />
-            </span>
-            <div>
-                <h1 class="text-2xl font-bold tracking-tight text-emerald-950 sm:text-3xl">Financial Assistance Review</h1>
-                <p class="mt-1 text-sm font-medium text-emerald-950/75 sm:text-base">
-                    Review and process financial assistance applications.
-                </p>
-            </div>
+    <section class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+            <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Financial Assistance Applications</h2>
+            <p class="mt-1 text-sm text-slate-500">Review, approve, and manage grant requests and funding disbursement applications.</p>
         </div>
-    </header> --}}
+        <div class="flex flex-wrap gap-2">
+            @if (\Illuminate\Support\Facades\Route::has('public.projects.index'))
+                <a href="{{ route('public.projects.index') }}"
+                    class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
+                    <x-icon name="plus" class="h-4 w-4" />
+                    New application
+                </a>
+            @endif
+            <a href="{{ route($routePrefix.'financial-assistance-applications.review.export', $roleParams + $activeFilters) }}"
+                class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50/50">
+                <x-icon name="download" class="h-4 w-4" />
+                Export CSV
+            </a>
+        </div>
+    </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-            <div>
-                <h2 class="text-xl font-bold tracking-tight text-slate-900">All applications</h2>
-                <p class="mt-1 text-sm text-slate-500">
-                    <span id="visible-application-count">{{ $applications->count() }}</span>
-                    shown · {{ number_format($applications->total()) }} total applications
-                </p>
-                <p class="mt-1 text-xs text-slate-400">Search and status filters apply to the current page.</p>
-            </div>
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Application summary">
+        @foreach ([
+            ['label' => 'Total Applications', 'value' => number_format($reviewSummary['total']), 'detail' => 'All submitted applications', 'tone' => 'slate'],
+            ['label' => 'Total Requested', 'value' => $currency->format($reviewSummary['requested']), 'detail' => 'Across all requests', 'tone' => 'blue'],
+            ['label' => 'Approved Funds', 'value' => $currency->format($reviewSummary['approved']), 'detail' => number_format($reviewSummary['approved_count']).' approved', 'tone' => 'emerald'],
+            ['label' => 'Pending Review', 'value' => number_format($reviewSummary['pending_count']).' Pending', 'detail' => $reviewSummary['pending_count'] > 0 ? 'Awaiting admin review' : 'All caught up', 'tone' => 'amber'],
+        ] as $card)
+            <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ $card['label'] }}</p>
+                <p @class([
+                    'mt-1.5 truncate font-bold tracking-tight text-slate-900',
+                    'text-xl sm:text-2xl' => in_array($card['label'], ['Total Requested', 'Approved Funds'], true),
+                    'text-2xl' => ! in_array($card['label'], ['Total Requested', 'Approved Funds'], true),
+                ])>{{ $card['value'] }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ $card['detail'] }}</p>
+            </article>
+        @endforeach
+    </section>
 
-            <div class="grid gap-3 sm:grid-cols-[minmax(16rem,1fr)_11rem]">
-                <label class="relative block">
-                    <span class="sr-only">Search applications</span>
+    <form method="GET" action="{{ route($reviewRouteName, $roleParams) }}"
+        class="surface-card rounded-2xl border border-slate-200/80 p-3 shadow-sm sm:p-4">
+        <div class="grid gap-3 lg:grid-cols-[minmax(16rem,1.2fr)_minmax(12rem,0.9fr)_minmax(12rem,0.9fr)_auto] lg:items-end">
+            <label class="min-w-0">
+                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Search Applicants</span>
+                <span class="relative block">
                     <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input id="application-search" type="search" autocomplete="off"
-                        placeholder="Search applicant, project, case..."
-                        class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-900/10">
-                </label>
-
-                <label>
-                    <span class="sr-only">Filter by status</span>
-                    <select id="application-status-filter"
-                        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-900/10">
-                        <option value="">All statuses</option>
-                        <option value="pending">Pending</option>
-                        <option value="approved">Approved</option>
-                        <option value="rejected">Rejected</option>
-                    </select>
-                </label>
+                    <input type="search" name="search" value="{{ $filters['search'] ?? '' }}"
+                        placeholder="Search applicant, project, case ID, or email..."
+                        class="input-control h-10 rounded-lg border-slate-200 pl-9 focus:border-emerald-600 focus:ring-emerald-600/20">
+                </span>
+            </label>
+            <label class="min-w-0">
+                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Status</span>
+                <select name="status" class="input-control h-10 rounded-lg border-slate-200 focus:border-emerald-600 focus:ring-emerald-600/20">
+                    <option value="">All statuses</option>
+                    @foreach (['approved' => 'Approved', 'pending' => 'Pending', 'rejected' => 'Rejected'] as $key => $label)
+                        <option value="{{ $key }}" @selected(($filters['status'] ?? '') === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="min-w-0">
+                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Project</span>
+                <select name="project_id" class="input-control h-10 rounded-lg border-slate-200 focus:border-emerald-600 focus:ring-emerald-600/20">
+                    <option value="">All projects</option>
+                    @foreach ($reviewProjects as $project)
+                        <option value="{{ $project->getKey() }}" @selected((string) ($filters['project_id'] ?? '') === (string) $project->getKey())>
+                            {{ $project->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </label>
+            <div class="flex gap-2 lg:justify-end">
+                <button type="submit"
+                    class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-900 px-3.5 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                    <x-icon name="filter" class="h-4 w-4" />
+                    Filter
+                </button>
+                <a href="{{ route($reviewRouteName, $roleParams) }}"
+                    class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
+                    aria-label="Clear application filters">
+                    <x-icon name="x" class="h-4 w-4" />
+                    Clear
+                </a>
             </div>
         </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <nav class="flex flex-wrap items-center gap-2" aria-label="Application status shortcuts">
+                @foreach ($statusFilters as $statusFilter)
+                    @php
+                        $isActiveFilter = ($filters['status'] ?? '') === ($statusFilter['key'] ?? '');
+                        $statusQuery = $statusFilter['key'] === null
+                            ? ['status' => null]
+                            : ['status' => $statusFilter['key']];
+                    @endphp
+                    <a href="{{ $filterUrl($statusQuery) }}"
+                        @class([
+                            'rounded-full border px-3 py-1 text-[11px] font-semibold transition',
+                            'border-emerald-200 bg-emerald-50 text-emerald-900' => $isActiveFilter,
+                            'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-emerald-800' => ! $isActiveFilter,
+                        ])>
+                        {{ $statusFilter['label'] }} ({{ number_format($statusFilter['count']) }})
+                    </a>
+                @endforeach
+            </nav>
+            <span class="text-[11px] text-slate-500">
+                Showing {{ number_format($applications->total()) }} {{ \Illuminate\Support\Str::plural('total application', $applications->total()) }}
+            </span>
+        </div>
+    </form>
 
+    <section class="surface-card overflow-hidden rounded-2xl border border-slate-200/80 shadow-sm" aria-label="Financial assistance applications">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 sm:px-6">
+            <h3 class="text-sm font-semibold text-slate-900">All applications</h3>
+            <span class="text-xs text-slate-500">Showing {{ number_format($applications->count()) }} {{ \Illuminate\Support\Str::plural('application', $applications->count()) }}</span>
+        </div>
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[900px] border-collapse text-left">
-                <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <table class="w-full min-w-[980px] border-collapse text-left text-sm">
+                <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
-                        <th scope="col" class="whitespace-nowrap px-5 py-3.5 sm:px-6">Case</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3.5">Applicant</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3.5">Project</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3.5">Requested</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3.5">Status</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3.5">Submitted</th>
-                        <th scope="col" class="whitespace-nowrap px-5 py-3.5 text-right sm:px-6">Action</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-5">Case ID</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3">Applicant</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3">Project</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3">Requested Amount</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3">Status</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3">Submitted Date</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3 text-right sm:px-5">Actions</th>
                     </tr>
                 </thead>
-                <tbody id="application-table-body" class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-slate-100 bg-white">
                     @forelse ($applications as $application)
                         @php
                             $status = $application->status?->key ?? '';
-                            $searchText = \Illuminate\Support\Str::lower(implode(' ', array_filter([
-                                $application->getKey(),
-                                $application->user?->name,
-                                $application->user?->email,
-                                $application->project?->name,
-                                $application->contact_phone,
-                                $application->status?->label,
-                            ])));
+                            $applicantName = $application->user?->name ?: 'Unknown applicant';
+                            $initials = collect(preg_split('/\s+/', trim($applicantName)) ?: [])
+                                ->filter()
+                                ->take(2)
+                                ->map(fn ($part) => mb_substr($part, 0, 1))
+                                ->implode('');
                         @endphp
-                        <tr data-application-row data-search="{{ $searchText }}" data-status="{{ $status }}"
-                            class="transition hover:bg-emerald-50/40">
-                            <td class="whitespace-nowrap px-5 py-4 sm:px-6">
-                                <span class="font-semibold text-slate-900">#{{ $application->getKey() }}</span>
+                        <tr class="transition-colors hover:bg-emerald-50/30">
+                            <td class="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-900 sm:px-5">
+                                #{{ str_pad((string) $application->getKey(), 4, '0', STR_PAD_LEFT) }}
                             </td>
-                            <td class="px-4 py-4">
-                                <div class="max-w-56">
-                                    <p class="truncate font-semibold text-slate-900">
-                                        {{ $application->user?->name ?: 'Unknown applicant' }}
-                                    </p>
-                                    <p class="truncate text-sm text-slate-500">{{ $application->user?->email }}</p>
+                            <td class="px-4 py-3.5">
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-700">
+                                        {{ mb_strtoupper($initials) }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="truncate font-medium text-slate-900">{{ $applicantName }}</p>
+                                        <p class="truncate text-xs text-slate-500">{{ $application->user?->email }}</p>
+                                    </div>
                                 </div>
                             </td>
-                            <td class="px-4 py-4">
-                                <span class="block max-w-52 truncate text-sm font-medium text-slate-700">
-                                    {{ $application->project?->name ?? 'Project unavailable' }}
-                                </span>
+                            <td class="px-4 py-3.5">
+                                <p class="max-w-56 truncate font-medium text-slate-900">{{ $application->project?->name ?? 'Project unavailable' }}</p>
+                                <p class="mt-0.5 max-w-56 truncate text-xs text-slate-500">{{ $application->project?->category?->name ?? '—' }}</p>
                             </td>
-                            <td class="whitespace-nowrap px-4 py-4 font-semibold text-slate-900">
+                            <td class="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-900">
                                 {{ $currency->format($application->requested_amount) }}
                             </td>
-                            <td class="whitespace-nowrap px-4 py-4">
+                            <td class="whitespace-nowrap px-4 py-3.5">
                                 <span @class([
-                                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
-                                    'bg-amber-100 text-amber-900' => $status === 'pending',
-                                    'bg-emerald-100 text-emerald-900' => $status === 'approved',
-                                    'bg-rose-100 text-rose-900' => $status === 'rejected',
+                                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                                    'bg-amber-50 text-amber-800' => $status === 'pending',
+                                    'bg-emerald-50 text-emerald-800' => $status === 'approved',
+                                    'bg-rose-50 text-rose-800' => $status === 'rejected',
                                     'bg-slate-100 text-slate-700' => ! in_array($status, ['pending', 'approved', 'rejected'], true),
                                 ])>
                                     <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
                                     {{ $application->status?->label ?? 'Unknown' }}
                                 </span>
                             </td>
-                            <td class="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
-                                {{ $application->created_at?->format('M j, Y') ?? 'Date unavailable' }}
+                            <td class="whitespace-nowrap px-4 py-3.5 text-slate-600">
+                                {{ $application->created_at?->format('M j, Y') ?? '—' }}
                             </td>
-                            <td class="whitespace-nowrap px-5 py-4 text-right sm:px-6">
+                            <td class="whitespace-nowrap px-4 py-3.5 text-right sm:px-5">
                                 <a href="{{ route($routePrefix.'financial-assistance-applications.review.show', $roleParams + ['id' => $application->getKey()]) }}"
-                                    class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                                    <x-icon name="search" class="h-4 w-4" />
-                                    View
+                                    class="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-900">
+                                    View Details
+                                    <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                                 </a>
                             </td>
                         </tr>
@@ -147,59 +226,22 @@
                             <td colspan="7" class="px-6 py-14 text-center">
                                 <x-icon name="file-text" class="mx-auto h-9 w-9 text-slate-300" />
                                 <p class="mt-3 font-semibold text-slate-800">No applications found</p>
-                                <p class="mt-1 text-sm text-slate-500">New applications will appear here.</p>
+                                <p class="mt-1 text-sm text-slate-500">Try changing the filters or check back when new applications arrive.</p>
                             </td>
                         </tr>
                     @endforelse
-                    <tr id="no-filter-results" hidden>
-                        <td colspan="7" class="px-6 py-12 text-center text-sm text-slate-500">
-                            No applications match your search and status filter.
-                        </td>
-                    </tr>
                 </tbody>
             </table>
         </div>
-
         @if ($applications->hasPages())
-            <div class="border-t border-slate-100 px-5 py-4 sm:px-6">
-                {{ $applications->links() }}
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 sm:px-6">
+                <p class="text-xs text-slate-500">
+                    Showing {{ number_format($applications->firstItem()) }} to {{ number_format($applications->lastItem()) }}
+                    of {{ number_format($applications->total()) }} entries
+                </p>
+                {{ $applications->links('vendor.pagination.default') }}
             </div>
         @endif
     </section>
 </div>
-@endsection
-
-@section('scripts')
-<script>
-    (() => {
-        const search = document.getElementById('application-search');
-        const statusFilter = document.getElementById('application-status-filter');
-        const rows = [...document.querySelectorAll('[data-application-row]')];
-        const emptyRow = document.getElementById('no-filter-results');
-        const count = document.getElementById('visible-application-count');
-
-        if (!search || !statusFilter) return;
-
-        const filterRows = () => {
-            const query = search.value.trim().toLowerCase();
-            const status = statusFilter.value;
-            let visible = 0;
-
-            rows.forEach((row) => {
-                const matchesQuery = row.dataset.search.includes(query);
-                const matchesStatus = !status || row.dataset.status === status;
-                const show = matchesQuery && matchesStatus;
-
-                row.hidden = !show;
-                if (show) visible += 1;
-            });
-
-            if (emptyRow) emptyRow.hidden = visible !== 0;
-            if (count) count.textContent = visible;
-        };
-
-        search.addEventListener('input', filterRows);
-        statusFilter.addEventListener('change', filterRows);
-    })();
-</script>
 @endsection

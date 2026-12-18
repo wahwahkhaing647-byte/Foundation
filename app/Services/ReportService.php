@@ -15,11 +15,29 @@ class ReportService
         private readonly ProjectFundTotals $fundTotals
     ) {}
 
-    public function financial(): array
+    public function financial(array $filters): array
     {
+        $summary = $this->fundTotals->globalSummary();
+        $financialDetails = $this->reports->financialReportDetails($filters);
+        $monthlyTrend = $financialDetails['monthly_trend'];
+        $trendNetCents = $monthlyTrend->sum(fn (array $month): int =>
+            $this->fundTotals->toCents($month['income'])
+            - $this->fundTotals->toCents($month['outflow'])
+        );
+        $runningBalanceCents = $this->fundTotals->toCents($summary['fund_balance']) - $trendNetCents;
+        $financialDetails['monthly_trend'] = $monthlyTrend
+            ->map(function (array $month) use (&$runningBalanceCents): array {
+                $runningBalanceCents += $this->fundTotals->toCents($month['income'])
+                    - $this->fundTotals->toCents($month['outflow']);
+
+                return [...$month, 'balance' => $this->fundTotals->fromCents($runningBalanceCents)];
+            });
+
         return [
-            'summary' => $this->fundTotals->globalSummary(),
+            'summary' => $summary,
             'hasFinancialRecords' => $this->reports->hasFinancialRecords(),
+            'filters' => $filters,
+            'financialDetails' => $financialDetails,
         ];
     }
 
@@ -67,41 +85,44 @@ class ReportService
         $paymentCounts = $this->reports->approvedApplicationPaymentCounts($filters);
         $amounts = $this->fundTotals->assistanceSummary($filters);
         $totalApplications = (int) $statusCounts->sum('application_count');
-        $largestStatusCount = (int) $statusCounts->max(
-            static fn (object $status): int => (int) $status->application_count
-        );
 
         $statuses = $statusCounts
-            ->map(function (object $status) use ($largestStatusCount): array {
+            ->map(function (object $status) use ($totalApplications, $amounts): array {
                 $count = (int) $status->application_count;
 
                 return [
                     'key' => $status->key,
                     'label' => $status->label ?: $status->value ?: str($status->key)->headline()->toString(),
                     'application_count' => $count,
-                    'bar_percent' => $largestStatusCount > 0
-                        ? round($count / $largestStatusCount * 100, 1)
+                    'bar_percent' => $totalApplications > 0
+                        ? round($count / $totalApplications * 100, 1)
+                        : 0,
+                    'approved_amount' => $status->key === 'approved'
+                        ? $amounts['approved_assistance']
                         : 0,
                 ];
             })
             ->values();
 
         $projects = $this->reports->assistanceApplicationsByProject($filters);
-        $largestProjectCount = (int) $projects->max(
-            static fn (object $project): int => (int) $project->application_count
-        );
         $projectStats = $projects
-            ->map(static function (object $project) use ($largestProjectCount): array {
+            ->map(static function (object $project): array {
                 $applicationCount = (int) $project->application_count;
+                $approvedAmount = (float) $project->approved_amount;
+                $paidAmount = (float) $project->paid_amount;
 
                 return [
                     'name' => $project->name,
                     'application_count' => $applicationCount,
                     'beneficiary_count' => (int) $project->beneficiary_count,
                     'approved_count' => (int) $project->approved_count,
+                    'pending_count' => (int) $project->pending_count,
+                    'rejected_count' => (int) $project->rejected_count,
                     'paid_count' => (int) $project->paid_count,
-                    'bar_percent' => $largestProjectCount > 0
-                        ? round($applicationCount / $largestProjectCount * 100, 1)
+                    'approved_amount' => $approvedAmount,
+                    'paid_amount' => $paidAmount,
+                    'disbursement_percent' => $approvedAmount > 0
+                        ? round(min(100, $paidAmount / $approvedAmount * 100), 1)
                         : 0,
                 ];
             })
@@ -119,6 +140,12 @@ class ReportService
                 'unique_beneficiaries' => $this->reports->uniqueAssistanceBeneficiaryCount($filters),
                 'paid_approved_applications' => $paymentCounts['paid_count'],
                 'unpaid_approved_applications' => $paymentCounts['unpaid_count'],
+                'paid_disbursement_percent' => (float) $amounts['approved_assistance'] > 0
+                    ? round(min(
+                        100,
+                        (float) $amounts['paid_assistance'] / (float) $amounts['approved_assistance'] * 100
+                    ), 1)
+                    : 0,
             ],
             'statuses' => $statuses,
             'projects' => $projectStats,
@@ -187,6 +214,7 @@ class ReportService
             'summary' => [
                 'total_projects' => $projectSummary['total_projects'],
                 'active_projects' => $projectSummary['active_projects'],
+                'pending_projects' => $projectSummary['pending_projects'],
                 'completed_projects' => $projectSummary['completed_projects'],
                 'donations_received' => $this->fundTotals->fromCents($totalDonationCents),
                 'assistance_applications' => $projectSummary['assistance_applications'],

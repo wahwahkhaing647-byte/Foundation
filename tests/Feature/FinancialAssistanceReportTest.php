@@ -64,14 +64,27 @@ class FinancialAssistanceReportTest extends TestCase
                     && $education['beneficiary_count'] === 1
                     && $education['approved_count'] === 2
                     && $education['paid_count'] === 1
+                    && $education['pending_count'] === 0
+                    && $education['rejected_count'] === 0
+                    && (float) $education['approved_amount'] === 1500.0
+                    && (float) $education['paid_amount'] === 1000.0
                     && $health['application_count'] === 2
                     && $health['beneficiary_count'] === 2
-                    && $health['approved_count'] === 0;
+                    && $health['approved_count'] === 0
+                    && $health['pending_count'] === 1
+                    && $health['rejected_count'] === 1
+                    && (float) $health['approved_amount'] === 0.0
+                    && (float) $health['paid_amount'] === 0.0;
             })
             ->assertSee('Financial Assistance Report')
+            ->assertSee('Export CSV')
+            ->assertSee('Last 30 Days')
+            ->assertSee('Year to Date')
+            ->assertSee('Applications by Project')
+            ->assertSee('Disbursement Progress')
             ->assertSee('MMK 1,500')
             ->assertSee('MMK 1,000')
-            ->assertDontSee('MMK 1,000.00')
+            ->assertSee('MMK 1,000.00')
             ->assertDontSee('private-beneficiary@example.test')
             ->assertDontSee('+1 555 0199')
             ->assertDontSee('PRIVATE-REVIEW-NOTE');
@@ -97,6 +110,16 @@ class FinancialAssistanceReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.assistance.pdf', ['roleSlug' => 'assistance-admin']))
             ->assertOk();
+
+        $this->app->forgetInstance(ReportExportService::class);
+        $csvResponse = $this->get(route('role.reports.assistance.csv', [
+            'roleSlug' => 'assistance-admin',
+        ]))->assertOk();
+        $csv = $csvResponse->streamedContent();
+        $this->assertStringContainsString('Financial Assistance Report', $csv);
+        $this->assertStringContainsString('Applications by Project', $csv);
+        $this->assertStringContainsString('Education support', $csv);
+        $this->assertStringContainsString('1000.00', $csv);
     }
 
     public function test_date_filter_uses_application_created_at_and_keeps_paid_rule_based_on_disbursed_at(): void
@@ -221,6 +244,8 @@ class FinancialAssistanceReportTest extends TestCase
                 ->get(route('role.reports.assistance', ['roleSlug' => $roleName]))
                 ->assertForbidden();
             $this->get(route('role.reports.assistance.pdf', ['roleSlug' => $roleName]))
+                ->assertForbidden();
+            $this->get(route('role.reports.assistance.csv', ['roleSlug' => $roleName]))
                 ->assertForbidden();
         }
     }

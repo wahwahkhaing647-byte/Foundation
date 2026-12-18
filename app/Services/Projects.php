@@ -4,6 +4,7 @@ namespace App\Services;
 use App\Contracts\ProjectInterface;
 use App\Models\Project;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -17,7 +18,8 @@ class Projects extends Common
         private readonly ProjectInterface $projectRepository,
         private readonly CurrencyService $currency,
         private readonly Categories $categories,
-        private readonly ActivityLogService $activityLogs
+        private readonly ActivityLogService $activityLogs,
+        private readonly ProjectFundTotals $fundTotals
     ) {
         parent::__construct($projectRepository);
     }
@@ -167,14 +169,48 @@ class Projects extends Common
             ];
         }
 
+        $categories = $this->projectRepository->categoriesForFilter();
+        $statuses = $this->projectRepository->statusesForFilter();
+        $statusIds = $statuses->pluck('id', 'key');
+        $activeProjects = Project::query()
+            ->whereHas('status', static fn (Builder $status): Builder => $status
+                ->where('key', 'active')
+                ->whereHas('category', static fn (Builder $category): Builder => $category
+                    ->where('key', 'project-status')))
+            ->count();
+        $pendingProjects = Project::query()
+            ->whereHas('status', static fn (Builder $status): Builder => $status
+                ->where('key', 'pending')
+                ->whereHas('category', static fn (Builder $category): Builder => $category
+                    ->where('key', 'project-status')))
+            ->count();
+        $projectCount = Project::query()->count();
+        $canViewFunds = request()->user()?->can('view funds')
+            || request()->user()?->can('review assistance applications');
+        $financialSummary = $canViewFunds ? $this->fundTotals->globalSummary() : null;
+
         return [
-            'categories' => $this->projectRepository->categoriesForFilter(),
-            'statuses' => $this->projectRepository->statusesForFilter(),
+            'categories' => $categories,
+            'statuses' => $statuses,
             'filters' => [
                 'search' => request()->query('search'),
                 'category_id' => request()->query('category_id'),
                 'status_id' => request()->query('status_id'),
             ],
+            'projectStatusIds' => [
+                'active' => $statusIds->get('active'),
+                'pending' => $statusIds->get('pending'),
+            ],
+            'projectStats' => [
+                'total' => $projectCount,
+                'active' => $activeProjects,
+                'pending' => $pendingProjects,
+                'category_count' => $categories->count(),
+                'target_funds' => (float) Project::query()->sum('target_fund_amount'),
+                'paid_assistance' => $financialSummary['paid_assistance'] ?? null,
+                'income' => $financialSummary['income'] ?? null,
+            ],
+            'canViewFunds' => (bool) $canViewFunds,
         ];
     }
 
