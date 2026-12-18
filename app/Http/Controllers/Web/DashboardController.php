@@ -1,7 +1,6 @@
 <?php
 namespace App\Http\Controllers\Web;
 
-use App\Models\User;
 use App\Services\DashboardReportService;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Contracts\View\View;
@@ -27,7 +26,7 @@ class DashboardController
         }
 
         return view('dashboard', [
-             ...$this->reportService->for($user),
+             ...$this->reportService->for($user, $activeRole),
             'activeRole' => $activeRole,
         ]);
     }

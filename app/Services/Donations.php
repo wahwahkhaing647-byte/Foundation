@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class Donations extends Common
@@ -31,6 +32,83 @@ class Donations extends Common
     public function search(array $filters): LengthAwarePaginator
     {
         return $this->donations->search($filters);
+    }
+
+    public function allByRole(?string $role = null): LengthAwarePaginator
+    {
+        return $this->donations->search(request()->query());
+    }
+
+    public function getIndexData(): array
+    {
+        $filters = request()->query();
+
+        return [
+            'summary' => $this->donations->indexSummary(),
+            'paymentMethods' => DonationPayment::METHODS,
+            'filters' => [
+                'search' => is_string($filters['search'] ?? null) ? $filters['search'] : '',
+                'method' => is_string($filters['method'] ?? null)
+                    && array_key_exists($filters['method'], DonationPayment::METHODS)
+                        ? $filters['method']
+                        : '',
+                'status' => in_array($filters['status'] ?? null, ['received', 'pending', 'failed'], true)
+                    ? $filters['status']
+                    : '',
+            ],
+        ];
+    }
+
+    public function exportCsv(array $filters): StreamedResponse
+    {
+        $query = $this->donations->exportQuery($filters);
+        $safeCsvText = static fn (?string $value): string => $value !== null
+            && preg_match('/^[=+\-@]/', $value) === 1
+                ? "'".$value
+                : ($value ?? '');
+
+        return response()->streamDownload(static function () use ($query, $safeCsvText): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new RuntimeException('Unable to open the CSV output stream.');
+            }
+
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, [
+                'Donation Code',
+                'Donor',
+                'Email',
+                'Project',
+                'Amount',
+                'Payment Method',
+                'Payment Status',
+                'Donation Status',
+                'Date',
+                'Transaction Reference',
+            ]);
+
+            $query->chunkById(500, static function ($donations) use ($output, $safeCsvText): void {
+                foreach ($donations as $donation) {
+                    fputcsv($output, [
+                        $safeCsvText($donation->donation_code),
+                        $safeCsvText($donation->user?->name),
+                        $safeCsvText($donation->user?->email),
+                        $safeCsvText($donation->project?->name),
+                        $donation->amount,
+                        $safeCsvText($donation->latestPayment?->method_label),
+                        $safeCsvText($donation->latestPayment?->status_label),
+                        $safeCsvText($donation->status?->label ?? $donation->status?->value),
+                        $donation->donated_at?->format('Y-m-d H:i:s') ?? '',
+                        $safeCsvText($donation->latestPayment?->transaction_reference),
+                    ]);
+                }
+            });
+
+            fclose($output);
+        }, 'donations-'.now()->format('Ymd-His').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function forUser(User $user): LengthAwarePaginator

@@ -105,7 +105,16 @@
                         </div>
                     @endif
 
-                   
+                    @if ($workspaceLayout && ($activeRole?->name ?? null) === 'super-admin' && \Illuminate\Support\Facades\Route::has('notifications.index'))
+                        @php($hasUnreadNotifications = $layoutUser?->unreadNotifications()->exists() ?? false)
+                        <a href="{{ route('notifications.index') }}" aria-label="Notifications"
+                            class="icon-button relative" title="Notifications">
+                            <x-icon name="bell" class="h-5 w-5" />
+                            @if ($hasUnreadNotifications)
+                                <span class="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+                            @endif
+                        </a>
+                    @endif
 
                     <button type="button" class="icon-button" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
                         @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"

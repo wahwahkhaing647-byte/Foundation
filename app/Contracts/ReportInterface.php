@@ -12,6 +12,16 @@ interface ReportInterface
     /**
      * @param array{from_date?: string, to_date?: string} $filters
      * @return array{
+     *     monthly_trend: Collection<int, array{label: string, income: float, outflow: float}>,
+     *     outflow_by_category: Collection<int, array{name: string, amount: float, percent: float}>,
+     *     recent_transactions: Collection<int, array{date: \Illuminate\Support\Carbon, project: string, type: string, amount: float, method: string, status: string, direction: string}>
+     * }
+     */
+    public function financialReportDetails(array $filters): array;
+
+    /**
+     * @param array{from_date?: string, to_date?: string} $filters
+     * @return array{
      *     total_donations: int,
      *     total_donation_amount: int|float|string,
      *     verified_donations: int,
@@ -68,7 +78,11 @@ interface ReportInterface
      *     application_count: int,
      *     beneficiary_count: int,
      *     approved_count: int,
-     *     paid_count: int
+     *     pending_count: int,
+     *     rejected_count: int,
+     *     paid_count: int,
+     *     approved_amount: int|float|string,
+     *     paid_amount: int|float|string
      * }>
      */
     public function assistanceApplicationsByProject(array $filters): Collection;

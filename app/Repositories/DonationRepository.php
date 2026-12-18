@@ -17,6 +17,41 @@ class DonationRepository extends BaseRepository implements DonationInterface
 
     public function search(array $filters): LengthAwarePaginator
     {
+        return $this->filteredQuery($filters)
+            ->latest('donated_at')
+            ->paginate(config('pagination.default'))
+            ->withQueryString();
+    }
+
+    public function exportQuery(array $filters): Builder
+    {
+        return $this->filteredQuery($filters)->latest('donated_at');
+    }
+
+    public function indexSummary(): array
+    {
+        $summary = $this->model->newQuery()
+            ->leftJoin('master_data_items as donation_status', 'donations.status_id', '=', 'donation_status.id')
+            ->selectRaw('COUNT(donations.id) as total_donations')
+            ->selectRaw("SUM(CASE WHEN donation_status.key = 'received' THEN 1 ELSE 0 END) as received_donations")
+            ->selectRaw("SUM(CASE WHEN donation_status.key = 'pending' THEN 1 ELSE 0 END) as pending_donations")
+            ->selectRaw("SUM(CASE WHEN donation_status.key IN ('rejected', 'failed') THEN 1 ELSE 0 END) as failed_donations")
+            ->selectRaw("COALESCE(SUM(CASE WHEN donation_status.key = 'received' THEN donations.amount ELSE 0 END), 0) as funds_received")
+            ->selectRaw('COALESCE(AVG(donations.amount), 0) as average_donation')
+            ->first();
+
+        return [
+            'total_donations' => (int) $summary->total_donations,
+            'received_donations' => (int) $summary->received_donations,
+            'pending_donations' => (int) $summary->pending_donations,
+            'failed_donations' => (int) $summary->failed_donations,
+            'funds_received' => (float) $summary->funds_received,
+            'average_donation' => (float) $summary->average_donation,
+        ];
+    }
+
+    private function filteredQuery(array $filters): Builder
+    {
         $query = $this->model->newQuery()->with([
             'user',
             'project',
@@ -24,24 +59,57 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'latestPayment.status',
         ]);
 
-        if (filled($filters['search'] ?? null)) {
+        if (is_string($filters['search'] ?? null) && filled($filters['search'])) {
             $search = trim($filters['search']);
-            $query->where(function (Builder $query) use ($search): void {
+            $terms = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $query->where(function (Builder $query) use ($search, $terms): void {
                 $query->where('donation_code', 'like', "%{$search}%")
-                    ->orWhereHas('user', fn (Builder $user) => $user->where('email', 'like', "%{$search}%")
-                        ->orWhere('first_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%"))
-                    ->orWhereHas('project', fn (Builder $project) => $project->where('name', 'like', "%{$search}%"));
+                    ->orWhereHas('user', function (Builder $user) use ($search, $terms): void {
+                        $user->where(function (Builder $identity) use ($search, $terms): void {
+                            $identity->where('email', 'like', "%{$search}%")
+                                ->orWhere(function (Builder $name) use ($terms): void {
+                                    foreach ($terms as $term) {
+                                        $name->where(static fn (Builder $part): Builder => $part
+                                            ->where('first_name', 'like', "%{$term}%")
+                                            ->orWhere('middle_name', 'like', "%{$term}%")
+                                            ->orWhere('last_name', 'like', "%{$term}%"));
+                                    }
+                                });
+                        });
+                    })
+                    ->orWhereHas('latestPayment', static fn (Builder $payment): Builder => $payment
+                        ->where('transaction_reference', 'like', "%{$search}%"))
+                    ->orWhereHas('project', static fn (Builder $project): Builder => $project
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('project_code', 'like', "%{$search}%"));
             });
         }
 
-        foreach (['project_id', 'status_id'] as $column) {
-            if (filled($filters[$column] ?? null)) {
-                $query->where($column, $filters[$column]);
+        if (
+            is_string($filters['method'] ?? null)
+            && array_key_exists($filters['method'], \App\Models\DonationPayment::METHODS)
+        ) {
+            $query->whereHas('latestPayment', static fn (Builder $payment): Builder => $payment
+                ->where('method', $filters['method']));
+        }
+
+        if (is_string($filters['status'] ?? null) && filled($filters['status'])) {
+            $status = $filters['status'];
+            $statusKeys = match ($status) {
+                'received', 'pending' => [$status],
+                'failed' => ['rejected', 'failed'],
+                default => [],
+            };
+
+            if ($statusKeys !== []) {
+                $query->whereHas('status', static fn (Builder $donationStatus): Builder => $donationStatus
+                    ->whereIn('key', $statusKeys)
+                    ->whereHas('category', static fn (Builder $category): Builder => $category
+                        ->where('key', 'payment-status')));
             }
         }
 
-        return $query->latest()->paginate(config('pagination.default'))->withQueryString();
+        return $query;
     }
 
     public function forUser(int $userId): LengthAwarePaginator

@@ -85,11 +85,86 @@ class DonationReportTest extends TestCase
                     && $health->verified_count === 0;
             })
             ->assertSee('Total Donations')
+            ->assertSee('New Export')
+            ->assertSee('Export PDF')
+            ->assertSee('background-color: #168363; color: #fff;', false)
             ->assertSee('Pending Payments')
             ->assertSee('MMK 1,000')
             ->assertDontSee('MMK 1,000.00')
             ->assertDontSee('private-donor@example.test')
             ->assertDontSee('PRIVATE-VERIFIED-REFERENCE');
+    }
+
+    public function test_donation_index_filters_records_and_exports_formula_safe_csv(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+        $this->addCurrency();
+        $statuses = $this->statuses();
+        $project = $this->project();
+        $donor = User::factory()->create([
+            'first_name' => '=Formula',
+            'last_name' => 'Applicant',
+        ]);
+        $admin = $this->userWithRole('super-admin');
+
+        $receivedDonation = $this->donation($donor, $project, $statuses['received'], '1000.00');
+        $this->payment(
+            $receivedDonation,
+            $statuses['received'],
+            '1000.00',
+            'kpay',
+            '2026-04-10 10:00:00',
+            '2026-04-10 10:00:00',
+            'RECEIVED-REFERENCE'
+        );
+
+        $pendingDonation = $this->donation($donor, $project, $statuses['pending'], '300.00');
+        $this->payment($pendingDonation, $statuses['submitted'], '300.00', 'wavepay');
+
+        $failedDonation = $this->donation($donor, $project, $statuses['rejected'], '500.00');
+        $this->rejectedPayment($failedDonation, $statuses['rejected'], '500.00', 'cash');
+
+        $this->actingAs($admin)
+            ->get(route('role.donations.index', [
+                'roleSlug' => 'super-admin',
+                'search' => 'Formula Applicant',
+                'method' => 'kpay',
+                'status' => 'received',
+            ]))
+            ->assertOk()
+            ->assertSee('Payment Submissions')
+            ->assertSee('Total Funds Received')
+            ->assertSee('Average Donation')
+            ->assertSee('Pending Verification')
+            ->assertSee('Export Data')
+            ->assertDontSee('Record Donation')
+            ->assertSee('=Formula Applicant')
+            ->assertViewHas('donations', fn ($donations): bool =>
+                $donations->total() === 1
+                && $donations->first()->is($receivedDonation)
+            )
+            ->assertViewHas('summary', fn (array $summary): bool =>
+                $summary['total_donations'] === 3
+                && $summary['received_donations'] === 1
+                && $summary['pending_donations'] === 1
+                && $summary['failed_donations'] === 1
+                && $summary['funds_received'] === 1000.0
+                && $summary['average_donation'] === 600.0
+            );
+
+        $export = $this->get(route('role.donations.export', [
+            'roleSlug' => 'super-admin',
+            'search' => 'Formula Applicant',
+            'method' => 'kpay',
+            'status' => 'received',
+        ]))->assertOk();
+
+        $csv = $export->streamedContent();
+        $this->assertStringContainsString('Donation Code', $csv);
+        $this->assertStringContainsString('Donor', $csv);
+        $this->assertStringContainsString("'=Formula Applicant", $csv);
+        $this->assertStringContainsString('RECEIVED-REFERENCE', $csv);
+        $this->assertStringNotContainsString('wavepay', $csv);
     }
 
     public function test_donation_report_applies_dates_to_the_relevant_event_timestamps(): void

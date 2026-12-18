@@ -110,6 +110,9 @@ Route::middleware('auth')->group(function () {
                 ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                 ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                 ->name('review');
+            Route::get('/review/export', 'exportReview')
+                ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                ->name('review.export');
             Route::get('/review/{id}', 'show')
                 ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                 ->defaults('blade_view', 'admin.financial-assistance-applications.show')
@@ -204,6 +207,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->middleware('can:view reports')
             ->name('reports.financial.pdf');
 
+        Route::get('/reports/financial/export/csv', [ReportController::class, 'financialCsv'])
+            ->middleware('can:view reports')
+            ->name('reports.financial.csv');
+
         Route::get('/reports/donations', [ReportController::class, 'donations'])
             ->middleware('can:view donation reports')
             ->name('reports.donations');
@@ -220,6 +227,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->middleware('can:view assistance reports')
             ->name('reports.assistance.pdf');
 
+        Route::get('/reports/assistance/export/csv', [ReportController::class, 'assistanceCsv'])
+            ->middleware('can:view assistance reports')
+            ->name('reports.assistance.csv');
+
         Route::get('/reports/projects', [ReportController::class, 'projects'])
             ->middleware('can:view reports')
             ->name('reports.projects');
@@ -227,6 +238,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
         Route::get('/reports/projects/export/pdf', [ReportController::class, 'projectsPdf'])
             ->middleware('can:view reports')
             ->name('reports.projects.pdf');
+
+        Route::get('/reports/projects/export/csv', [ReportController::class, 'projectsCsv'])
+            ->middleware('can:view reports')
+            ->name('reports.projects.csv');
 
         // Profile
         Route::get('/profile', [ProfileController::class, 'edit'])
@@ -269,6 +284,9 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->defaults('blade_view', 'admin.categories.create')
                     ->name('create');
                 Route::post('/', 'store')->name('store');
+                Route::get('/export', 'export')
+                    ->middleware('can:viewAny,App\Models\Category')
+                    ->name('export');
                 Route::get('/{id}', 'show')
                     ->defaults('blade_view', 'admin.categories.show')
                     ->name('show');
@@ -307,6 +325,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->group(function () {
                 Route::get('/', 'index')->middleware('can:view payments')
                     ->defaults('blade_view', 'admin.donations.index')->name('index');
+                Route::get('/export', 'export')->middleware('can:view payments')->name('export');
                 Route::get('/{id}', 'show')->whereNumber('id')->middleware('can:view payments')
                     ->defaults('blade_view', 'admin.donations.show')->name('show');
                 Route::patch('/payments/{payment}/verify', 'verifyPayment')->whereNumber('payment')
@@ -386,6 +405,9 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                     ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                     ->name('review');
+                Route::get('/review/export', 'exportReview')
+                    ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                    ->name('review.export');
                 Route::get('/review/{id}', 'show')
                     ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
                     ->defaults('blade_view', 'admin.financial-assistance-applications.show')

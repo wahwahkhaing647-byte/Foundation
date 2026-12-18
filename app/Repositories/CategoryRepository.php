@@ -22,24 +22,24 @@ class CategoryRepository extends BaseRepository implements CategoryInterface
 
         $this->applyDefaultSelects($query);
 
-        if (filled($filters['search'] ?? null)) {
-            $search = trim($filters['search']);
-
-            $query->where(function (Builder $query) use ($search): void {
-                $query->where('categories.name', 'like', "%{$search}%")
-                    ->orWhere('categories.description', 'like', "%{$search}%");
-            });
-        }
-
-        if (filled($filters['status_id'] ?? null)) {
-            $query->where('categories.status_id', $filters['status_id']);
-        }
+        $this->applyFilters($query, $filters);
 
         return $query
             ->orderByDesc('categories.created_at')
             ->orderByDesc('categories.id')
             ->paginate(5)
             ->withQueryString();
+    }
+
+    public function exportQuery(array $filters): Builder
+    {
+        $query = $this->model->newQuery()
+            ->with('status')
+            ->withCount('projects');
+
+        $this->applyFilters($query, $filters);
+
+        return $query->orderBy('categories.id');
     }
 
     /**
@@ -63,5 +63,25 @@ class CategoryRepository extends BaseRepository implements CategoryInterface
             })
             ->orderBy('name')
             ->get();
+    }
+
+    private function applyFilters(Builder $query, array $filters): void
+    {
+        if (filled($filters['search'] ?? null)) {
+            $search = trim($filters['search']);
+
+            $query->where(function (Builder $query) use ($search): void {
+                $query->where('categories.name', 'like', "%{$search}%")
+                    ->orWhere('categories.description', 'like', "%{$search}%");
+
+                if (ctype_digit($search)) {
+                    $query->orWhere('categories.id', (int) $search);
+                }
+            });
+        }
+
+        if (filled($filters['status_id'] ?? null)) {
+            $query->where('categories.status_id', $filters['status_id']);
+        }
     }
 }

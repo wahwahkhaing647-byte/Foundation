@@ -1,130 +1,249 @@
-@inject('currency', 'App\Services\CurrencyService')
 @extends('layouts.app')
+@inject('currency', 'App\Services\CurrencyService')
 
 @section('title', 'Donations')
-@section('description', 'Review payment submissions and record a decision.')
+@section('description', 'Review payment submissions, verified donation records, and project contributions.')
 @section('content')
 <x-crud.error-summary />
 
-
-
 @if (session('status'))
-<div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
-    {{ session('status') }}
-</div>
+    <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+        {{ session('status') }}
+    </div>
 @endif
 
-<section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]"
-    aria-labelledby="donations-heading">
-    <div
-        class="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-            <h2 id="donations-heading" class="text-base font-semibold text-slate-900">Donation submissions</h2>
-            <p class="mt-1 text-sm text-slate-500">
-                {{ number_format($donations->total()) }} {{ \Illuminate\Support\Str::plural('donation record',
-                $donations->total()) }}
-            </p>
-        </div>
+@php
+    $roleParams = ['roleSlug' => request()->route('roleSlug')];
+    $activeFilters = array_filter([
+        'search' => $filters['search'],
+        'method' => $filters['method'],
+        'status' => $filters['status'],
+    ], fn ($value) => filled($value));
+    $filterUrl = fn (array $overrides = []) => route(
+        'role.donations.index',
+        $roleParams + array_filter(array_merge($activeFilters, $overrides), fn ($value) => filled($value))
+    );
+    $statusFilters = [
+        ['key' => null, 'label' => 'All submissions', 'count' => $summary['total_donations']],
+        ['key' => 'received', 'label' => 'Received', 'count' => $summary['received_donations']],
+        ['key' => 'pending', 'label' => 'Pending', 'count' => $summary['pending_donations']],
+        ['key' => 'failed', 'label' => 'Failed', 'count' => $summary['failed_donations']],
+    ];
+@endphp
 
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <form method="GET"
-                action="{{ route('role.donations.index', ['roleSlug' => request()->route('roleSlug')]) }}"
-                class="flex min-w-0 gap-2">
-                <label class="sr-only" for="donation-search">Search donations</label>
-                <input id="donation-search" type="search" name="search" value="{{ request('search') }}"
-                    class="input-control min-w-0 sm:w-64" placeholder="Search donor or project">
-                <button type="submit" class="btn-secondary shrink-0">Search</button>
-            </form>
-            <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}"
-                class="whitespace-nowrap text-sm font-medium text-emerald-700 transition hover:text-emerald-800">
+<div class="space-y-4">
+    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500">
+        <span>Donations</span>
+        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+        <span class="font-semibold text-slate-700">Payment Submissions</span>
+    </nav>
+
+    <section class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+            <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Donations</h2>
+            <p class="mt-1 text-sm text-slate-500">Review payment submissions, verified donation records, and make administrative decisions.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('role.donations.export', $roleParams + $activeFilters) }}"
+                class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                <x-icon name="download" class="h-4 w-4" />
+                Export Data
+            </a>
+            <a href="{{ route('role.dashboard', $roleParams) }}"
+                class="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
                 Back to dashboard
             </a>
         </div>
-    </div>
+    </section>
 
-    @if ($donations->isNotEmpty())
-    <div>
-        <table class="w-full table-fixed text-left">
-            <caption class="sr-only">Donation submissions and admin review statuses</caption>
-            <thead class="hidden bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 lg:table-header-group">
-                <tr>
-                    <th scope="col" class="w-[19%] px-5 py-3 sm:px-6">Donor</th>
-                    <th scope="col" class="w-[19%] px-4 py-3">Project</th>
-                    <th scope="col" class="w-[14%] px-4 py-3 text-right">Amount</th>
-                    <th scope="col" class="w-[21%] px-4 py-3">Payment</th>
-                    <th scope="col" class="w-[15%] px-4 py-3">Status</th>
-                    <th scope="col" class="w-[12%] px-5 py-3 text-right sm:px-6">Details</th>
-                </tr>
-            </thead>
-            <tbody class="block space-y-3 lg:table-row-group lg:space-y-0 lg:divide-y lg:divide-slate-100">
-                @foreach ($donations as $donation)
-                @php
-                $donationStatus = $donation->status?->key;
-                @endphp
-                <tr class="block rounded-xl border border-slate-200 p-3 transition hover:bg-emerald-50/30 lg:table-row lg:rounded-none lg:border-0 lg:p-0">
-                    <td class="block px-2 py-2 lg:table-cell lg:px-6 lg:py-4">
-                        <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 lg:hidden">Donor</span>
-                        <p class="font-medium text-slate-900">{{ $donation->user?->name ?: 'Donor unavailable' }}</p>
-                        <p class="mt-0.5 truncate text-sm text-slate-500">{{ $donation->user?->email }}</p>
-                    </td>
-                    <td class="block px-2 py-2 lg:table-cell lg:px-4 lg:py-4">
-                        <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 lg:hidden">Project</span>
-                        <p class="truncate text-sm font-medium text-slate-700" title="{{ $donation->project?->name }}">
-                            {{ $donation->project?->name ?? 'Project unavailable' }}
-                        </p>
-                        <p class="mt-0.5 truncate font-mono text-xs text-slate-500">{{ $donation->donation_code }}</p>
-                    </td>
-                    <td class="block px-2 py-2 text-sm font-semibold tabular-nums text-slate-900 lg:table-cell lg:whitespace-nowrap lg:px-4 lg:py-4 lg:text-right">
-                        <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 lg:hidden">Amount</span>
-                        {{ $currency->format($donation->amount) }}
-                    </td>
-                    <td class="block px-2 py-2 lg:table-cell lg:px-4 lg:py-4">
-                        <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 lg:hidden">Payment</span>
-                        <p class="text-sm font-medium text-slate-800">{{ $donation->latestPayment?->method_label ?? 'Not
-                            recorded' }}</p>
-                        <p class="mt-1 text-xs text-slate-500">{{ $donation->latestPayment?->status_label ?? 'Legacy
-                            donation' }}</p>
-                    </td>
-                    <td class="block px-2 py-2 lg:table-cell lg:whitespace-nowrap lg:px-4 lg:py-4">
-                        <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 lg:hidden">Status</span>
-                        <span @class([ 'inline-flex rounded-full px-3 py-1 text-xs font-semibold'
-                            , 'bg-emerald-100 text-emerald-900'=> $donationStatus === 'received',
-                            'bg-amber-100 text-amber-900' => $donationStatus === 'pending',
-                            'bg-rose-100 text-rose-900' => $donationStatus === 'rejected',
-                            'bg-slate-100 text-slate-700' => ! in_array($donationStatus, ['received', 'pending',
-                            'rejected'], true),
-                            ])>{{ $donation->status?->label ?? $donation->status?->value ?? '—' }}</span>
-                    </td>
-                    <td class="block px-2 py-2 text-right lg:table-cell lg:px-6 lg:py-4">
-                        <span class="mr-3 text-[10px] font-semibold uppercase tracking-wide text-slate-500 lg:hidden">Details</span>
-                        <a href="{{ route('role.donations.show', ['roleSlug' => request()->route('roleSlug'), 'id' => $donation->id]) }}"
-                            class="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                            @can('verify payments')
-                            {{ $donationStatus === 'pending' ? 'Review' : 'View' }}
-                            @else
-                            View
-                            @endcan
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Donation summary">
+        <article class="surface-card rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Donations</p>
+                <x-icon name="wallet" class="h-5 w-5 text-slate-500" />
+            </div>
+            <p class="mt-1.5 text-xl font-bold tracking-tight text-slate-900">{{ number_format($summary['total_donations']) }} records</p>
+            <p class="mt-1 text-xs text-slate-500">Received submissions</p>
+        </article>
+        <article class="surface-card rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Funds Received</p>
+                <x-icon name="coins" class="h-5 w-5 text-slate-500" />
+            </div>
+            <p class="mt-1.5 truncate text-xl font-bold tracking-tight text-slate-900">{{ $currency->format($summary['funds_received']) }}</p>
+            <p class="mt-1 text-xs text-slate-500">Verified across all projects</p>
+        </article>
+        <article class="surface-card rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Average Donation</p>
+                <x-icon name="coins" class="h-5 w-5 text-slate-500" />
+            </div>
+            <p class="mt-1.5 truncate text-xl font-bold tracking-tight text-slate-900">{{ $currency->format($summary['average_donation']) }}</p>
+            <p class="mt-1 text-xs text-slate-500">Average contribution per record</p>
+        </article>
+        <article class="surface-card rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pending Verification</p>
+                <x-icon name="clock-3" class="h-5 w-5 text-slate-500" />
+            </div>
+            <p class="mt-1.5 text-xl font-bold tracking-tight text-slate-900">{{ number_format($summary['pending_donations']) }} pending</p>
+            <p class="mt-1 text-xs text-slate-500">
+                {{ $summary['pending_donations'] === 0 ? 'All caught up' : 'Awaiting admin review' }}
+            </p>
+        </article>
+    </section>
+
+    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Donation submissions">
+        <form method="GET" action="{{ route('role.donations.index', $roleParams) }}" class="p-3 sm:p-4">
+            <div class="grid gap-3 lg:grid-cols-[minmax(16rem,1.3fr)_minmax(12rem,0.8fr)_minmax(12rem,0.8fr)]">
+                <label class="min-w-0">
+                    <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Search</span>
+                    <span class="relative block">
+                        <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input type="search" name="search" value="{{ $filters['search'] }}"
+                            class="input-control h-10 rounded-lg border-slate-200 pl-9 focus:border-emerald-600 focus:ring-emerald-600/20"
+                            placeholder="Search donor name, email, transaction ID, or project..." aria-label="Search donations">
+                    </span>
+                </label>
+                <label class="min-w-0">
+                    <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Payment Method</span>
+                    <select name="method" class="input-control h-10 rounded-lg border-slate-200 focus:border-emerald-600 focus:ring-emerald-600/20">
+                        <option value="">All methods</option>
+                        @foreach ($paymentMethods as $key => $label)
+                            <option value="{{ $key }}" @selected($filters['method'] === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="min-w-0">
+                    <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Status</span>
+                    <select name="status" class="input-control h-10 rounded-lg border-slate-200 focus:border-emerald-600 focus:ring-emerald-600/20">
+                        <option value="">All statuses</option>
+                        @foreach (['received' => 'Received', 'pending' => 'Pending', 'failed' => 'Failed'] as $key => $label)
+                            <option value="{{ $key }}" @selected($filters['status'] === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                <nav class="flex flex-wrap items-center gap-2" aria-label="Donation status filters">
+                    @foreach ($statusFilters as $statusFilter)
+                        <a href="{{ $filterUrl(['status' => $statusFilter['key']]) }}"
+                            @class([
+                                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition',
+                                'border-emerald-500 bg-emerald-50 text-emerald-900' => ($filters['status'] === ($statusFilter['key'] ?? '')),
+                                'border-slate-200 bg-white text-slate-700 hover:border-emerald-200 hover:bg-emerald-50/50' => $filters['status'] !== ($statusFilter['key'] ?? ''),
+                            ])>
+                            {{ $statusFilter['label'] }}
+                            <span>({{ number_format($statusFilter['count']) }})</span>
                         </a>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+                    @endforeach
+                </nav>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-slate-500">
+                        {{ number_format($donations->total()) }} donation {{ \Illuminate\Support\Str::plural('record', $donations->total()) }} total
+                    </span>
+                    <button type="submit"
+                        class="inline-flex h-9 items-center justify-center rounded-lg bg-emerald-700 px-3.5 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                        Apply filters
+                    </button>
+                    @if ($activeFilters !== [])
+                        <a href="{{ route('role.donations.index', $roleParams) }}"
+                            class="text-sm font-medium text-slate-600 transition hover:text-emerald-800">Reset</a>
+                    @endif
+                </div>
+            </div>
+        </form>
 
-    @if ($donations->hasPages())
-    <div class="border-t border-slate-100 px-5 py-4 sm:px-6">
-        {{ $donations->links('vendor.pagination.default') }}
-    </div>
-    @endif
-    @else
-    <div class="px-6 py-14 text-center">
-        <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
-            <x-icon name="heart-handshake" class="h-5 w-5" />
-        </span>
-        <h3 class="mt-3 font-semibold text-slate-900">No donations found</h3>
-        <p class="mt-1 text-sm text-slate-500">Donor payment submissions will appear here.</p>
-    </div>
-    @endif
-</section>
+        <div class="overflow-x-auto border-t border-slate-200">
+            <table class="min-w-[960px] w-full text-left text-sm">
+                <caption class="sr-only">Donations with donor, project, payment and verification details</caption>
+                <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    <tr>
+                        <th scope="col" class="px-4 py-3.5">Donor</th>
+                        <th scope="col" class="px-4 py-3.5">Project</th>
+                        <th scope="col" class="px-4 py-3.5 text-right">Amount</th>
+                        <th scope="col" class="px-4 py-3.5">Payment Method</th>
+                        <th scope="col" class="px-4 py-3.5">Status</th>
+                        <th scope="col" class="px-4 py-3.5">Date</th>
+                        <th scope="col" class="px-4 py-3.5 text-right">Details</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($donations as $donation)
+                        @php
+                            $donationStatus = $donation->status?->key;
+                            $statusLabel = in_array($donationStatus, ['rejected', 'failed'], true)
+                                ? 'Failed'
+                                : ($donation->status?->label ?? $donation->status?->value ?? 'Unknown');
+                        @endphp
+                        <tr class="transition hover:bg-emerald-50/30">
+                            <td class="whitespace-nowrap px-4 py-3">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-800">
+                                        {{ strtoupper(substr($donation->user?->name ?: 'D', 0, 2)) }}
+                                    </span>
+                                    <span class="min-w-0">
+                                        <span class="block max-w-48 truncate font-semibold text-slate-900">{{ $donation->user?->name ?: 'Donor unavailable' }}</span>
+                                        <span class="block max-w-48 truncate text-xs text-slate-500">{{ $donation->user?->email }}</span>
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <span class="block max-w-56 truncate font-semibold text-slate-900" title="{{ $donation->project?->name }}">
+                                    {{ $donation->project?->name ?? 'Project unavailable' }}
+                                </span>
+                                <span class="mt-0.5 block truncate font-mono text-[11px] text-slate-500">
+                                    {{ $donation->project?->project_code ?? $donation->donation_code }}
+                                </span>
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
+                                {{ $currency->format($donation->amount) }}
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3">
+                                <span class="font-medium text-slate-800">{{ $donation->latestPayment?->method_label ?? 'Not recorded' }}</span>
+                                <span class="mt-0.5 block text-xs text-slate-500">{{ $donation->latestPayment?->status_label ?? 'Legacy donation' }}</span>
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3">
+                                <span @class([
+                                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                                    'bg-emerald-100 text-emerald-900' => $donationStatus === 'received',
+                                    'bg-amber-100 text-amber-900' => $donationStatus === 'pending',
+                                    'bg-rose-100 text-rose-900' => in_array($donationStatus, ['rejected', 'failed'], true),
+                                    'bg-slate-100 text-slate-700' => ! in_array($donationStatus, ['received', 'pending', 'rejected', 'failed'], true),
+                                ])>
+                                    <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                                    {{ $statusLabel }}
+                                </span>
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ $donation->donated_at?->format('M d, Y') ?? '—' }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right">
+                                <a href="{{ route('role.donations.show', $roleParams + ['id' => $donation->id]) }}"
+                                    class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                                    View Details
+                                    <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
+                                </a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="px-6 py-14 text-center">
+                                <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                                    <x-icon name="coins" class="h-5 w-5" />
+                                </span>
+                                <h3 class="mt-3 font-semibold text-slate-900">No donations found</h3>
+                                <p class="mt-1 text-sm text-slate-500">Try changing your search or filters.</p>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if ($donations->hasPages())
+            <div class="border-t border-slate-100 px-5 py-4 sm:px-6">
+                {{ $donations->links('vendor.pagination.default') }}
+            </div>
+        @endif
+    </section>
+</div>
 @endsection

@@ -42,6 +42,7 @@ class FinancialReportTest extends TestCase
                 'amount' => '1000.00',
                 'method' => 'kpay',
                 'status_id' => $statuses[$attemptStatus]->getKey(),
+                'verified_at' => now(),
             ]);
         }
 
@@ -52,6 +53,13 @@ class FinancialReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.financial', ['roleSlug' => 'report-admin']))
             ->assertOk()
+            ->assertViewHas('financialDetails', static fn (array $details): bool =>
+                (float) $details['monthly_trend']->last()['income'] === 1000.0
+                && (float) $details['monthly_trend']->last()['outflow'] === 250.0
+                && (float) $details['monthly_trend']->last()['balance'] === 750.0
+                && $details['outflow_by_category']->first()['name'] === 'Education'
+                && $details['recent_transactions']->count() === 2
+            )
             ->assertSeeInOrder([
                 'Total Income',
                 'Total Outflow',
@@ -60,6 +68,14 @@ class FinancialReportTest extends TestCase
                 'Reserved Amount',
                 'Available for Approvals',
             ])
+            ->assertSee('Monthly Cash Flow &amp; Funds Trend', false)
+            ->assertSee('Outflow Breakdown by Project Category')
+            ->assertSee('Recent Financial Transactions &amp; Disbursals', false)
+            ->assertSee('Date Range:')
+            ->assertSee('Export PDF')
+            ->assertSee('Export CSV')
+            ->assertSee('Back to Dashboard')
+            ->assertSee('Education support')
             ->assertSee('MMK 1,000')
             ->assertSee('MMK 250')
             ->assertSee('MMK 750')
@@ -68,6 +84,15 @@ class FinancialReportTest extends TestCase
             ->assertSee('MMK 400')
             ->assertDontSee('No donation or assistance application records are available yet.')
             ->assertDontSee('MMK 1,000.00');
+
+        $csvResponse = $this->actingAs($admin)
+            ->get(route('role.reports.financial.csv', ['roleSlug' => 'report-admin']));
+        $csvResponse->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString(
+            'attachment;',
+            $csvResponse->headers->get('content-disposition')
+        );
 
         $exporter = \Mockery::mock(ReportExportService::class);
         $exporter->shouldReceive('financial')
@@ -146,6 +171,8 @@ class FinancialReportTest extends TestCase
             ->get(route('role.reports.financial', ['roleSlug' => 'user']))
             ->assertForbidden();
         $this->get(route('role.reports.financial.pdf', ['roleSlug' => 'user']))
+            ->assertForbidden();
+        $this->get(route('role.reports.financial.csv', ['roleSlug' => 'user']))
             ->assertForbidden();
     }
 

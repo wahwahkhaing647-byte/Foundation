@@ -31,6 +31,7 @@ class ProjectReportTest extends TestCase
         $education = $this->project('Education support', $statuses['active'], 'Education');
         $health = $this->project('Health support', $statuses['completed'], 'Health');
         $other = $this->project('Other support', $statuses['active'], 'Other');
+        $this->project('Pending support', $statuses['pending'], 'Pending');
         $donor = User::factory()->create(['email' => 'private-project-donor@example.test']);
         $paidBeneficiary = User::factory()->create();
         $unpaidBeneficiary = User::factory()->create();
@@ -51,8 +52,9 @@ class ProjectReportTest extends TestCase
             ->get(route('role.reports.projects', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_projects'] === 3
+                $summary['total_projects'] === 4
                 && $summary['active_projects'] === 2
+                && $summary['pending_projects'] === 1
                 && $summary['completed_projects'] === 1
                 && (float) $summary['donations_received'] === 1500.0
                 && $summary['assistance_applications'] === 3
@@ -62,6 +64,7 @@ class ProjectReportTest extends TestCase
                 $education = $projects->getCollection()->firstWhere('name', 'Education support');
                 $health = $projects->getCollection()->firstWhere('name', 'Health support');
                 $other = $projects->getCollection()->firstWhere('name', 'Other support');
+                $pending = $projects->getCollection()->firstWhere('name', 'Pending support');
 
                 return (float) $education['donation_received'] === 1000.0
                     && $education['assistance_applications'] === 2
@@ -71,15 +74,25 @@ class ProjectReportTest extends TestCase
                     && $health['assistance_applications'] === 1
                     && $health['approved_applications'] === 1
                     && (float) $health['approved_assistance'] === 200.0
-                    && $other['assistance_applications'] === 0;
+                    && $other['assistance_applications'] === 0
+                    && $pending['status_key'] === 'pending';
             })
             ->assertSee('Total Donations Received')
+            ->assertSee('Donation Allocation &amp; Funding Progress', false)
+            ->assertSee('1 Pending')
             ->assertSee('MMK 1,500')
             ->assertSee('MMK 500')
             ->assertDontSee('MMK 1,000.00')
             ->assertDontSee('private-project-donor@example.test')
             ->assertDontSee('PRIVATE-PROJECT-ADDRESS')
             ->assertDontSee('PRIVATE-PROJECT-REVIEW');
+
+        $csvResponse = $this->actingAs($admin)
+            ->get(route('role.reports.projects.csv', ['roleSlug' => 'super-admin']));
+        $csvResponse->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('"Project Name",Category,Status', $csvResponse->streamedContent());
+        $this->assertStringContainsString('Education support', $csvResponse->streamedContent());
     }
 
     public function test_project_category_and_status_filters_scope_summary_and_table(): void
@@ -341,6 +354,8 @@ class ProjectReportTest extends TestCase
             ->assertForbidden();
         $this->get(route('role.reports.projects.pdf', ['roleSlug' => 'user']))
             ->assertForbidden();
+        $this->get(route('role.reports.projects.csv', ['roleSlug' => 'user']))
+            ->assertForbidden();
     }
 
     private function addCurrency(): void
@@ -378,6 +393,7 @@ class ProjectReportTest extends TestCase
         ]);
         $statuses = [
             'active' => $this->item($projectCategory, 'active'),
+            'pending' => $this->item($projectCategory, 'pending'),
             'completed' => $this->item($projectCategory, 'completed'),
             'received' => $this->item($paymentCategory, 'received'),
             'assistance_pending' => $this->item($assistanceCategory, 'pending'),

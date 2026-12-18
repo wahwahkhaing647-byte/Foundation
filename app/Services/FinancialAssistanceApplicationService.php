@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class FinancialAssistanceApplicationService extends Common
@@ -42,12 +43,114 @@ class FinancialAssistanceApplicationService extends Common
             : $this->applicationRepository->getUserApplications(request()->user());
     }
 
+    public function search(array $filters): LengthAwarePaginator
+    {
+        if ($this->isReviewRoute()) {
+            return $this->applicationRepository->getReviewApplications($this->reviewFilters($filters));
+        }
+
+        return $this->applicationRepository->getUserApplications(request()->user());
+    }
+
     public function getIndexData(): array
     {
+        $isReviewRoute = $this->isReviewRoute();
+
         return [
-            'applications' => $this->allByRole(),
+            'applications' => $isReviewRoute
+                ? $this->applicationRepository->getReviewApplications($this->reviewFilters(request()->query()))
+                : $this->allByRole(),
             'currency'     => $this->currency,
+            ...($isReviewRoute ? [
+                'reviewSummary' => $this->applicationRepository->reviewApplicationsSummary(),
+                'reviewProjects' => $this->applicationRepository->projectsForReview(),
+                'filters' => $this->reviewFilters(request()->query()),
+            ] : []),
         ];
+    }
+
+    public function exportReviewCsv(array $filters): StreamedResponse
+    {
+        $query = $this->applicationRepository
+            ->reviewApplicationsExportQuery($this->reviewFilters($filters));
+        $safeCsvText = static fn (?string $value): string => $value !== null
+            && preg_match('/^[=+\-@]/', $value) === 1
+                ? "'".$value
+                : ($value ?? '');
+
+        return response()->streamDownload(static function () use ($query, $safeCsvText): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new RuntimeException('Unable to open the CSV output stream.');
+            }
+
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, [
+                'Case ID',
+                'Applicant',
+                'Email',
+                'Project',
+                'Requested Amount',
+                'Approved Amount',
+                'Status',
+                'Submitted Date',
+            ]);
+
+            $query->chunkById(500, static function ($applications) use ($output, $safeCsvText): void {
+                foreach ($applications as $application) {
+                    fputcsv($output, [
+                        $application->getKey(),
+                        $safeCsvText($application->user?->name),
+                        $safeCsvText($application->user?->email),
+                        $safeCsvText($application->project?->name),
+                        $application->requested_amount,
+                        $application->approved_amount,
+                        $safeCsvText($application->status?->label ?? $application->status?->value),
+                        $application->created_at?->format('Y-m-d') ?? '',
+                    ]);
+                }
+            });
+
+            fclose($output);
+        }, 'financial-assistance-applications-'.now()->format('Ymd-His').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * @return array{search?: string, status?: string, project_id?: int}
+     */
+    private function reviewFilters(array $filters): array
+    {
+        $reviewFilters = [];
+        $search = trim((string) ($filters['search'] ?? ''));
+        $status = (string) ($filters['status'] ?? '');
+        $projectId = filter_var($filters['project_id'] ?? null, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        if ($search !== '') {
+            $reviewFilters['search'] = mb_substr($search, 0, 100);
+        }
+
+        if (in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            $reviewFilters['status'] = $status;
+        }
+
+        if ($projectId !== false && $projectId !== null) {
+            $reviewFilters['project_id'] = $projectId;
+        }
+
+        return $reviewFilters;
+    }
+
+    private function isReviewRoute(): bool
+    {
+        return request()->routeIs(
+            'financial-assistance-applications.review',
+            'role.financial-assistance-applications.review'
+        );
     }
 
     public function getFormData(?Model $model = null): array

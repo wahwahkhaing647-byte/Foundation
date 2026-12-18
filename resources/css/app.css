@@ -695,7 +695,8 @@ html[data-theme="dark"] body {
     aside.workspace-sidebar-collapsed .workspace-sidebar-brand-copy,
     aside.workspace-sidebar-collapsed .workspace-sidebar-menu-label,
     aside.workspace-sidebar-collapsed .workspace-sidebar-profile-copy,
-    aside.workspace-sidebar-collapsed #project-management-menu {
+    aside.workspace-sidebar-collapsed #project-management-menu,
+    aside.workspace-sidebar-collapsed #reports-menu {
         display: none !important;
     }
 
@@ -711,7 +712,7 @@ html[data-theme="dark"] body {
     aside.workspace-sidebar-collapsed nav > a > span,
     aside.workspace-sidebar-collapsed nav > div > button > span > span,
     aside.workspace-sidebar-collapsed nav > div > button > svg:last-child {
-        display: none;
+        display: none !important;
     }
 
     aside.workspace-sidebar-collapsed > div:last-child {
