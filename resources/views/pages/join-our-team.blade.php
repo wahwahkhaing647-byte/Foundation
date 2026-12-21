@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-$canApplyToTeam = auth()->check() && auth()->user()->hasRole('user');
+$canApplyToTeam = auth()->check() && auth()->user()->can('create', \App\Models\RoleRequestApplication::class);
 $teamApplicationUrl = $canApplyToTeam
 ? route('role-applications.create')
 : (auth()->guest() ? route('login') : route('home'));

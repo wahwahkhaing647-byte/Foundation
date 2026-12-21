@@ -11,6 +11,7 @@ use App\Models\District;
 use App\Models\State;
 use App\Models\Township;
 use App\Support\AdminDashboardAccess;
+use App\Services\users;
 use App\Traits\HasMedia;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,8 @@ class ProfileController extends Controller
 {
     use AuthorizesRequests;
     use HasMedia;
+
+    public function __construct(private readonly users $userService) {}
 
     /**
      * Display the user's profile form.
@@ -167,9 +170,13 @@ class ProfileController extends Controller
         $user = $request->user();
         $this->authorize('delete', $user);
 
-        Auth::logout();
+        if (! $this->userService->deleteAccount($user)) {
+            return back()->withErrors([
+                'deletion' => users::FINANCIAL_HISTORY_DELETION_MESSAGE,
+            ], 'userDeletion');
+        }
 
-        $user->delete();
+        Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

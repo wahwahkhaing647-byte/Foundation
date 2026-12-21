@@ -2,7 +2,7 @@
 @inject('currency', 'App\Services\CurrencyService')
 
 @section('title', 'Financial Assistance Applications')
-@section('description', 'Review, approve, and manage grant requests and funding disbursement applications.')
+@section('description', 'Review beneficiary requests and decide whether assistance is approved or rejected.')
 
 @section('content')
 @php
@@ -39,7 +39,7 @@
     <section class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
             <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Financial Assistance Applications</h2>
-            <p class="mt-1 text-sm text-slate-500">Review, approve, and manage grant requests and funding disbursement applications.</p>
+            <p class="mt-1 text-sm text-slate-500">Review beneficiary requests and decide whether assistance is approved or rejected.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             @if (\Illuminate\Support\Facades\Route::has('public.projects.index'))
@@ -149,7 +149,7 @@
 
     <section class="surface-card overflow-hidden rounded-2xl border border-slate-200/80 shadow-sm" aria-label="Financial assistance applications">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 sm:px-6">
-            <h3 class="text-sm font-semibold text-slate-900">All applications</h3>
+            <h3 class="text-sm font-semibold text-slate-900">Application review queue</h3>
             <span class="text-xs text-slate-500">Showing {{ number_format($applications->count()) }} {{ \Illuminate\Support\Str::plural('application', $applications->count()) }}</span>
         </div>
         <div class="overflow-x-auto">

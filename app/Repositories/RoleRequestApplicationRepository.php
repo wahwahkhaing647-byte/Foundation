@@ -58,13 +58,8 @@ class RoleRequestApplicationRepository extends BaseRepository implements RoleReq
 
     public function requestedRoleId(string $name): ?int
     {
-        $id = Role::query()
-            ->where('guard_name', 'web')
+        $id = $this->requestableRolesQuery()
             ->where('name', $name)
-            ->whereIn(
-                'name',
-                config('foundation.roles.approval_required', [])
-            )
             ->value('id');
 
         return $id === null ? null : (int) $id;
@@ -72,14 +67,16 @@ class RoleRequestApplicationRepository extends BaseRepository implements RoleReq
 
     public function getRequestableRoles(): Collection
     {
-        return Role::query()
-            ->where('guard_name', 'web')
-            ->whereIn(
-                'name',
-                config('foundation.roles.approval_required', [])
-            )
+        return $this->requestableRolesQuery()
             ->orderBy('name')
             ->get(['id', 'name']);
+    }
+
+    private function requestableRolesQuery(): Builder
+    {
+        return Role::query()
+            ->where('guard_name', 'web')
+            ->whereIn('name', config('foundation.roles.approval_required', []));
     }
 
     public function createDetail(

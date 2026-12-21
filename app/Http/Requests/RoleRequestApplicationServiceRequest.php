@@ -41,6 +41,7 @@ class RoleRequestApplicationServiceRequest extends FormRequest
                 'required',
                 'string',
                 'max:100',
+                Rule::in(config('foundation.roles.approval_required', [])),
                 Rule::exists('roles', 'name')->where('guard_name', 'web'),
             ],
             'request_reason' => ['required', 'string', 'min:10', 'max:2000'],

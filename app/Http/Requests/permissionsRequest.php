@@ -9,6 +9,14 @@ use Illuminate\Validation\Validator;
 
 class permissionsRequest extends FormRequest
 {
+    private const ADMINISTRATIVE_PERMISSION_NAMES = [
+        'manage users',
+        'manage roles',
+        'manage permissions',
+        'manage system permissions',
+        'manage master data',
+    ];
+
     public function authorize(): bool
     {
         return $this->user()?->can('manage permissions') ?? false;
@@ -32,12 +40,19 @@ class permissionsRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             $permission = $this->route('permission');
-            $oldNameIsSystemCapability = is_object($permission)
-                && $permission->name === 'manage system permissions';
-            $newNameIsSystemCapability = trim((string) $this->input('name'))
-                === 'manage system permissions';
+            $oldNameIsAdministrativeCapability = is_object($permission)
+                && in_array(
+                    $permission->name,
+                    self::ADMINISTRATIVE_PERMISSION_NAMES,
+                    true
+                );
+            $newNameIsAdministrativeCapability = in_array(
+                trim((string) $this->input('name')),
+                self::ADMINISTRATIVE_PERMISSION_NAMES,
+                true
+            );
 
-            if (($oldNameIsSystemCapability || $newNameIsSystemCapability)
+            if (($oldNameIsAdministrativeCapability || $newNameIsAdministrativeCapability)
                 && ! AdminDashboardAccess::isSuperAdmin($this->user())) {
                 $validator->errors()->add(
                     'name',

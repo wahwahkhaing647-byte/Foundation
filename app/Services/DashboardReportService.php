@@ -3,22 +3,39 @@
 namespace App\Services;
 
 use App\Models\Category;
-use App\Models\Donation;
-use App\Models\DonationPayment;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Contracts\DonationPaymentInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Collection;
 
 class DashboardReportService
 {
+    private const STAFF_PERMISSIONS = [
+        'manage users',
+        'manage roles',
+        'manage permissions',
+        'manage system permissions',
+        'review role applications',
+        'review assistance applications',
+        'view funds',
+        'verify payments',
+        'manage disbursements',
+        'view contact messages',
+        'view activity logs',
+    ];
+
     public function __construct(
         private RoleRequestApplicationService $roleApplicationService,
-        private ProjectFundTotals $fundTotals
+        private ProjectFundTotals $fundTotals,
+        private DonationPaymentInterface $payments,
+        private ActivityLogService $activityLogService,
+        private ContactMessages $contactMessages
     ) {}
 
     /**
@@ -32,8 +49,9 @@ class DashboardReportService
         $canManageRoles = $user->can('manage roles');
         $canManagePermissions = $user->can('manage permissions');
         $canReviewRoleApplications = $user->can('review role applications');
-        $canViewFundSummary = $user->can('view funds')
-            || $user->can('review assistance applications');
+        $canViewFundSummary = $user->can('view funds');
+        $canViewContactMessages = $user->can('view contact messages');
+        $canViewActivityLogs = $user->can('view activity logs');
         $canViewCategories = $user->can('viewAny', Category::class);
         $canViewProjects = $user->can('viewAny', Project::class);
         $pendingApplications = collect();
@@ -45,9 +63,6 @@ class DashboardReportService
             $pendingApplications = collect($applicationPage->items());
         }
 
-        $financialSummary = $canViewFundSummary
-            ? $this->fundTotals->globalSummary()
-            : null;
         $summaryCards = [];
 
         if ($canViewCategories) {
@@ -136,29 +151,40 @@ class DashboardReportService
             ];
         }
 
+        $fundManagerDashboard = $activeRole?->name === 'fund-manager'
+            ? $this->fundManagerDashboard(
+                $user,
+                $canViewProjects,
+                $canViewCategories
+            )
+            : null;
+        $staffPermissions = self::STAFF_PERMISSIONS;
+
         return [
             'canManageUsers' => $canManageUsers,
             'canManageRoles' => $canManageRoles,
             'canManagePermissions' => $canManagePermissions,
             'canReviewRoleApplications' => $canReviewRoleApplications,
-            'financialSummary' => $financialSummary,
-            'superAdminFinancialTrend' => $activeRole?->name === 'super-admin' && $financialSummary !== null
-                ? $this->superAdminFinancialTrend()
-                : [],
-            'fundManagerDashboard' => $activeRole?->name === 'fund-manager'
-                ? $this->fundManagerDashboard(
-                    $user,
-                    $canViewProjects,
-                    $canViewCategories,
-                    $financialSummary
-                )
-                : null,
+            'canViewProjects' => $canViewProjects,
+            'canViewFunds' => $canViewFundSummary,
+            'canViewContactMessages' => $canViewContactMessages,
+            'canViewActivityLogs' => $canViewActivityLogs,
+            'fundManagerDashboard' => $fundManagerDashboard,
             'summaryCards' => $summaryCards,
             'pendingApplications' => $pendingApplications,
             'pendingApplicationCount' => $pendingApplicationCount,
+            'contactMessagesAwaitingReview' => $canViewContactMessages
+                ? $this->contactMessages->awaitingReviewCount()
+                : null,
+            'recentAdministrativeActivities' => $canViewActivityLogs
+                ? $this->activityLogService->paginate(['per_page' => 10])->getCollection()->take(5)->values()
+                : collect(),
             'roleOverview' => $canManageRoles
                 ? Role::query()
                     ->where('guard_name', 'web')
+                    ->whereHas('permissions', static fn (Builder $permissions): Builder => $permissions
+                        ->where('permissions.guard_name', 'web')
+                        ->whereIn('permissions.name', $staffPermissions))
                     ->withCount('users')
                     ->orderByDesc('users_count')
                     ->orderBy('name')
@@ -178,23 +204,32 @@ class DashboardReportService
     }
 
     /**
-     * @return array<int, array{label: string, income: float, outflow: float, project_count: int}>
+     * @return array<string, mixed>
      */
-    private function superAdminFinancialTrend(): array
+    public function fundOverviewFor(User $user): array
+    {
+        Gate::forUser($user)->authorize('view funds');
+
+        $canViewProjects = Gate::forUser($user)->allows('viewAny', Project::class);
+
+        return [
+            'financialSummary' => $this->fundTotals->globalSummary(),
+            'financialTrend' => $this->financialTrend(),
+            'fundOverviewProjects' => $canViewProjects ? $this->projectFundOverview() : [],
+            'canViewProjects' => $canViewProjects,
+        ];
+    }
+
+    /**
+     * @return array<int, array{label: string, income: float, outflow: float}>
+     */
+    private function financialTrend(): array
     {
         $trendStart = now()->startOfMonth()->subMonths(3);
         $trendEnd = now();
-        $receivedPaymentConstraint = static fn (Builder $payment): Builder => $payment
-            ->whereHas('status', static fn (Builder $status): Builder => $status
-                ->where('key', 'received')
-                ->whereHas('category', static fn (Builder $category): Builder => $category
-                    ->where('key', 'payment-status')));
-        $incomeByMonth = Donation::query()
-            ->where('donated_at', '>=', $trendStart)
-            ->where('donated_at', '<=', $trendEnd)
-            ->whereHas('payments', $receivedPaymentConstraint)
-            ->get(['amount', 'donated_at'])
-            ->groupBy(static fn (Donation $donation): string => $donation->donated_at?->format('Y-m') ?? 'unknown')
+        $incomeByMonth = $this->payments->verifiedDonationsBetween($trendStart, $trendEnd)
+            ->get(['donations.id', 'donations.amount'])
+            ->groupBy(static fn ($donation): string => $donation->payments->first()?->verified_at?->format('Y-m') ?? 'unknown')
             ->map(static fn (Collection $donations): float => (float) $donations->sum('amount'));
         $outflowByMonth = FinancialAssistanceApplication::query()
             ->whereNotNull('disbursed_at')
@@ -209,44 +244,30 @@ class DashboardReportService
             ->map(static fn (Collection $applications): float => (float) $applications->sum('approved_amount'));
 
         return collect(range(0, 3))
-            ->map(static function (int $monthOffset) use ($trendStart, $trendEnd, $incomeByMonth, $outflowByMonth): array {
+            ->map(static function (int $monthOffset) use ($trendStart, $incomeByMonth, $outflowByMonth): array {
                 $month = $trendStart->copy()->addMonths($monthOffset);
-                $periodEnd = $month->isSameMonth($trendEnd)
-                    ? $trendEnd
-                    : $month->copy()->endOfMonth();
 
                 return [
                     'label' => $month->format('M'),
                     'income' => (float) $incomeByMonth->get($month->format('Y-m'), 0),
                     'outflow' => (float) $outflowByMonth->get($month->format('Y-m'), 0),
-                    'project_count' => Project::query()
-                        ->where('created_at', '<=', $periodEnd)
-                        ->count(),
                 ];
             })
             ->all();
     }
 
     /**
-     * @param array<string, int|float|string>|null $financialSummary
      * @return array<string, mixed>
      */
     private function fundManagerDashboard(
         User $user,
         bool $canViewProjects,
-        bool $canViewCategories,
-        ?array $financialSummary
+        bool $canViewCategories
     ): array {
         $canViewDonationActivity = $user->can('view payments')
             || $user->can('view donation reports');
         $canViewAssistanceActivity = $user->can('review assistance applications')
             || $user->can('view assistance reports');
-        $receivedStatusConstraint = static fn (Builder $status): Builder => $status
-            ->where('key', 'received')
-            ->whereHas('category', static fn (Builder $category): Builder => $category
-                ->where('key', 'payment-status'));
-        $receivedPaymentConstraint = static fn (Builder $payment): Builder => $payment
-            ->whereHas('status', $receivedStatusConstraint);
         $applicationStatusConstraint = static fn (Builder $status): Builder => $status
             ->whereHas('category', static fn (Builder $category): Builder => $category
                 ->where('key', 'financial-assistance-application-status'));
@@ -259,8 +280,11 @@ class DashboardReportService
         }
 
         if ($canViewDonationActivity) {
+            $verifiedDonationIds = $this->payments
+                ->verifiedDonationsBetween(null, null)
+                ->select('donations.id');
             $projectCounts['donations as verified_donations_count'] = static fn (Builder $donations): Builder => $donations
-                ->whereHas('payments', $receivedPaymentConstraint);
+                ->whereIn('donations.id', $verifiedDonationIds);
         }
 
         $projects = $canViewProjects
@@ -276,9 +300,7 @@ class DashboardReportService
         $activityCounts = $this->dashboardActivityCounts(
             $canViewCategories,
             $canViewAssistanceActivity,
-            $canViewDonationActivity,
-            $applicationStatusConstraint,
-            $receivedStatusConstraint
+            $applicationStatusConstraint
         );
         $quickStats = $this->quickStats(
             $canViewProjects,
@@ -290,24 +312,15 @@ class DashboardReportService
             $activityCounts['pending_approval_count']
         );
 
-        $projectFunds = $financialSummary !== null
-            ? $this->fundTotals->financialSummariesByProjectIds($projects->pluck('id')->all())
-            : collect();
         $projectInitiatives = $this->projectInitiatives(
             $projects,
-            $projectFunds,
             $canViewDonationActivity,
-            $canViewAssistanceActivity,
-            $financialSummary
+            $canViewAssistanceActivity
         );
-        $donationTrend = $this->donationTrend($financialSummary, $receivedPaymentConstraint);
-        $income = (float) data_get($financialSummary, 'income', 0);
-        $paidAssistance = (float) data_get($financialSummary, 'paid_assistance', 0);
 
         return [
             'can_view_projects' => $canViewProjects,
             'can_view_categories' => $canViewCategories,
-            'can_view_funds' => $financialSummary !== null,
             'can_view_donations' => $canViewDonationActivity,
             'can_view_assistance' => $canViewAssistanceActivity,
             'total_projects' => $totalProjects,
@@ -315,31 +328,20 @@ class DashboardReportService
             'pending_projects' => $projectOverview['pending_projects'],
             'new_projects_this_month' => $projectOverview['new_projects_this_month'],
             'active_percent' => $projectOverview['active_percent'],
-            'total_donations' => $financialSummary['income'] ?? null,
-            'verified_payment_count' => $activityCounts['verified_payment_count'],
-            'assistance_approved' => $financialSummary['approved_assistance'] ?? null,
-            'disbursed_percent' => $income > 0
-                ? (int) round($paidAssistance / $income * 100)
-                : 0,
-            'financial_summary' => $financialSummary,
             'project_statuses' => $projectOverview['project_statuses'],
             'project_status_gradient' => $projectOverview['project_status_gradient'],
             'quick_stats' => $quickStats,
             'project_initiatives' => $projectInitiatives,
-            'donation_trend' => $donationTrend['donation_trend'],
-            'donation_trend_points' => $donationTrend['donation_trend_points'],
         ];
     }
 
     /**
-     * @return array{category_count: int|null, application_count: int|null, pending_approval_count: int|null, verified_payment_count: int|null}
+     * @return array{category_count: int|null, application_count: int|null, pending_approval_count: int|null}
      */
     private function dashboardActivityCounts(
         bool $canViewCategories,
         bool $canViewAssistanceActivity,
-        bool $canViewDonationActivity,
-        \Closure $applicationStatusConstraint,
-        \Closure $receivedStatusConstraint
+        \Closure $applicationStatusConstraint
     ): array {
         return [
             'category_count' => $canViewCategories
@@ -356,11 +358,6 @@ class DashboardReportService
                         ->where('key', 'pending')
                         ->whereHas('category', static fn (Builder $category): Builder => $category
                             ->where('key', 'financial-assistance-application-status')))
-                    ->count()
-                : null,
-            'verified_payment_count' => $canViewDonationActivity
-                ? DonationPayment::query()
-                    ->whereHas('status', $receivedStatusConstraint)
                     ->count()
                 : null,
         ];
@@ -485,37 +482,23 @@ class DashboardReportService
 
     /**
      * @param Collection<int, Project> $projects
-     * @param Collection<int|string, array<string, int|float|string>> $projectFunds
-     * @param array<string, int|float|string>|null $financialSummary
      * @return array<int, array<string, mixed>>
      */
     private function projectInitiatives(
         Collection $projects,
-        Collection $projectFunds,
         bool $canViewDonationActivity,
-        bool $canViewAssistanceActivity,
-        ?array $financialSummary
+        bool $canViewAssistanceActivity
     ): array {
-        return $projects
-            ->map(static function (Project $project) use (
-                $projectFunds,
-                $canViewDonationActivity,
-                $canViewAssistanceActivity,
-                $financialSummary
-            ): array {
-                $fundSummary = $projectFunds->get((int) $project->getKey(), [
-                    'income' => '0.00',
-                    'approved_assistance' => '0.00',
-                ]);
+        return $projects->map(static function (Project $project) use (
+            $canViewDonationActivity,
+            $canViewAssistanceActivity
+        ): array {
                 $status = $project->status;
 
                 return [
                     'name' => $project->name,
                     'status_key' => $status?->key ?? 'unknown',
                     'status_label' => $status?->label ?: $status?->value ?: 'Unknown',
-                    'donation_amount' => $financialSummary !== null
-                        ? $fundSummary['income']
-                        : null,
                     'donation_count' => $canViewDonationActivity
                         ? (int) data_get($project, 'verified_donations_count', 0)
                         : null,
@@ -524,52 +507,41 @@ class DashboardReportService
                         : null,
                 ];
             })
-            ->sortByDesc(static fn (array $project): float => (float) ($project['donation_amount'] ?? 0))
-            ->take(4)
+            ->sortBy('name')
             ->values()
             ->all();
     }
 
     /**
-     * @param array<string, int|float|string>|null $financialSummary
-     * @return array{donation_trend: array<int, array{label: string, value: float}>, donation_trend_points: string}
+     * @return array<int, array{name: string, donation_amount: string, paid_assistance: string, reserved_assistance: string, available_balance: string}>
      */
-    private function donationTrend(?array $financialSummary, \Closure $receivedPaymentConstraint): array
+    private function projectFundOverview(): array
     {
-        $trendStart = now()->startOfMonth()->subMonths(5);
-        $monthlyTotals = $financialSummary !== null
-            ? Donation::query()
-                ->whereHas('payments', $receivedPaymentConstraint)
-                ->where('donated_at', '>=', $trendStart)
-                ->where('donated_at', '<=', now())
-                ->get(['amount', 'donated_at'])
-                ->groupBy(static fn (Donation $donation): string => $donation->donated_at?->format('Y-m') ?? 'unknown')
-                ->map(static fn (Collection $donations): float => (float) $donations->sum('amount'))
-            : collect();
-        $trend = collect(range(0, 5))
-            ->map(static function (int $monthOffset) use ($trendStart, $monthlyTotals): array {
-                $month = $trendStart->copy()->addMonths($monthOffset);
+        $projects = Project::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+        $projectFunds = $this->fundTotals->financialSummariesByProjectIds(
+            $projects->pluck('id')->all()
+        );
+
+        return $projects
+            ->map(static function (Project $project) use ($projectFunds): array {
+                $fundSummary = $projectFunds->get((int) $project->getKey(), [
+                    'income' => '0.00',
+                    'paid_assistance' => '0.00',
+                    'reserved_assistance' => '0.00',
+                    'available_balance' => '0.00',
+                ]);
 
                 return [
-                    'label' => $month->format('M'),
-                    'value' => (float) $monthlyTotals->get($month->format('Y-m'), 0),
+                    'name' => $project->name,
+                    'donation_amount' => $fundSummary['income'],
+                    'paid_assistance' => $fundSummary['paid_assistance'],
+                    'reserved_assistance' => $fundSummary['reserved_assistance'],
+                    'available_balance' => $fundSummary['available_balance'],
                 ];
             })
             ->all();
-        $trendMaximum = max(1, ...array_column($trend, 'value'));
-        $points = collect($trend)
-            ->map(static function (array $month, int $index) use ($trendMaximum): string {
-                $x = $index * 100 / 5;
-                $y = 35 - $month['value'] / $trendMaximum * 28;
-
-                return number_format($x, 1, '.', '').','.number_format($y, 1, '.', '');
-            })
-            ->implode(' ');
-
-        return [
-            'donation_trend' => $trend,
-            'donation_trend_points' => $points,
-        ];
     }
 
     private function adminAccountCount(): int

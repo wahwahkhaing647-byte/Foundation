@@ -32,11 +32,11 @@ class DonationRepository extends BaseRepository implements DonationInterface
     {
         $summary = $this->model->newQuery()
             ->leftJoin('master_data_items as donation_status', 'donations.status_id', '=', 'donation_status.id')
+            ->leftJoin('master_data_categories as status_category', 'donation_status.master_data_category_id', '=', 'status_category.id')
             ->selectRaw('COUNT(donations.id) as total_donations')
-            ->selectRaw("SUM(CASE WHEN donation_status.key = 'received' THEN 1 ELSE 0 END) as received_donations")
-            ->selectRaw("SUM(CASE WHEN donation_status.key = 'pending' THEN 1 ELSE 0 END) as pending_donations")
-            ->selectRaw("SUM(CASE WHEN donation_status.key IN ('rejected', 'failed') THEN 1 ELSE 0 END) as failed_donations")
-            ->selectRaw("COALESCE(SUM(CASE WHEN donation_status.key = 'received' THEN donations.amount ELSE 0 END), 0) as funds_received")
+            ->selectRaw("SUM(CASE WHEN status_category.key = 'payment-status' AND donation_status.key = 'received' THEN 1 ELSE 0 END) as received_donations")
+            ->selectRaw("SUM(CASE WHEN status_category.key = 'payment-status' AND donation_status.key IN ('pending', 'rejected', 'failed') THEN 1 ELSE 0 END) as pending_donations")
+            ->selectRaw("SUM(CASE WHEN status_category.key = 'payment-status' AND donation_status.key IN ('rejected', 'failed') THEN 1 ELSE 0 END) as failed_donations")
             ->selectRaw('COALESCE(AVG(donations.amount), 0) as average_donation')
             ->first();
 
@@ -45,8 +45,11 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'received_donations' => (int) $summary->received_donations,
             'pending_donations' => (int) $summary->pending_donations,
             'failed_donations' => (int) $summary->failed_donations,
-            'funds_received' => (float) $summary->funds_received,
             'average_donation' => (float) $summary->average_donation,
+            'legacy_received_without_payment' => $this->model->newQuery()
+                ->whereHas('status', fn (Builder $status): Builder => $this->receivedDonationStatus($status))
+                ->whereDoesntHave('payments', fn (Builder $payment): Builder => $this->receivedPaymentConstraint($payment))
+                ->count(),
         ];
     }
 
@@ -57,7 +60,7 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'project',
             'status',
             'latestPayment.status',
-        ]);
+        ])->withCount('payments');
 
         if (is_string($filters['search'] ?? null) && filled($filters['search'])) {
             $search = trim($filters['search']);
@@ -96,7 +99,8 @@ class DonationRepository extends BaseRepository implements DonationInterface
         if (is_string($filters['status'] ?? null) && filled($filters['status'])) {
             $status = $filters['status'];
             $statusKeys = match ($status) {
-                'received', 'pending' => [$status],
+                'received' => ['received'],
+                'pending' => ['pending', 'rejected', 'failed'],
                 'failed' => ['rejected', 'failed'],
                 default => [],
             };
@@ -109,7 +113,24 @@ class DonationRepository extends BaseRepository implements DonationInterface
             }
         }
 
+        if (($filters['legacy_missing_payment'] ?? null) === '1') {
+            $query->whereHas('status', fn (Builder $status): Builder => $this->receivedDonationStatus($status))
+                ->whereDoesntHave('payments', fn (Builder $payment): Builder => $this->receivedPaymentConstraint($payment));
+        }
+
         return $query;
+    }
+
+    private function receivedDonationStatus(Builder $status): Builder
+    {
+        return $status->where('key', 'received')
+            ->whereHas('category', static fn (Builder $category): Builder => $category
+                ->where('key', 'payment-status'));
+    }
+
+    private function receivedPaymentConstraint(Builder $payment): Builder
+    {
+        return $payment->whereHas('status', fn (Builder $status): Builder => $this->receivedDonationStatus($status));
     }
 
     public function forUser(int $userId): LengthAwarePaginator

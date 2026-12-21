@@ -5,6 +5,9 @@
     $layoutProfileImageVersion = $layoutProfileImage
         ? sha1($layoutProfileImage->url)
         : null;
+    $unreadNotificationCount = $workspaceLayout && $layoutUser
+        ? $layoutUser->unreadNotifications()->count()
+        : 0;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -105,13 +108,16 @@
                         </div>
                     @endif
 
-                    @if ($workspaceLayout && ($activeRole?->name ?? null) === 'super-admin' && \Illuminate\Support\Facades\Route::has('notifications.index'))
-                        @php($hasUnreadNotifications = $layoutUser?->unreadNotifications()->exists() ?? false)
-                        <a href="{{ route('notifications.index') }}" aria-label="Notifications"
-                            class="icon-button relative" title="Notifications">
+                    @if ($workspaceLayout)
+                        <a href="{{ route('role.notifications.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                            aria-label="Notifications{{ $unreadNotificationCount ? ', '.$unreadNotificationCount.' unread' : '' }}"
+                            title="Notifications"
+                            class="icon-button relative shrink-0">
                             <x-icon name="bell" class="h-5 w-5" />
-                            @if ($hasUnreadNotifications)
-                                <span class="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+                            @if ($unreadNotificationCount > 0)
+                                <span class="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold leading-none text-white">
+                                    {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
+                                </span>
                             @endif
                         </a>
                     @endif

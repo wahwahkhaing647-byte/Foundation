@@ -692,21 +692,47 @@ html[data-theme="dark"] body {
         flex: 0 0 auto;
     }
 
+    aside.workspace-sidebar-collapsed {
+        overflow-x: hidden;
+    }
+
     aside.workspace-sidebar-collapsed .workspace-sidebar-brand-copy,
     aside.workspace-sidebar-collapsed .workspace-sidebar-menu-label,
+    aside.workspace-sidebar-collapsed .workspace-sidebar-section-label,
     aside.workspace-sidebar-collapsed .workspace-sidebar-profile-copy,
+    aside.workspace-sidebar-collapsed .workspace-sidebar-footer-label,
     aside.workspace-sidebar-collapsed #project-management-menu,
+    aside.workspace-sidebar-collapsed #assistance-donations-menu,
+    aside.workspace-sidebar-collapsed #fund-management-menu,
     aside.workspace-sidebar-collapsed #reports-menu {
         display: none !important;
     }
 
+    aside.workspace-sidebar-collapsed #workspace-sidebar-menu {
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
+    }
+
     aside.workspace-sidebar-collapsed nav > a,
     aside.workspace-sidebar-collapsed nav > div > button {
+        width: 2.5rem;
+        min-width: 2.5rem;
+        height: 2.5rem;
+        min-height: 2.5rem;
+        margin-right: auto;
+        margin-left: auto;
         justify-content: center;
         gap: 0;
         padding-right: 0;
         padding-left: 0;
         font-size: 0;
+        overflow: hidden;
+    }
+
+    aside.workspace-sidebar-collapsed nav > div > button {
+        margin-top: 0;
+        border-top-width: 0;
+        padding-top: 0;
     }
 
     aside.workspace-sidebar-collapsed nav > a > span,
@@ -716,12 +742,33 @@ html[data-theme="dark"] body {
     }
 
     aside.workspace-sidebar-collapsed > div:last-child {
-        padding-right: 0.5rem;
-        padding-left: 0.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.5rem;
+    }
+
+    aside.workspace-sidebar-collapsed > div:last-child > a,
+    aside.workspace-sidebar-collapsed > div:last-child > form {
+        width: 2.5rem;
     }
 
     aside.workspace-sidebar-collapsed > div:last-child > a {
+        display: flex;
+        width: 2.5rem;
+        height: 2.5rem;
         justify-content: center;
+        gap: 0;
+        padding: 0;
+    }
+
+    aside.workspace-sidebar-collapsed > div:last-child > form > button {
+        width: 2.5rem;
+        height: 2.5rem;
+        min-height: 2.5rem;
+        justify-content: center;
+        gap: 0;
         padding-right: 0;
         padding-left: 0;
     }

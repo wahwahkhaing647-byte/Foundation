@@ -64,6 +64,20 @@ class ActivityLogRepository implements ActivityLogInterface
             ->withQueryString();
     }
 
+    public function paginateRoleChangesFor(User $subject): LengthAwarePaginator
+    {
+        return $this->model->newQuery()
+            ->with('actor')
+            ->where('subject_type', $subject->getMorphClass())
+            ->where('subject_id', $subject->getKey())
+            ->where('module', 'User Management')
+            ->whereIn('action', ['Role Assigned', 'Role Removed', 'Legacy Role Cleanup'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(10)
+            ->withQueryString();
+    }
+
     public function filterOptions(): array
     {
         return [

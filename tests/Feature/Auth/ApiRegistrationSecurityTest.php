@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Role;
 use App\Services\RegistrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -14,6 +15,10 @@ class ApiRegistrationSecurityTest extends TestCase
 
     public function test_api_registration_discards_role_permission_and_organization_injection(): void
     {
+        $defaultRole = Role::query()->create([
+            'name' => config('foundation.roles.default'),
+            'guard_name' => 'web',
+        ]);
         Event::fake();
         $storedRegistration = null;
         Redis::shouldReceive('setex')
@@ -58,7 +63,8 @@ class ApiRegistrationSecurityTest extends TestCase
             ->verifyCode('member@example.test', $data['code']);
         $user = $registration['user'];
 
-        $this->assertFalse($user->hasAnyRole());
+        $this->assertTrue($user->hasRole($defaultRole));
+        $this->assertCount(1, $user->roles);
         $this->assertTrue($user->getAllPermissions()->isEmpty());
     }
 }

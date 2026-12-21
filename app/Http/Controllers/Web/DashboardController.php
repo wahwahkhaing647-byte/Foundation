@@ -30,4 +30,14 @@ class DashboardController
             'activeRole' => $activeRole,
         ]);
     }
+
+    public function fundOverview(): View
+    {
+        $user = request()->user();
+
+        return view('fund-overview', [
+            ...$this->reportService->fundOverviewFor($user),
+            'activeRole' => request()->attributes->get('activeRole'),
+        ]);
+    }
 }

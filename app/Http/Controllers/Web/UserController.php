@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Web;
 use App\Http\Requests\UserManagementRequest;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\ActivityLogService;
 use App\Services\users;
+use App\Support\AdminDashboardAccess;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -19,7 +21,10 @@ class UserController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(private users $userService) {}
+    public function __construct(
+        private users $userService,
+        private ActivityLogService $activityLogs
+    ) {}
 
     public function index(Request $request): View|Response
     {
@@ -51,6 +56,7 @@ class UserController extends Controller
 
         return view('users.create', [
             'roles' => $this->assignableRoles(),
+            'canAssignRoles' => AdminDashboardAccess::isSuperAdmin(request()->user()),
         ]);
     }
 
@@ -65,19 +71,30 @@ class UserController extends Controller
     public function show(string $roleSlug, User $user): View
     {
         $this->authorize('view', $user);
+        $user = $this->userService->loadForAdministration($user);
+        $roleHistories = request()->user()?->can('view activity logs')
+            ? $this->activityLogs->paginateRoleChangesFor($user)
+            : null;
 
         return view('users.show', [
-            'user' => $this->userService->loadForAdministration($user),
+            'user' => $user,
+            'roleHistories' => $roleHistories,
         ]);
     }
 
     public function edit(string $roleSlug, User $user): View
     {
         $this->authorize('update', $user);
+        $user = $this->userService->loadForAdministration($user);
+        $canAssignRoles = AdminDashboardAccess::isSuperAdmin(request()->user());
 
         return view('users.edit', [
-            'user' => $this->userService->loadForAdministration($user),
+            'user' => $user,
             'roles' => $this->assignableRoles(),
+            'canAssignRoles' => $canAssignRoles,
+            'pendingRoleApplication' => $canAssignRoles
+                ? $this->userService->pendingRoleApplication($user)
+                : null,
         ]);
     }
 
@@ -92,18 +109,24 @@ class UserController extends Controller
     public function destroy(string $roleSlug, User $user): RedirectResponse
     {
         $this->authorize('delete', $user);
-        $this->userService->deleteForAdministration($user);
+
+        if (! $this->userService->deleteAccount($user)) {
+            return back()->withErrors([
+                'deletion' => users::FINANCIAL_HISTORY_DELETION_MESSAGE,
+            ]);
+        }
 
         return redirect()->route('role.users.index')->with('success', 'User deleted.');
     }
 
     private function assignableRoles(): Collection
     {
-        $permissionIds = request()->user()->getAllPermissions()->modelKeys();
+        if (! AdminDashboardAccess::isSuperAdmin(request()->user())) {
+            return new Collection;
+        }
 
         return Role::query()
             ->where('guard_name', 'web')
-            ->whereDoesntHave('permissions', fn ($query) => $query->whereNotIn('permissions.id', $permissionIds))
             ->withCount('permissions')
             ->orderBy('name')
             ->get();

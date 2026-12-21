@@ -33,7 +33,13 @@
             </div>
             <div class="rounded-xl bg-emerald-50 p-4">
                 <dt class="text-xs font-semibold uppercase tracking-wide text-emerald-900/70">Approved amount</dt>
-                <dd class="mt-1 text-lg font-bold text-emerald-950">{{ $currency->format($application->approved_amount) }}</dd>
+                <dd class="mt-1 text-lg font-bold text-emerald-950">
+                    @if ($application->approved_amount !== null)
+                        {{ $currency->format($application->approved_amount) }}
+                    @else
+                        Amount not recorded
+                    @endif
+                </dd>
                 @if ($application->disbursed_at)
                     <p class="mt-1 text-sm text-emerald-900">
                         Paid {{ $application->disbursed_at->format('M j, Y g:i A') }}
@@ -55,7 +61,13 @@
         </dl>
     @endif
 
-    @if ($admin && $application->payment_method && ! $application->disbursed_at)
+    @if ($application->approved_amount === null)
+        <p role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+            The approved amount is missing. This payout cannot be recorded until the amount is corrected.
+        </p>
+    @endif
+
+    @if (auth()->user()->can('manage disbursements') && $application->payment_method && ! $application->disbursed_at && $application->approved_amount !== null)
         <form method="POST" action="{{ route(
             $routePrefix.'financial-assistance-applications.mark-paid',
             $routeParameters + ['application' => $application]

@@ -185,8 +185,7 @@ class Projects extends Common
                     ->where('key', 'project-status')))
             ->count();
         $projectCount = Project::query()->count();
-        $canViewFunds = request()->user()?->can('view funds')
-            || request()->user()?->can('review assistance applications');
+        $canViewFunds = request()->user()?->can('view funds') ?? false;
         $financialSummary = $canViewFunds ? $this->fundTotals->globalSummary() : null;
 
         return [

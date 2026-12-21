@@ -17,6 +17,7 @@ class RoleRequestApplication extends BaseModel
         'reviewed_by',
         'reviewed_at',
         'review_note',
+        'previous_roles',
     ];
 
     protected $casts = [
@@ -25,6 +26,7 @@ class RoleRequestApplication extends BaseModel
         'status_id'         => 'integer',
         'reviewed_by'       => 'integer',
         'reviewed_at'       => 'datetime',
+        'previous_roles'    => 'array',
     ];
 
     /**

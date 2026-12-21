@@ -74,11 +74,90 @@ class InAppNotificationTest extends TestCase
             ->assertSee('href="'.route('role-applications.index').'"', false);
     }
 
+    public function test_notifications_can_be_filtered_by_all_and_unread_and_show_distinct_empty_states(): void
+    {
+        $user = User::factory()->create();
+        $readNotification = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'Previously read update'],
+            'read_at' => now(),
+        ]);
+        $unreadNotification = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'New unread update'],
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('notifications.index', ['filter' => 'all']))
+            ->assertOk()
+            ->assertSee('Previously read update')
+            ->assertSee('New unread update')
+            ->assertSee('aria-current="page"', false);
+
+        $this->get(route('notifications.index', ['filter' => 'unread']))
+            ->assertOk()
+            ->assertSee('New unread update')
+            ->assertDontSee('Previously read update')
+            ->assertSee('Unread');
+
+        $unreadNotification->markAsRead();
+
+        $this->get(route('notifications.index', ['filter' => 'unread']))
+            ->assertOk()
+            ->assertSee('You are all caught up')
+            ->assertSee('There are no unread notifications.');
+
+        $readNotification->delete();
+        $unreadNotification->delete();
+
+        $this->get(route('notifications.index', ['filter' => 'all']))
+            ->assertOk()
+            ->assertSee('No notifications yet')
+            ->assertSee('New account updates will appear here.');
+    }
+
+    public function test_mark_all_as_read_updates_only_the_authenticated_users_notifications(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $userUnread = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'My unread update'],
+        ]);
+        $userRead = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'My read update'],
+            'read_at' => now(),
+        ]);
+        $otherUnread = $otherUser->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'Another users unread update'],
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('notifications.read-all'), ['filter' => 'unread'])
+            ->assertRedirect(route('notifications.index', ['filter' => 'unread']))
+            ->assertSessionHas('success', 'All notifications marked as read.');
+
+        $this->assertNotNull($userUnread->fresh()->read_at);
+        $this->assertNotNull($userRead->fresh()->read_at);
+        $this->assertNull($otherUnread->fresh()->read_at);
+
+        $this->get(route('notifications.index', ['filter' => 'unread']))
+            ->assertOk()
+            ->assertSee('You are all caught up');
+    }
+
     public function test_notifications_are_paginated_and_read_actions_keep_the_current_page(): void
     {
         $user = User::factory()->create();
 
-        foreach (range(1, 6) as $number) {
+        foreach (range(1, 12) as $number) {
             $createdAt = now()->addSeconds($number);
             $user->notifications()->create([
                 'id' => (string) Str::uuid(),
@@ -95,25 +174,106 @@ class InAppNotificationTest extends TestCase
         $this->actingAs($user)
             ->get(route('notifications.index'))
             ->assertOk()
-            ->assertSee('Showing 1 to 3 of 6 notifications')
-            ->assertSee('Notification 6')
-            ->assertSee('Notification 4')
-            ->assertDontSee('Notification 3')
+            ->assertSee('Showing 1 to 10 of 12 notifications')
+            ->assertSee('Notification 12')
+            ->assertSee('Notification 3')
+            ->assertDontSee('Notification 2')
             ->assertSee('page=2', false);
 
         $notification = $user->notifications()
-            ->where('data->title', 'Notification 3')
+            ->where('data->title', 'Notification 2')
             ->firstOrFail();
 
         $this->actingAs($user)
-            ->get(route('notifications.index', ['page' => 2]))
+            ->get(route('notifications.index', ['filter' => 'unread', 'page' => 2]))
             ->assertOk()
-            ->assertSee('Showing 4 to 6 of 6 notifications')
-            ->assertSee('Notification 3')
-            ->assertDontSee('Notification 6');
+            ->assertSee('Showing 11 to 12 of 12 notifications')
+            ->assertSee('Notification 2')
+            ->assertDontSee('Notification 12');
 
-        $this->patch(route('notifications.read', $notification->id), ['page' => 2])
-            ->assertRedirect(route('notifications.index', ['page' => 2]));
+        $this->patch(route('notifications.read', $notification->id), [
+            'filter' => 'unread',
+            'page' => 2,
+        ])->assertRedirect(route('notifications.index', ['filter' => 'unread', 'page' => 2]));
+    }
+
+    public function test_external_notification_action_urls_are_not_rendered(): void
+    {
+        $user = User::factory()->create();
+        $user->notify(new AdminResponseNotification(
+            'External destination',
+            'This action URL should be omitted.',
+            'https://outside.example/sensitive'
+        ));
+        $user->notify(new AdminResponseNotification(
+            'Protocol-relative destination',
+            'This action URL should also be omitted.',
+            '//outside.example/sensitive'
+        ));
+        $user->notify(new AdminResponseNotification(
+            'Backslash destination',
+            'This action URL should also be omitted.',
+            '/\\outside.example/sensitive'
+        ));
+
+        $this->actingAs($user)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('External destination')
+            ->assertDontSee('href="https://outside.example/sensitive"', false)
+            ->assertDontSee('action="https://outside.example/sensitive"', false)
+            ->assertDontSee('href="//outside.example/sensitive"', false)
+            ->assertDontSee('href="/\\outside.example/sensitive"', false);
+    }
+
+    public function test_direct_role_assignment_uses_a_signed_refresh_link_scoped_to_the_recipient(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $otherUser = User::factory()->create();
+        $user->notify(new FundManagerApprovedNotification(directAssignment: true));
+        $notification = $user->notifications()->firstOrFail();
+        $actionUrl = $notification->data['action_url'];
+
+        $this->actingAs($user)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('Fund Manager Role Assigned')
+            ->assertSee('href="'.$actionUrl.'"', false)
+            ->assertDontSee('name="reauthenticate" value="1"', false);
+
+        $this->actingAs($otherUser)
+            ->get($actionUrl)
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->get($actionUrl.'&forged=1')
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->get($actionUrl)
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        $this->get($actionUrl)
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_notification_destination_still_enforces_its_own_authorization(): void
+    {
+        $user = User::factory()->create();
+        $user->notify(new AdminResponseNotification(
+            'Protected destination',
+            'The destination must remain protected.',
+            route('role-applications.index')
+        ));
+
+        $this->actingAs($user)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('role-applications.index').'"', false);
+
+        $this->get(route('role-applications.index'))
+            ->assertForbidden();
     }
 
     public function test_fund_manager_action_reauthenticates_and_lands_on_the_fund_manager_dashboard(): void
@@ -126,34 +286,33 @@ class InAppNotificationTest extends TestCase
             'name' => 'view funds',
             'guard_name' => 'web',
         ]));
-        $userRole = Role::query()->create([
-            'name' => 'user',
-            'guard_name' => 'web',
-        ]);
         $user = User::factory()->create(['email_verified_at' => now()]);
-        $user->assignRole([$userRole, $fundManagerRole]);
+        $user->assignRole($fundManagerRole);
         $user->notify(new FundManagerApprovedNotification);
         $notification = $user->notifications()->firstOrFail();
         $notificationData = $notification->data;
         $notificationData['action_url'] = route('login');
         unset($notificationData['action_method']);
         $notification->update(['data' => $notificationData]);
+        $refreshUrl = \Illuminate\Support\Facades\URL::signedRoute(
+            'role-assignment.refresh',
+            ['user' => $user->getKey()]
+        );
 
         $this->actingAs($user)
             ->get(route('notifications.index'))
             ->assertOk()
-            ->assertSee('action="'.route('logout').'"', false)
-            ->assertSee('name="reauthenticate" value="1"', false)
-            ->assertSee('type="submit"', false);
+            ->assertSee('href="'.$refreshUrl.'"', false)
+            ->assertDontSee('name="reauthenticate" value="1"', false);
 
-        $this->post(route('logout'), ['reauthenticate' => '1'])
+        $this->get($refreshUrl)
             ->assertRedirect(route('login'));
         $this->assertGuest();
 
         $this->post(route('login'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertRedirect(route('home'));
+        ])->assertRedirect(route('role.dashboard', ['roleSlug' => 'fund-manager']));
 
         $this->get(route('home'))
             ->assertRedirect(route('role.dashboard', ['roleSlug' => 'fund-manager']));
@@ -161,21 +320,18 @@ class InAppNotificationTest extends TestCase
 
     public function test_assistance_admin_action_reauthenticates_and_lands_on_the_assistance_admin_dashboard(): void
     {
-        $assistanceAdminRole = Role::query()->create([
+        $assistanceAdminRole = Role::query()->firstOrCreate([
             'name' => 'assistance-admin',
             'guard_name' => 'web',
         ]);
-        $assistanceAdminRole->givePermissionTo(Permission::query()->create([
+        $assistanceAdminRole->givePermissionTo(Permission::query()->firstOrCreate([
             'name' => 'review assistance applications',
             'guard_name' => 'web',
         ]));
-        $userRole = Role::query()->create([
-            'name' => 'user',
-            'guard_name' => 'web',
-        ]);
         $user = User::factory()->create(['email_verified_at' => now()]);
-        $user->assignRole([$userRole, $assistanceAdminRole]);
+        $user->assignRole($assistanceAdminRole);
         $user->notify(new AssistanceAdminApprovedNotification);
+        $notification = $user->notifications()->firstOrFail();
 
         $this->actingAs($user)
             ->get(route('notifications.index'))
@@ -186,18 +342,17 @@ class InAppNotificationTest extends TestCase
             ->assertSee('To access the Assistance Admin Dashboard, log out now.')
             ->assertSee('Cancel')
             ->assertSee('Log out and continue')
-            ->assertSee('action="'.route('logout').'"', false)
-            ->assertSee('name="reauthenticate" value="1"', false)
-            ->assertSee('type="submit"', false);
+            ->assertSee('href="'.$notification->data['action_url'].'"', false)
+            ->assertDontSee('name="reauthenticate" value="1"', false);
 
-        $this->post(route('logout'), ['reauthenticate' => '1'])
+        $this->get($notification->data['action_url'])
             ->assertRedirect(route('login'));
         $this->assertGuest();
 
         $this->post(route('login'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertRedirect(route('home'));
+        ])->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistance-admin']));
 
         $this->get(route('home'))
             ->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistance-admin']));
@@ -207,7 +362,7 @@ class InAppNotificationTest extends TestCase
             ->assertSee('System Overview');
     }
 
-    public function test_super_admin_workspace_does_not_show_the_user_navbar_notification_bell(): void
+    public function test_workspace_header_shows_the_signed_in_users_unread_notifications(): void
     {
         $role = Role::query()->create([
             'name' => 'super-admin',
@@ -219,10 +374,62 @@ class InAppNotificationTest extends TestCase
         ]));
         $user = User::factory()->create();
         $user->assignRole($role);
+        $otherUser = User::factory()->create();
+        $user->notify(new AdminResponseNotification(
+            'Application updated',
+            'Your application was reviewed.'
+        ));
+        $otherUser->notify(new AdminResponseNotification(
+            'Private update',
+            'This belongs to another account.'
+        ));
 
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertDontSee('href="'.route('notifications.index').'"', false);
+            ->assertSee('aria-label="Notifications, 1 unread"', false)
+            ->assertSee('href="'.route('role.notifications.index', ['roleSlug' => 'super-admin']).'"', false)
+            ->assertDontSee('notificationsOpen');
+
+        $notification = $user->notifications()->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('role.notifications.index', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertSee('Application updated')
+            ->assertSee('Your application was reviewed.')
+            ->assertSee('Workspace navigation')
+            ->assertSee('action="'.route('role.notifications.read', [
+                'roleSlug' => 'super-admin',
+                'notification' => $notification->id,
+            ]).'"', false)
+            ->assertDontSee('Private update')
+            ->assertDontSee('This belongs to another account.');
+
+        $this->actingAs($user)
+            ->patch(route('role.notifications.read', [
+                'roleSlug' => 'super-admin',
+                'notification' => $notification->id,
+            ]))
+            ->assertRedirect(route('role.notifications.index', ['roleSlug' => 'super-admin']));
+
+        $user->notify(new AdminResponseNotification(
+            'Another workspace update',
+            'This one will be marked through the workspace action.'
+        ));
+        $workspaceNotification = $user->notifications()
+            ->where('data->title', 'Another workspace update')
+            ->firstOrFail();
+
+        $this->actingAs($user)
+            ->patch(route('role.notifications.read-all', ['roleSlug' => 'super-admin']), [
+                'filter' => 'unread',
+            ])
+            ->assertRedirect(route('role.notifications.index', [
+                'roleSlug' => 'super-admin',
+                'filter' => 'unread',
+            ]));
+
+        $this->assertNotNull($workspaceNotification->fresh()->read_at);
     }
 }

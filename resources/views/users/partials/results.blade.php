@@ -4,7 +4,7 @@
             <table class="w-full min-w-[48rem] text-left">
                 <thead>
                     <tr class="table-heading border-b border-slate-100">
-                        @foreach (['name' => 'User', 'roles_count' => 'Role', 'email_verified_at' => 'Email status', 'created_at' => 'Joined'] as $field => $label)
+                        @foreach (['name' => 'User', 'roles_count' => 'Current role', 'email_verified_at' => 'Email status', 'created_at' => 'Joined'] as $field => $label)
                             @php($currentSort = $filters['sort'] ?? 'created_at')
                             @php($currentDirection = $filters['direction'] ?? 'desc')
                             <th scope="col" class="px-5 py-3.5 font-medium sm:px-6" aria-sort="{{ $currentSort === $field ? ($currentDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">

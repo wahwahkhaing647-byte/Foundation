@@ -15,6 +15,8 @@ interface ContactMessageInterface extends BaseInterface
 
     public function paginateForAdmin(array $filters): LengthAwarePaginator;
 
+    public function awaitingReviewCount(): int;
+
     public function findForAdmin(int $contactMessageId): ContactMessage;
 
     public function statusOptions(): Collection;

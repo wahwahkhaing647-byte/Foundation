@@ -30,38 +30,6 @@
     $monthlyMaximum = max(1, (float) collect($monthlyTrend)->max(
         static fn (array $month): float => max((float) $month['income'], (float) $month['outflow'])
     ));
-    $balanceMinimum = min(0, (float) collect($monthlyTrend)->min('balance'));
-    $balanceMaximum = max(1, (float) collect($monthlyTrend)->max('balance'));
-    $balanceRange = max(1, $balanceMaximum - $balanceMinimum);
-    $balancePoints = collect($monthlyTrend)->values()->map(
-        static function (array $month, int $index) use ($monthlyTrend, $balanceMinimum, $balanceRange): string {
-            $x = count($monthlyTrend) > 1 ? 50 + $index * (300 / (count($monthlyTrend) - 1)) : 200;
-            $y = 135 - (((float) $month['balance'] - $balanceMinimum) / $balanceRange * 100);
-
-            return round($x, 1).','.round($y, 1);
-        }
-    )->implode(' ');
-    $sparklinePoints = static function (string $key) use ($monthlyTrend): string {
-        $values = collect($monthlyTrend)->pluck($key)->map(static fn ($value): float => (float) $value);
-        $minimum = (float) $values->min();
-        $range = max(1, (float) $values->max() - $minimum);
-
-        return collect($monthlyTrend)->values()->map(
-            static function (array $month, int $index) use ($monthlyTrend, $key, $minimum, $range): string {
-                $x = count($monthlyTrend) > 1 ? 2 + $index * (52 / (count($monthlyTrend) - 1)) : 28;
-                $y = 24 - (((float) $month[$key] - $minimum) / $range * 18);
-
-                return round($x, 1).','.round($y, 1);
-            }
-        )->implode(' ');
-    };
-    $monthlyIncomeChange = null;
-    if (count($monthlyTrend) > 1) {
-        $previousMonthIncome = (float) $monthlyTrend[count($monthlyTrend) - 2]['income'];
-        if ($previousMonthIncome > 0) {
-            $monthlyIncomeChange = (((float) $monthlyTrend[count($monthlyTrend) - 1]['income'] - $previousMonthIncome) / $previousMonthIncome) * 100;
-        }
-    }
     $balancePercent = (float) $summary['income'] > 0
         ? min(100, max(0, (float) $summary['available_balance'] / (float) $summary['income'] * 100))
         : 0;
@@ -152,47 +120,51 @@
         </div>
     </form>
 
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="text-sm font-semibold text-slate-900">Current Fund Snapshot</h3>
+        <p class="text-[11px] text-slate-500">All-time cumulative totals. The selected date range applies to activity below.</p>
+    </div>
     <dl class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         @foreach ([
             [
                 'label' => 'Total Income',
                 'key' => 'income',
-                'description' => 'Verified donations only.',
+                'description' => 'All-time verified donations only.',
                 'icon' => 'arrow-up-right',
                 'tone' => 'emerald',
             ],
             [
                 'label' => 'Total Outflow',
                 'key' => 'paid_assistance',
-                'description' => 'Assistance marked as paid.',
+                'description' => 'All-time assistance marked as paid.',
                 'icon' => 'arrow-right',
                 'tone' => 'amber',
             ],
             [
                 'label' => 'Fund Balance',
                 'key' => 'fund_balance',
-                'description' => 'Income less assistance actually paid.',
+                'description' => 'All-time income less assistance actually paid.',
                 'icon' => 'wallet',
                 'tone' => 'slate',
             ],
             [
                 'label' => 'Total Approved Assistance',
                 'key' => 'approved_assistance',
-                'description' => 'All approved assistance, paid or unpaid.',
+                'description' => 'All-time approved assistance, paid or unpaid.',
                 'icon' => 'check-circle',
                 'tone' => 'emerald',
             ],
             [
                 'label' => 'Reserved Amount',
                 'key' => 'awaiting_payment',
-                'description' => 'Approved assistance not yet marked as paid.',
+                'description' => 'All-time approved assistance not yet marked as paid.',
                 'icon' => 'coins',
                 'tone' => 'amber',
             ],
             [
                 'label' => 'Available for Approvals',
                 'key' => 'available_balance',
-                'description' => 'Income less all approved assistance.',
+                'description' => 'All-time income less all approved assistance.',
                 'icon' => 'activity',
                 'tone' => 'slate',
             ],
@@ -209,17 +181,8 @@
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
                         <dt class="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ $metric['label'] }}</dt>
-                        @if ($metric['key'] === 'income' && $monthlyIncomeChange !== null)
-                            <span @class([
-                                'whitespace-nowrap text-[10px] font-medium',
-                                'text-emerald-800' => $monthlyIncomeChange >= 0,
-                                'text-rose-700' => $monthlyIncomeChange < 0,
-                            ])>
-                                {{ $monthlyIncomeChange > 0 ? '+' : '' }}{{ number_format($monthlyIncomeChange, 1) }}% vs last month
-                            </span>
-                        @endif
                         @if ($metric['key'] === 'fund_balance')
-                            <span class="whitespace-nowrap text-[10px] font-medium text-emerald-800">Safe balance</span>
+                            <span class="whitespace-nowrap text-[10px] font-medium text-emerald-800">Current balance</span>
                         @endif
                     </div>
                     <dd class="mt-1 text-lg font-semibold leading-6 tracking-tight text-slate-900 tabular-nums">
@@ -233,35 +196,42 @@
                         </div>
                     @endif
                 </div>
-                @if (in_array($metric['key'], ['income', 'paid_assistance', 'fund_balance'], true))
-                    @php
-                        $sparklineKey = match ($metric['key']) {
-                            'income' => 'income',
-                            'paid_assistance' => 'outflow',
-                            default => 'balance',
-                        };
-                        $sparklineColor = $metric['key'] === 'paid_assistance' ? '#94a3b8' : '#22a879';
-                    @endphp
-                    <svg class="h-7 w-12 shrink-0" viewBox="0 0 56 28" aria-hidden="true">
-                        <polyline points="{{ $sparklinePoints($sparklineKey) }}" fill="none" stroke="{{ $sparklineColor }}"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                @endif
             </div>
         @endforeach
     </dl>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.03]" aria-labelledby="period-activity-heading">
+        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 id="period-activity-heading" class="text-sm font-semibold text-slate-900">Selected-Period Activity</h3>
+            <p class="text-[11px] text-slate-500">{{ $rangeDescription }}</p>
+        </div>
+        <dl class="grid gap-3 sm:grid-cols-3">
+            @foreach ([
+                ['label' => 'Selected-period income', 'key' => 'income', 'description' => 'Donations verified within the selected dates.'],
+                ['label' => 'Selected-period outflow', 'key' => 'outflow', 'description' => 'Assistance paid within the selected dates.'],
+                ['label' => 'Selected-period net activity', 'key' => 'net_activity', 'description' => 'Selected-period income less selected-period outflow.'],
+            ] as $metric)
+                <div class="rounded-lg bg-slate-50 p-3">
+                    <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ $metric['label'] }}</dt>
+                    <dd class="mt-1 text-lg font-semibold tabular-nums text-slate-900">{{ $currency->format($financialDetails['period_summary'][$metric['key']], 0) }}</dd>
+                    <p class="mt-1 text-[11px] text-slate-500">{{ $metric['description'] }}</p>
+                </div>
+            @endforeach
+        </dl>
+    </section>
 
     <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.03]"
             aria-labelledby="cash-flow-heading">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 id="cash-flow-heading" class="text-sm font-semibold text-slate-900">Monthly Cash Flow &amp; Funds Trend</h3>
+                <h3 id="cash-flow-heading" class="text-sm font-semibold text-slate-900">Monthly Cash Flow in Selected Period</h3>
                 <span class="text-[11px] font-semibold text-emerald-900">
-                    Net Balance {{ $currency->format($summary['fund_balance'], 0) }}
+                    Current snapshot balance {{ $currency->format($summary['fund_balance'], 0) }}
                 </span>
             </div>
-            <div class="relative h-40 border-b border-slate-200" style="height: 10rem;" role="img"
-                aria-label="Monthly verified donation income, paid assistance outflow, and net fund balance for the last four months">
+            <div class="overflow-x-auto">
+            <div class="relative h-40 border-b border-slate-200" style="height: 10rem; min-width: {{ max(360, $monthlyTrend->count() * 52) }}px;" role="img"
+                aria-label="Monthly verified donation income and paid assistance outflow for the selected date range">
                 <div class="absolute inset-0 grid grid-rows-4">
                     @foreach (range(1, 4) as $line)
                         <div class="border-t border-dashed border-slate-100"></div>
@@ -273,20 +243,14 @@
                             $incomeHeight = $month['income'] > 0 ? max(3, (int) round($month['income'] / $monthlyMaximum * 68)) : 0;
                             $outflowHeight = $month['outflow'] > 0 ? max(3, (int) round($month['outflow'] / $monthlyMaximum * 68)) : 0;
                         @endphp
-                        <div class="relative flex h-full w-1/5 items-end justify-center gap-1 pb-4">
+                        <div class="relative flex h-full min-w-[52px] flex-1 items-end justify-center gap-1 pb-4">
                             <span class="w-8 rounded-t bg-emerald-500" style="height: {{ $incomeHeight }}%"></span>
                             <span class="w-8 rounded-t bg-amber-500" style="height: {{ $outflowHeight }}%"></span>
                             <span class="absolute bottom-1 text-[10px] text-slate-500">{{ $month['label'] }}</span>
                         </div>
                     @endforeach
                 </div>
-                <svg class="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
-                    <polyline points="{{ $balancePoints }}" fill="none" stroke="#176b50" stroke-width="2.5" vector-effect="non-scaling-stroke" />
-                    @foreach (explode(' ', $balancePoints) as $point)
-                        @php([$pointX, $pointY] = explode(',', $point))
-                        <circle cx="{{ $pointX }}" cy="{{ $pointY }}" r="3.5" fill="#ffffff" stroke="#176b50" stroke-width="2" vector-effect="non-scaling-stroke" />
-                    @endforeach
-                </svg>
+            </div>
             </div>
         </section>
 

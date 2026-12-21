@@ -2,7 +2,7 @@
 @inject('currency', 'App\Services\CurrencyService')
 
 @section('title', 'Donations')
-@section('description', 'Review payment submissions, verified donation records, and project contributions.')
+@section('description', 'Browse donation records and their overall payment status.')
 @section('content')
 <x-crud.error-summary />
 
@@ -18,30 +18,38 @@
         'search' => $filters['search'],
         'method' => $filters['method'],
         'status' => $filters['status'],
+        'legacy_missing_payment' => $filters['legacy_missing_payment'],
     ], fn ($value) => filled($value));
     $filterUrl = fn (array $overrides = []) => route(
         'role.donations.index',
         $roleParams + array_filter(array_merge($activeFilters, $overrides), fn ($value) => filled($value))
     );
     $statusFilters = [
-        ['key' => null, 'label' => 'All submissions', 'count' => $summary['total_donations']],
+        ['key' => null, 'label' => 'All donations', 'count' => $summary['total_donations']],
         ['key' => 'received', 'label' => 'Received', 'count' => $summary['received_donations']],
         ['key' => 'pending', 'label' => 'Pending', 'count' => $summary['pending_donations']],
-        ['key' => 'failed', 'label' => 'Failed', 'count' => $summary['failed_donations']],
     ];
 @endphp
+
+@if ($summary['legacy_received_without_payment'] > 0)
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
+        <p>{{ number_format($summary['legacy_received_without_payment']) }} received donation records have no received payment record and are excluded from verified income.</p>
+        <a href="{{ $filterUrl(['status' => null, 'legacy_missing_payment' => '1']) }}"
+            class="font-semibold underline underline-offset-2">Review affected records</a>
+    </div>
+@endif
 
 <div class="space-y-4">
     <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500">
         <span>Donations</span>
         <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-        <span class="font-semibold text-slate-700">Payment Submissions</span>
+        <span class="font-semibold text-slate-700">Donation Records</span>
     </nav>
 
     <section class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
             <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Donations</h2>
-            <p class="mt-1 text-sm text-slate-500">Review payment submissions, verified donation records, and make administrative decisions.</p>
+            <p class="mt-1 text-sm text-slate-500">View donation records, overall status, and payment-attempt summaries.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('role.donations.export', $roleParams + $activeFilters) }}"
@@ -63,7 +71,7 @@
                 <x-icon name="wallet" class="h-5 w-5 text-slate-500" />
             </div>
             <p class="mt-1.5 text-xl font-bold tracking-tight text-slate-900">{{ number_format($summary['total_donations']) }} records</p>
-            <p class="mt-1 text-xs text-slate-500">Received submissions</p>
+            <p class="mt-1 text-xs text-slate-500">Donation records across all statuses</p>
         </article>
         <article class="surface-card rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
             <div class="flex items-center justify-between gap-3">
@@ -118,9 +126,16 @@
                     <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Status</span>
                     <select name="status" class="input-control h-10 rounded-lg border-slate-200 focus:border-emerald-600 focus:ring-emerald-600/20">
                         <option value="">All statuses</option>
-                        @foreach (['received' => 'Received', 'pending' => 'Pending', 'failed' => 'Failed'] as $key => $label)
+                        @foreach (['received' => 'Received', 'pending' => 'Pending'] as $key => $label)
                             <option value="{{ $key }}" @selected($filters['status'] === $key)>{{ $label }}</option>
                         @endforeach
+                    </select>
+                </label>
+                <label class="min-w-0 lg:col-span-3">
+                    <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">Payment record</span>
+                    <select name="legacy_missing_payment" class="input-control h-10 rounded-lg border-slate-200 focus:border-emerald-600 focus:ring-emerald-600/20">
+                        <option value="">All payment records</option>
+                        <option value="1" @selected($filters['legacy_missing_payment'] === '1')>Received donations without a received payment record</option>
                     </select>
                 </label>
             </div>
@@ -155,15 +170,16 @@
         </form>
 
         <div class="overflow-x-auto border-t border-slate-200">
-            <table class="min-w-[960px] w-full text-left text-sm">
-                <caption class="sr-only">Donations with donor, project, payment and verification details</caption>
+            <table class="min-w-[1000px] w-full text-left text-sm">
+                <caption class="sr-only">Donation records with donor, project, payment summary and overall status</caption>
                 <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
+                        <th scope="col" class="px-4 py-3.5">Donation Reference</th>
                         <th scope="col" class="px-4 py-3.5">Donor</th>
                         <th scope="col" class="px-4 py-3.5">Project</th>
                         <th scope="col" class="px-4 py-3.5 text-right">Amount</th>
-                        <th scope="col" class="px-4 py-3.5">Payment Method</th>
-                        <th scope="col" class="px-4 py-3.5">Status</th>
+                        <th scope="col" class="px-4 py-3.5">Latest Attempt</th>
+                        <th scope="col" class="px-4 py-3.5">Donation Status</th>
                         <th scope="col" class="px-4 py-3.5">Date</th>
                         <th scope="col" class="px-4 py-3.5 text-right">Details</th>
                     </tr>
@@ -172,11 +188,13 @@
                     @forelse ($donations as $donation)
                         @php
                             $donationStatus = $donation->status?->key;
-                            $statusLabel = in_array($donationStatus, ['rejected', 'failed'], true)
-                                ? 'Failed'
-                                : ($donation->status?->label ?? $donation->status?->value ?? 'Unknown');
+                            $isReceived = $donationStatus === 'received';
+                            $statusLabel = $isReceived
+                                ? ($donation->status?->label ?? $donation->status?->value ?? 'Received')
+                                : 'Pending';
                         @endphp
                         <tr class="transition hover:bg-emerald-50/30">
+                            <td class="whitespace-nowrap px-4 py-3 font-mono text-xs font-bold text-slate-800">{{ $donation->donation_code }}</td>
                             <td class="whitespace-nowrap px-4 py-3">
                                 <div class="flex items-center gap-2.5">
                                     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-800">
@@ -201,15 +219,18 @@
                             </td>
                             <td class="whitespace-nowrap px-4 py-3">
                                 <span class="font-medium text-slate-800">{{ $donation->latestPayment?->method_label ?? 'Not recorded' }}</span>
-                                <span class="mt-0.5 block text-xs text-slate-500">{{ $donation->latestPayment?->status_label ?? 'Legacy donation' }}</span>
+                                <span class="mt-0.5 block text-xs text-slate-500">
+                                    {{ $donation->payments_count }} {{ \Illuminate\Support\Str::plural('attempt', $donation->payments_count) }}
+                                    @if ($donation->latestPayment)
+                                        · latest {{ $donation->latestPayment->status_label }}
+                                    @endif
+                                </span>
                             </td>
                             <td class="whitespace-nowrap px-4 py-3">
                                 <span @class([
                                     'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold',
-                                    'bg-emerald-100 text-emerald-900' => $donationStatus === 'received',
-                                    'bg-amber-100 text-amber-900' => $donationStatus === 'pending',
-                                    'bg-rose-100 text-rose-900' => in_array($donationStatus, ['rejected', 'failed'], true),
-                                    'bg-slate-100 text-slate-700' => ! in_array($donationStatus, ['received', 'pending', 'rejected', 'failed'], true),
+                                    'bg-emerald-100 text-emerald-900' => $isReceived,
+                                    'bg-amber-100 text-amber-900' => ! $isReceived,
                                 ])>
                                     <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
                                     {{ $statusLabel }}
@@ -226,7 +247,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-6 py-14 text-center">
+                            <td colspan="8" class="px-6 py-14 text-center">
                                 <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
                                     <x-icon name="coins" class="h-5 w-5" />
                                 </span>

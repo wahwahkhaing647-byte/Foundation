@@ -148,11 +148,13 @@ $unreadNotificationCount = $showUserNotifications
                     </a>
                     @endcan
 
+                    @can('view own donations')
                     <a href="{{ route('donations.mine') }}"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-[#1F4730]">
                         <x-icon name="hand-heart" class="h-5 w-5" />
                         My Donations
                     </a>
+                    @endcan
 
                     @can('review assistance applications')
                     <a href="{{ route('financial-assistance-applications.review') }}"
@@ -280,11 +282,13 @@ $unreadNotificationCount = $showUserNotifications
                 </a>
                 @endcan
 
+                @can('view own donations')
                 <a href="{{ route('donations.mine') }}"
                     class="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-[#1F4730] transition hover:bg-emerald-50">
                     <x-icon name="hand-heart" class="h-5 w-5" />
                     My Donations
                 </a>
+                @endcan
 
                 @can('create', \App\Models\RoleRequestApplication::class)
                 <a href="{{ route('role-applications.index') }}"

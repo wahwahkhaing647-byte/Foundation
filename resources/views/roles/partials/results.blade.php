@@ -53,7 +53,7 @@
                                         <x-crud.delete-button
                                             :action="route('role.roles.destroy', ['role' => $role])"
                                             title="Delete role?"
-                                            :message="'Are you sure you want to delete the ' . \Illuminate\Support\Str::headline($role->name) . ' role? Users assigned to it will lose this role.'"
+                                            :message="'Are you sure you want to delete the ' . \Illuminate\Support\Str::headline($role->name) . ' role? Roles assigned to accounts cannot be deleted.'"
                                             :aria-label="'Delete ' . $role->name"
                                         />
                                     @endcan

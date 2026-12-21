@@ -12,7 +12,6 @@ use App\Models\MasterDataItem;
 use App\Models\Organization;
 use App\Models\Permission;
 use App\Models\Project;
-use App\Models\Role;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
 use App\Policies\CategoryPolicy;
@@ -52,27 +51,26 @@ class AuthServiceProvider extends ServiceProvider
         MasterDataItem::class     => MasterDataItemPolicy::class,
     ];
 
-    public function boot(): void
+    public function register(): void
     {
-        $this->registerPolicies();
+        parent::register();
+
+        Gate::before(function (User $user, string $ability): ?bool {
+            if (
+                AdminDashboardAccess::isStaffRole($user)
+                && AdminDashboardAccess::isMemberOnlyPermission($ability)
+            ) {
+                return false;
+            }
+
+            return null;
+        });
 
         /*
-         * Scope permission checks inside role-prefixed dashboards to the
-         * selected role plus direct user permissions. This prevents a
-         * permission inherited from another assigned role from leaking
-         * into the active role's dashboard.
+         * Resolve permission abilities from assigned roles only. Role-prefixed
+         * dashboards use the selected role to prevent cross-role access.
          */
         Gate::before(function (User $user, string $ability): ?bool {
-            if (! request()->routeIs('role.*')) {
-                return null;
-            }
-
-            $activeRole = request()->attributes->get('activeRole');
-
-            if (! $activeRole instanceof Role) {
-                return null;
-            }
-
             $isWebPermission = Permission::query()
                 ->where('guard_name', 'web')
                 ->where('name', $ability)
@@ -82,10 +80,13 @@ class AuthServiceProvider extends ServiceProvider
                 return null;
             }
 
-            return $activeRole->hasPermissionTo($ability, 'web')
-            || $user->hasDirectPermission($ability);
+            return AdminDashboardAccess::hasRolePermission($user, $ability);
         });
+    }
 
+    public function boot(): void
+    {
+        $this->registerPolicies();
         Gate::define('access-admin-dashboard', [AdminDashboardAccess::class, 'allows']);
     }
 }

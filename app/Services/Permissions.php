@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Repositories\permissionRepository;
+use App\Support\AdminDashboardAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 
 class Permissions extends Common
 {
@@ -57,6 +59,13 @@ class Permissions extends Common
         $permission = Permission::query()
             ->where('guard_name', 'web')
             ->findOrFail($permissionId);
+
+        if (! AdminDashboardAccess::canAssignRolePermission($role->name, $permission->name)) {
+            throw ValidationException::withMessages([
+                'permission' => 'Manage disbursements can only be assigned to Super Admin and Fund Manager roles.',
+            ]);
+        }
+
         $role->givePermissionTo($permission);
 
         return $role;

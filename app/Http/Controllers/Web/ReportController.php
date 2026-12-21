@@ -108,6 +108,10 @@ class ReportController extends Controller
 
     private function financialDateFilters(Request $request): array
     {
+        if (filled($request->input('from_date')) && ! filled($request->input('to_date'))) {
+            $request->merge(['to_date' => today()->toDateString()]);
+        }
+
         $filters = $this->dateFilters($request);
 
         if (! filled($filters['from_date'] ?? null) && ! filled($filters['to_date'] ?? null)) {

@@ -2,6 +2,7 @@
 namespace App\Http\Requests;
 
 use App\Models\DonationPayment;
+use App\Support\AdminDashboardAccess;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,11 @@ class DonationsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $user = $this->user();
+
+        return $user !== null
+            && ! AdminDashboardAccess::isStaffRole($user)
+            && $user->can('donate');
     }
 
     public function rules(): array

@@ -8,6 +8,7 @@ use App\Models\FinancialAssistanceApplication;
 use App\Services\FinancialAssistanceApplicationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class AssistancePayoutController extends Controller
 {
@@ -46,6 +47,28 @@ class AssistancePayoutController extends Controller
         return $this->markApplicationPaid($request, $application, $roleSlug);
     }
 
+    public function disbursementIndex(Request $request): View
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:awaiting,paid,all'],
+        ]);
+
+        return view(
+            'admin.financial-assistance-applications.disbursements.index',
+            $this->applications->disbursementData($filters)
+        );
+    }
+
+    public function show($id): View
+    {
+        $id = request()->route('id') ?? $id;
+
+        return view('admin.financial-assistance-applications.disbursements.show', [
+            'application' => $this->applications->findForDisbursement((int) $id),
+        ]);
+    }
+
     private function markApplicationPaid(
         Request $request,
         FinancialAssistanceApplication $application,
@@ -53,7 +76,7 @@ class AssistancePayoutController extends Controller
     ): RedirectResponse {
         $this->applications->markPaid($application, $request->user());
 
-        return $this->redirectToReview($request, $application, $roleSlug)
+        return $this->redirectToDisbursement($request, $application, $roleSlug)
             ->with('success', 'Payment recorded. The fund balance has been updated; receipt confirmation records delivery.');
     }
 
@@ -68,7 +91,7 @@ class AssistancePayoutController extends Controller
             ->with('success', 'Receipt confirmed. Thank you.');
     }
 
-    private function redirectToReview(
+    private function redirectToDisbursement(
         Request $request,
         FinancialAssistanceApplication $application,
         ?string $roleSlug = null
@@ -79,6 +102,6 @@ class AssistancePayoutController extends Controller
             ? ['roleSlug' => $roleSlug, 'id' => $application->getKey()]
             : ['id' => $application->getKey()];
 
-        return redirect()->route($routePrefix.'financial-assistance-applications.review.show', $parameters);
+        return redirect()->route($routePrefix.'financial-assistance-applications.disbursements.show', $parameters);
     }
 }

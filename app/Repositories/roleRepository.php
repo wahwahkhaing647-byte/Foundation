@@ -21,4 +21,5 @@ class roleRepository extends baseRepository implements roleInterface
     {
         return Role::query()->create($data);
     }
+
 }

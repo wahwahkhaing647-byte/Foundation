@@ -122,7 +122,7 @@ class FinancialAssistanceReportTest extends TestCase
         $this->assertStringContainsString('1000.00', $csv);
     }
 
-    public function test_date_filter_uses_application_created_at_and_keeps_paid_rule_based_on_disbursed_at(): void
+    public function test_date_filter_keeps_application_creation_and_disbursement_dates_separate(): void
     {
         $this->seed(FoundationRbacSeeder::class);
         $this->addCurrency();
@@ -136,8 +136,8 @@ class FinancialAssistanceReportTest extends TestCase
             $project,
             $statuses['approved'],
             '750.00',
-            '2026-04-15 09:00:00',
-            '2026-04-20 12:00:00',
+            '2026-04-10 09:00:00',
+            '2026-04-15 12:00:00',
             '2026-04-15 10:00:00'
         );
         $this->application(
@@ -158,12 +158,20 @@ class FinancialAssistanceReportTest extends TestCase
             ]))
             ->assertOk()
             ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_applications'] === 1
-                && $summary['approved_applications'] === 1
+                $summary['total_applications'] === 0
+                && $summary['approved_applications'] === 0
                 && $summary['rejected_applications'] === 0
-                && (float) $summary['approved_amount'] === 750.0
+                && (float) $summary['approved_amount'] === 0.0
                 && (float) $summary['paid_assistance'] === 750.0
                 && $summary['paid_approved_applications'] === 1
+            )
+            ->assertViewHas('projects', fn ($projects): bool =>
+                $projects->count() === 1
+                && $projects->first()['name'] === $project->name
+                && $projects->first()['application_count'] === 0
+                && $projects->first()['paid_count'] === 1
+                && (float) $projects->first()['paid_amount'] === 750.0
+                && (float) $projects->sum('paid_amount') === 750.0
             )
             ->assertSee('2026-04-15')
             ->assertSee(route('role.reports.assistance.pdf', [
@@ -180,9 +188,11 @@ class FinancialAssistanceReportTest extends TestCase
                     'from_date' => '2026-04-15',
                     'to_date' => '2026-04-15',
                 ]
-                && $data['summary']['total_applications'] === 1
-                && (float) $data['summary']['approved_amount'] === 750.0
+                && $data['summary']['total_applications'] === 0
+                && (float) $data['summary']['approved_amount'] === 0.0
                 && (float) $data['summary']['paid_assistance'] === 750.0
+                && count($data['projects']) === 1
+                && (float) $data['projects'][0]['paid_amount'] === 750.0
             ))
             ->andReturn(response('%PDF-test'));
         $this->app->instance(ReportExportService::class, $exporter);

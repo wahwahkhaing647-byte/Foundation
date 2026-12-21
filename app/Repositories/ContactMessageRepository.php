@@ -89,6 +89,16 @@ class ContactMessageRepository extends BaseRepository implements ContactMessageI
             ->withQueryString();
     }
 
+    public function awaitingReviewCount(): int
+    {
+        return $this->model->newQuery()
+            ->whereHas('status', static fn (Builder $status): Builder => $status
+                ->whereIn('key', ['new', 'in-progress'])
+                ->whereHas('category', static fn (Builder $category): Builder => $category
+                    ->where('key', 'contact-message-status')))
+            ->count();
+    }
+
     public function findForAdmin(int $contactMessageId): ContactMessage
     {
         return $this->model->newQuery()

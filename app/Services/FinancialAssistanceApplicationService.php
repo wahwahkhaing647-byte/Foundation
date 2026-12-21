@@ -6,6 +6,7 @@ use App\Models\FinancialAssistanceApplication;
 use App\Models\Media;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\AdminDashboardAccess;
 use App\Notifications\AdminResponseNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +28,8 @@ class FinancialAssistanceApplicationService extends Common
         private readonly Projects $projects,
         private readonly CurrencyService $currency,
         private readonly ProjectFundTotals $fundTotals,
-        private readonly ActivityLogService $activityLogs
+        private readonly ActivityLogService $activityLogs,
+        private readonly NotificationRecipientService $notificationRecipients
     ) {
         parent::__construct($repository);
         $this->applicationRepository = $repository;
@@ -35,6 +37,18 @@ class FinancialAssistanceApplicationService extends Common
 
     public function allByRole(?string $role = null): LengthAwarePaginator
     {
+        if ($this->isReviewRoute()) {
+            Gate::authorize('review assistance applications');
+        }
+
+        if (
+            ! $this->isReviewRoute()
+            && request()->user() instanceof User
+            && AdminDashboardAccess::isStaffRole(request()->user())
+        ) {
+            abort(403);
+        }
+
         return request()->routeIs(
             'financial-assistance-applications.review',
             'role.financial-assistance-applications.review'
@@ -46,7 +60,13 @@ class FinancialAssistanceApplicationService extends Common
     public function search(array $filters): LengthAwarePaginator
     {
         if ($this->isReviewRoute()) {
+            Gate::authorize('review assistance applications');
+
             return $this->applicationRepository->getReviewApplications($this->reviewFilters($filters));
+        }
+
+        if (request()->user() instanceof User && AdminDashboardAccess::isStaffRole(request()->user())) {
+            abort(403);
         }
 
         return $this->applicationRepository->getUserApplications(request()->user());
@@ -71,6 +91,8 @@ class FinancialAssistanceApplicationService extends Common
 
     public function exportReviewCsv(array $filters): StreamedResponse
     {
+        Gate::authorize('review assistance applications');
+
         $query = $this->applicationRepository
             ->reviewApplicationsExportQuery($this->reviewFilters($filters));
         $safeCsvText = static fn (?string $value): string => $value !== null
@@ -116,6 +138,34 @@ class FinancialAssistanceApplicationService extends Common
         }, 'financial-assistance-applications-'.now()->format('Ymd-His').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    public function disbursementData(array $filters = []): array
+    {
+        Gate::authorize('manage disbursements');
+
+        $status = in_array($filters['status'] ?? null, ['awaiting', 'paid', 'all'], true)
+            ? $filters['status']
+            : 'awaiting';
+        $search = is_string($filters['search'] ?? null)
+            ? mb_substr(trim($filters['search']), 0, 100)
+            : '';
+
+        return [
+            'applications' => $this->applicationRepository->getDisbursements([
+                'status' => $status,
+                'search' => $search,
+            ]),
+            'disbursementSummary' => $this->applicationRepository->disbursementSummary(),
+            'filters' => ['status' => $status, 'search' => $search],
+        ];
+    }
+
+    public function findForDisbursement(int $id): FinancialAssistanceApplication
+    {
+        Gate::authorize('manage disbursements');
+
+        return $this->applicationRepository->findForDisbursement($id);
     }
 
     /**
@@ -213,6 +263,8 @@ class FinancialAssistanceApplicationService extends Common
         int $projectId,
         array $data
     ): FinancialAssistanceApplication {
+        abort_if(AdminDashboardAccess::isStaffRole($user), 403);
+
         $storedPaths = [];
         $succeeded = false;
 
@@ -260,7 +312,27 @@ class FinancialAssistanceApplicationService extends Common
                     $storedPaths = $application->media()->pluck('url')->all();
                 }
 
-                return $this->findById($application->id);
+                $submittedApplication = $this->findById($application->id);
+                $this->notificationRecipients->notifyUsersWithPermission(
+                    'review assistance applications',
+                    fn (User $recipient): AdminResponseNotification => new AdminResponseNotification(
+                        'New financial assistance application',
+                        'A financial assistance application is awaiting review.',
+                        $this->notificationRecipients->workspaceRoute(
+                            $recipient,
+                            'review assistance applications',
+                            'role.financial-assistance-applications.review',
+                            ['status' => 'pending']
+                        ),
+                        'assistance_application.submitted',
+                        (int) $submittedApplication->getKey()
+                    ),
+                    $user,
+                    static fn (User $recipient): bool => Gate::forUser($recipient)
+                        ->allows('viewAny', FinancialAssistanceApplication::class)
+                );
+
+                return $submittedApplication;
             });
             $succeeded = true;
 
@@ -277,6 +349,8 @@ class FinancialAssistanceApplicationService extends Common
         int $id,
         array $data
     ): FinancialAssistanceApplication {
+        abort_if(AdminDashboardAccess::isStaffRole($user), 403);
+
         $storedPaths = [];
         $succeeded = false;
 
@@ -333,6 +407,8 @@ class FinancialAssistanceApplicationService extends Common
         ?string $note = null,
         ?float $approvedAmount = null
     ): FinancialAssistanceApplication {
+        Gate::forUser($reviewer)->authorize('review assistance applications');
+
         if ($approvedAmount === null) {
             throw ValidationException::withMessages([
                 'approved_amount' => 'An approved amount is required.',
@@ -390,16 +466,13 @@ class FinancialAssistanceApplicationService extends Common
 
             $approvedApplication->loadMissing('project');
             $projectName = $approvedApplication->project?->name ?? 'your project';
-            $message = "Your financial assistance application for {$projectName} was approved.";
-
-            if (filled($note)) {
-                $message .= ' Administrator response: '.$note;
-            }
+            $message = "Your financial assistance application for {$projectName} was approved. View your application for details.";
 
             $this->notifyApplicant(
                 $approvedApplication,
                 'Financial assistance application approved',
-                $message
+                $message,
+                'assistance_application.approved'
             );
 
             return $approvedApplication;
@@ -452,6 +525,8 @@ class FinancialAssistanceApplicationService extends Common
 
     public function markPaid(FinancialAssistanceApplication $application, User $reviewer): void
     {
+        Gate::forUser($reviewer)->authorize('manage disbursements');
+
         DB::transaction(function () use ($application, $reviewer): void {
             $this->applicationRepository->lockProject((int) $application->project_id);
             $lockedApplication = $this->applicationRepository->findForUpdate(
@@ -471,6 +546,12 @@ class FinancialAssistanceApplicationService extends Common
             if ($lockedApplication->disbursed_at !== null) {
                 throw ValidationException::withMessages([
                     'payment' => 'This application has already been marked as paid.',
+                ]);
+            }
+
+            if ($lockedApplication->approved_amount === null) {
+                throw ValidationException::withMessages([
+                    'payment' => 'An approved amount must be recorded before payment can be marked as paid.',
                 ]);
             }
 
@@ -502,7 +583,8 @@ class FinancialAssistanceApplicationService extends Common
             $this->notifyApplicant(
                 $paidApplication,
                 'Financial assistance payment sent',
-                "An administrator recorded payment for your approved financial assistance application for {$projectName}."
+                "An administrator recorded payment for your approved financial assistance application for {$projectName}.",
+                'assistance_disbursement.recorded'
             );
         });
     }
@@ -547,7 +629,10 @@ class FinancialAssistanceApplicationService extends Common
     ): Media
     {
         $application = $this->findById($applicationId);
-        Gate::forUser($user)->authorize('view', $application);
+        Gate::forUser($user)->authorize(
+            $application->isOwnedBy($user) ? 'view' : 'review',
+            $application
+        );
 
         return $application->media()->findOrFail($documentId);
     }
@@ -558,6 +643,8 @@ class FinancialAssistanceApplicationService extends Common
         string $status,
         ?string $note
     ): FinancialAssistanceApplication {
+        Gate::forUser($reviewer)->authorize('review assistance applications');
+
         return DB::transaction(function () use ($id, $reviewer, $status, $note) {
             $application = $this->applicationRepository->findForUpdate($id);
 
@@ -588,7 +675,8 @@ class FinancialAssistanceApplicationService extends Common
                 $this->notifyApplicant(
                     $reviewedApplication,
                     'Financial assistance application rejected',
-                    "Your financial assistance application for {$projectName} was rejected. Administrator response: {$note}"
+                    "Your financial assistance application for {$projectName} was rejected. View your application for details.",
+                    'assistance_application.rejected'
                 );
             }
 
@@ -608,14 +696,19 @@ class FinancialAssistanceApplicationService extends Common
     private function notifyApplicant(
         FinancialAssistanceApplication $application,
         string $title,
-        string $message
+        string $message,
+        string $event
     ): void {
         $application->loadMissing('user');
-        $application->user->notify(new AdminResponseNotification(
-            $title,
-            $message,
-            route('financial-assistance-applications.show', ['id' => $application->getKey()])
-        ));
+        $this->notificationRecipients->notifyAfterCommit(
+            $application->user,
+            new AdminResponseNotification(
+                $title,
+                $message,
+                route('financial-assistance-applications.show', ['id' => $application->getKey()]),
+                $event
+            )
+        );
     }
 
     private function hasPaymentDetails(FinancialAssistanceApplication $application): bool

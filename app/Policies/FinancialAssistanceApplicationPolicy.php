@@ -4,31 +4,38 @@ namespace App\Policies;
 
 use App\Models\FinancialAssistanceApplication;
 use App\Models\User;
+use App\Support\AdminDashboardAccess;
 
 class FinancialAssistanceApplicationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('view own assistance applications')
-            || $user->can('submit assistance applications')
-            || $user->can('review assistance applications');
+        return $user->can('review assistance applications')
+            || (! AdminDashboardAccess::isStaffRole($user)
+                && ($user->can('view own assistance applications')
+                    || $user->can('submit assistance applications')));
     }
 
     public function view(User $user, FinancialAssistanceApplication $application): bool
     {
-        return (int) $application->user_id === (int) $user->getKey()
-            || $user->can('review assistance applications');
+        return $user->can('review assistance applications')
+            || (
+                ! AdminDashboardAccess::isStaffRole($user)
+                && (int) $application->user_id === (int) $user->getKey()
+            );
     }
 
     public function update(User $user, FinancialAssistanceApplication $application): bool
     {
-        return (int) $application->user_id === (int) $user->getKey()
+        return ! AdminDashboardAccess::isStaffRole($user)
+            && (int) $application->user_id === (int) $user->getKey()
             && $application->status?->key === 'pending';
     }
 
     public function create(User $user): bool
     {
-        return $user->can('submit assistance applications');
+        return ! AdminDashboardAccess::isStaffRole($user)
+            && $user->can('submit assistance applications');
     }
 
     public function reviewAny(User $user): bool

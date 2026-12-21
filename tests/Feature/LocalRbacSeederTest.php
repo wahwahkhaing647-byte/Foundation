@@ -23,7 +23,7 @@ class LocalRbacSeederTest extends TestCase
         'manage users',
     ];
 
-    public function test_local_seeder_is_repeatable_and_preserves_existing_account_data(): void
+    public function test_local_seeder_is_repeatable_and_keeps_each_seeded_account_to_one_role(): void
     {
         $this->seed(LocalRbacSeeder::class);
 
@@ -44,29 +44,32 @@ class LocalRbacSeederTest extends TestCase
             'guard_name' => 'web',
         ]);
 
-        $member->assignRole($extraRole);
+        $member->syncRoles($extraRole);
 
         $this->seed(LocalRbacSeeder::class);
 
         $this->assertSame(5, User::query()->count());
-        $this->assertSame(5, Role::query()->count());
+        $this->assertSame(7, Role::query()->count());
         $this->assertSame(5, Permission::query()->count());
 
         $this->assertTrue(
             Hash::check('changed-local-password', $admin->fresh()->password)
         );
 
-        $this->assertTrue($member->fresh()->hasRole($extraRole));
+        $this->assertTrue($member->fresh()->hasRole(config('foundation.roles.default')));
+        $this->assertFalse($member->fresh()->hasRole($extraRole));
+        $this->assertCount(1, $member->fresh()->roles);
     }
 
     public function test_database_seeder_does_not_seed_outside_local_or_testing(): void
     {
         $this->app->detectEnvironment(fn () => 'production');
+        $existingRoleCount = Role::query()->count();
 
         $this->app->make(DatabaseSeeder::class)->run();
 
         $this->assertSame(0, User::query()->count());
-        $this->assertSame(0, Role::query()->count());
+        $this->assertSame($existingRoleCount, Role::query()->count());
         $this->assertSame(0, Permission::query()->count());
     }
 
@@ -204,7 +207,7 @@ class LocalRbacSeederTest extends TestCase
                 ['manage permissions'],
             ],
             'member.rbac1331@gmail.com' => [
-                null,
+                config('foundation.roles.default'),
                 [],
             ],
         ];

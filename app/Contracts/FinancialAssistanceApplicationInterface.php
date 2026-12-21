@@ -22,6 +22,15 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
      */
     public function reviewApplicationsSummary(): array;
 
+    public function getDisbursements(array $filters = []): LengthAwarePaginator;
+
+    /**
+     * @return array{awaiting_count: int, awaiting_amount: float, paid_count: int, paid_amount: float}
+     */
+    public function disbursementSummary(): array;
+
+    public function findForDisbursement(int $id): FinancialAssistanceApplication;
+
     public function projectsForReview(): Collection;
     public function profileAddress(User $user): ?Address;
     public function lockUser(int $userId): void;
@@ -43,6 +52,11 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
      */
     public function approvedAmountsByProjectIds(array $projectIds): Collection;
 
+    /**
+     * @return Collection<int, object{project_id: int, paid_amount: int|float|string}>
+     */
+    public function paidApprovedAmountsByProjectIds(array $projectIds): Collection;
+
     public function paidApprovedAmountForProject(int $projectId): int|float|string;
 
     public function approvedAmountAcrossProjects(array $filters = []): int|float|string;
@@ -50,4 +64,5 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
     public function paidApprovedAmountAcrossProjects(array $filters = []): int|float|string;
 
     public function pendingRequestedAmountForProject(int $projectId): int|float|string;
+
 }

@@ -36,7 +36,7 @@ class Categories extends Common
             ->pluck('aggregate', 'status_id');
         $user = request()->user();
         $canViewProjects = $user?->can('viewAny', Project::class) ?? false;
-        $canViewFunds = $user?->can('view funds') || $user?->can('review assistance applications');
+        $canViewFunds = $user?->can('view funds') ?? false;
         $projectCountsByCategory = $canViewProjects
             ? Project::query()
                 ->whereNotNull('category_id')

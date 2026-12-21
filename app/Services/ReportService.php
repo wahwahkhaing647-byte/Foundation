@@ -19,19 +19,6 @@ class ReportService
     {
         $summary = $this->fundTotals->globalSummary();
         $financialDetails = $this->reports->financialReportDetails($filters);
-        $monthlyTrend = $financialDetails['monthly_trend'];
-        $trendNetCents = $monthlyTrend->sum(fn (array $month): int =>
-            $this->fundTotals->toCents($month['income'])
-            - $this->fundTotals->toCents($month['outflow'])
-        );
-        $runningBalanceCents = $this->fundTotals->toCents($summary['fund_balance']) - $trendNetCents;
-        $financialDetails['monthly_trend'] = $monthlyTrend
-            ->map(function (array $month) use (&$runningBalanceCents): array {
-                $runningBalanceCents += $this->fundTotals->toCents($month['income'])
-                    - $this->fundTotals->toCents($month['outflow']);
-
-                return [...$month, 'balance' => $this->fundTotals->fromCents($runningBalanceCents)];
-            });
 
         return [
             'summary' => $summary,

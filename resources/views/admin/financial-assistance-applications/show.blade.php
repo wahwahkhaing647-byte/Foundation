@@ -27,6 +27,7 @@
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wider text-[#1F4730]">Financial assistance application</p>
                     <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-950">{{ $application->project?->name }}</h1>
+                    <p class="mt-1 text-xs font-mono text-slate-500">{{ $application->project?->project_code ?? 'Project reference unavailable' }}</p>
                     <p class="mt-2 text-sm text-slate-500">
                         Submitted {{ $application->created_at?->format('M j, Y \a\t g:i A') }}
                     </p>
@@ -98,12 +99,16 @@
                     </section>
                     @endif
 
-                    @if ($application->review_note)
+                    @if ($application->reviewed_at)
                     <section class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <h2 class="text-sm font-semibold text-slate-800">Reviewer note</h2>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{{ $application->review_note }}</p>
-                        @if ($application->reviewer)
-                        <p class="mt-2 text-xs text-slate-500">Reviewed by {{ $application->reviewer->name }} on {{ $application->reviewed_at?->format('M j, Y') }}</p>
+                        <h2 class="text-sm font-semibold text-slate-800">Review timeline</h2>
+                        <p class="mt-2 text-sm font-semibold text-slate-700">
+                            {{ $application->status?->label ?? 'Application reviewed' }}
+                            @if ($application->reviewer) by {{ $application->reviewer->name }} @endif
+                            · {{ $application->reviewed_at->format('M j, Y g:i A') }}
+                        </p>
+                        @if ($application->review_note)
+                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{{ $application->review_note }}</p>
                         @endif
                     </section>
                     @endif
@@ -117,21 +122,13 @@
                             <div class="mt-4 border-t border-white/15 pt-3">
                                 <p class="text-xs font-bold uppercase tracking-wide text-emerald-100/75">Approved amount</p>
                                 <p class="mt-1 text-xl font-bold">{{ $currency->format($application->approved_amount) }}</p>
-                                <p class="mt-1 text-xs text-emerald-100/75">Allocated once from the project fund</p>
+                                <p class="mt-1 text-xs text-emerald-100/75">Approval makes the application eligible for disbursement; it does not itself record a payout.</p>
                             </div>
                         @endif
                         <div class="mt-4 border-t border-white/15 pt-3 text-sm text-emerald-50/85">
                             <span>Case #{{ $application->getKey() }}</span>
                         </div>
                     </section>
-
-                    @if ($canReview && $application->status?->key === 'approved')
-                        <x-assistance-payout-panel :application="$application" :currency="$currency" :admin="true" />
-                    @endif
-
-                    @if ($canReview && $application->status?->key === 'approved')
-                        <x-assistance-payout-panel :application="$application" :currency="$currency" :admin="true" />
-                    @endif
 
                 </aside>
 
