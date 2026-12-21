@@ -34,6 +34,22 @@ class InAppNotificationController
         }
 
         $notifications = $query->paginate(10)->withQueryString();
+        $roleAssignmentChangeIds = $notifications->getCollection()
+            ->map(static fn (DatabaseNotification $notification): mixed => data_get(
+                $notification->data,
+                'role_assignment_change_id'
+            ))
+            ->filter(static fn (mixed $id): bool => is_numeric($id))
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values();
+        $roleAssignmentStatuses = $roleAssignmentChangeIds->isEmpty()
+            ? []
+            : RoleAssignmentChange::query()
+                ->where('user_id', $user->getKey())
+                ->whereIn('id', $roleAssignmentChangeIds)
+                ->pluck('status', 'id')
+                ->all();
         $safeActionUrls = [];
         $legacyRoleRefreshes = [];
 
@@ -57,8 +73,10 @@ class InAppNotificationController
             'notifications' => $notifications,
             'filter' => $filter,
             'unreadCount' => $user->unreadNotifications()->count(),
+            'readCount' => $this->clearableReadNotifications($user)->count(),
             'safeActionUrls' => $safeActionUrls,
             'legacyRoleRefreshes' => $legacyRoleRefreshes,
+            'roleAssignmentStatuses' => $roleAssignmentStatuses,
         ]);
     }
 
@@ -90,18 +108,38 @@ class InAppNotificationController
             ->with('success', 'All notifications marked as read.');
     }
 
+    public function clearRead(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $this->clearableReadNotifications($user)->delete();
+
+        return redirect()
+            ->to($this->notificationIndexUrl($request, preservePage: false))
+            ->with('success', 'Read notifications cleared. Pending role changes were kept.');
+    }
+
     public function confirmRoleChange(
         Request $request,
         RoleAssignmentChange $roleAssignmentChange
     ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
         try {
             $this->roleAssignments->confirmRoleAssignmentChange(
-                $request->user(),
+                $user,
                 $roleAssignmentChange
             );
         } catch (ValidationException $exception) {
             return back()->withErrors($exception->errors());
         }
+
+        $this->markRoleAssignmentNotificationConfirmed(
+            $user,
+            (int) $roleAssignmentChange->getKey()
+        );
 
         return $this->logoutAndRedirectToLogin($request);
     }
@@ -216,4 +254,39 @@ class InAppNotificationController
             parse_url(route('login'), PHP_URL_PATH),
         ], true);
     }
+
+    private function markRoleAssignmentNotificationConfirmed(User $user, int $changeId): void
+    {
+        $user->notifications()
+            ->where('data->role_assignment_change_id', $changeId)
+            ->get()
+            ->each(function (DatabaseNotification $notification): void {
+                $data = $notification->data;
+                $data['role_assignment_status'] = RoleAssignmentChange::STATUS_CONFIRMED;
+
+                $notification->forceFill([
+                    'data' => $data,
+                    'read_at' => $notification->read_at ?? now(),
+                ])->save();
+            });
+    }
+
+    private function clearableReadNotifications(User $user)
+    {
+        $pendingChangeIds = RoleAssignmentChange::query()
+            ->where('user_id', $user->getKey())
+            ->where('status', RoleAssignmentChange::STATUS_PENDING)
+            ->pluck('id');
+        $query = $user->readNotifications();
+
+        if ($pendingChangeIds->isNotEmpty()) {
+            $query->where(function ($query) use ($pendingChangeIds): void {
+                $query->whereNull('data->role_assignment_change_id')
+                    ->orWhereNotIn('data->role_assignment_change_id', $pendingChangeIds);
+            });
+        }
+
+        return $query;
+    }
+
 }

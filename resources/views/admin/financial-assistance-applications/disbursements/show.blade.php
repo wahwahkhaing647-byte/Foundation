@@ -32,7 +32,7 @@
             <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-950">{{ $applicationReference }}</h1>
             <p class="mt-1 text-sm text-slate-600">Approved {{ $application->reviewed_at?->format('M j, Y') ?? 'date unavailable' }}@if ($application->reviewer) by {{ $application->reviewer->name }}@endif</p>
         </div>
-        @if ($application->disbursed_at)
+        @if ($application->disbursement?->disbursed_at)
             <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-800">
                 <x-icon name="check-circle" class="h-4 w-4" /> Paid
             </span>
@@ -113,14 +113,14 @@
                             </p>
                         </div>
                     </li>
-                    @if ($application->disbursed_at)
+                    @if ($application->disbursement?->disbursed_at)
                         <li class="relative flex gap-3 pb-5">
                             <span class="relative mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800"><x-icon name="check" class="h-3 w-3" /></span>
                             <div>
                                 <p class="text-sm font-semibold text-slate-900">Payout recorded</p>
                                 <p class="mt-0.5 text-xs text-slate-500">
-                                    {{ $application->disbursed_at->format('M j, Y g:i A') }}
-                                    @if ($application->disburser) · {{ $application->disburser->name }} @endif
+                                    {{ $application->disbursement->disbursed_at->format('M j, Y g:i A') }}
+                                    @if ($application->disbursement->disburser) · {{ $application->disbursement->disburser->name }} @endif
                                 </p>
                             </div>
                         </li>
@@ -141,15 +141,15 @@
                             </div>
                         </li>
                     @endif
-                    @if ($application->received_at)
+                    @if ($application->disbursement?->received_at)
                         <li class="relative flex gap-3">
                             <span class="relative mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800"><x-icon name="check" class="h-3 w-3" /></span>
                             <div>
                                 <p class="text-sm font-semibold text-slate-900">Receipt confirmed by beneficiary</p>
-                                <p class="mt-0.5 text-xs text-slate-500">{{ $application->received_at->format('M j, Y g:i A') }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $application->disbursement->received_at->format('M j, Y g:i A') }}</p>
                             </div>
                         </li>
-                    @elseif ($application->disbursed_at)
+                    @elseif ($application->disbursement?->disbursed_at)
                         <li class="flex gap-3">
                             <span class="relative mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500"><x-icon name="clock-3" class="h-3 w-3" /></span>
                             <div>

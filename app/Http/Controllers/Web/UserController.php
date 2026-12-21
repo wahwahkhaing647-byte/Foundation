@@ -2,62 +2,41 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Requests\UserIndexRequest;
 use App\Http\Requests\UserManagementRequest;
-use App\Models\Role;
 use App\Models\User;
-use App\Services\ActivityLogService;
 use App\Services\users;
-use App\Support\AdminDashboardAccess;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
-use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(
-        private users $userService,
-        private ActivityLogService $activityLogs
-    ) {}
+    public function __construct(private users $userService) {}
 
-    public function index(Request $request): View|Response
+    public function index(UserIndexRequest $request): View|Response
     {
-        $this->authorize('viewAny', User::class);
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:255'],
-            'role' => ['nullable', 'integer', Rule::exists('roles', 'id')->where('guard_name', 'web')],
-            'verified' => ['nullable', 'in:verified,unverified'],
-            'sort' => ['nullable', Rule::in(['name', 'email', 'email_verified_at', 'created_at', 'roles_count'])],
-            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
-        ]);
-
-        $viewData = [
-            'users' => $this->userService->paginateForAdministration($filters),
-            'roles' => $request->ajax()
-                ? collect()
-                : Role::query()->where('guard_name', 'web')->orderBy('name')->get(['id', 'name']),
-            'filters' => $filters,
-        ];
+        $viewData = $this->userService->indexData(
+            $this->authenticatedUser($request),
+            $request->validated(),
+            $request->ajax()
+        );
 
         return $request->ajax()
             ? response()->view('users.partials.results', $viewData)
             : view('users.index', $viewData);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $this->authorize('create', User::class);
 
-        return view('users.create', [
-            'roles' => $this->assignableRoles(),
-            'canAssignRoles' => AdminDashboardAccess::isSuperAdmin(request()->user()),
-        ]);
+        return view('users.create', $this->userService->createFormData($this->authenticatedUser($request)));
     }
 
     public function store(UserManagementRequest $request): RedirectResponse
@@ -68,34 +47,21 @@ class UserController extends Controller
         return redirect()->route('role.users.index')->with('success', 'User created.');
     }
 
-    public function show(string $roleSlug, User $user): View
+    public function show(Request $request, string $roleSlug, User $user): View
     {
         $this->authorize('view', $user);
-        $user = $this->userService->loadForAdministration($user);
-        $roleHistories = request()->user()?->can('view activity logs')
-            ? $this->activityLogs->paginateRoleChangesFor($user)
-            : null;
 
-        return view('users.show', [
-            'user' => $user,
-            'roleHistories' => $roleHistories,
-        ]);
+        return view('users.show', $this->userService->showData($this->authenticatedUser($request), $user));
     }
 
-    public function edit(string $roleSlug, User $user): View
+    public function edit(Request $request, string $roleSlug, User $user): View
     {
         $this->authorize('update', $user);
-        $user = $this->userService->loadForAdministration($user);
-        $canAssignRoles = AdminDashboardAccess::isSuperAdmin(request()->user());
 
-        return view('users.edit', [
-            'user' => $user,
-            'roles' => $this->assignableRoles(),
-            'canAssignRoles' => $canAssignRoles,
-            'pendingRoleApplication' => $canAssignRoles
-                ? $this->userService->pendingRoleApplication($user)
-                : null,
-        ]);
+        return view('users.edit', $this->userService->editFormData(
+            $this->authenticatedUser($request),
+            $user
+        ));
     }
 
     public function update(UserManagementRequest $request, string $roleSlug, User $user): RedirectResponse
@@ -106,29 +72,37 @@ class UserController extends Controller
         return redirect()->route('role.users.show', ['user' => $user])->with('success', 'User updated.');
     }
 
+    public function updateStatus(Request $request, string $roleSlug, User $user): RedirectResponse
+    {
+        $actor = $this->authenticatedUser($request);
+        $this->authorize('update', $user);
+        abort_if($actor->is($user), 403);
+
+        $validated = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $isActive = (bool) $validated['is_active'];
+
+        $this->userService->setActiveForAdministration($user, $isActive);
+
+        return redirect()
+            ->route('role.users.show', ['user' => $user])
+            ->with('success', $isActive ? 'User account activated.' : 'User account deactivated.');
+    }
+
     public function destroy(string $roleSlug, User $user): RedirectResponse
     {
         $this->authorize('delete', $user);
-
-        if (! $this->userService->deleteAccount($user)) {
-            return back()->withErrors([
-                'deletion' => users::FINANCIAL_HISTORY_DELETION_MESSAGE,
-            ]);
-        }
+        $this->userService->deleteForAdministration($user);
 
         return redirect()->route('role.users.index')->with('success', 'User deleted.');
     }
 
-    private function assignableRoles(): Collection
+    private function authenticatedUser(Request $request): User
     {
-        if (! AdminDashboardAccess::isSuperAdmin(request()->user())) {
-            return new Collection;
-        }
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
 
-        return Role::query()
-            ->where('guard_name', 'web')
-            ->withCount('permissions')
-            ->orderBy('name')
-            ->get();
+        return $user;
     }
 }

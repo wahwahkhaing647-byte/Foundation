@@ -82,7 +82,7 @@ class FoundationRbacSeeder extends Seeder
                 'submit assistance applications',
 
                 'view donations',
-                'manage donations',
+                // 'manage donations',
                 'view own donations',
                 'donate',
 
@@ -140,7 +140,7 @@ class FoundationRbacSeeder extends Seeder
                     'review assistance applications',
 
                     'view donations',
-                    'manage donations',
+                    // 'manage donations',
 
                     'view payments',
                     'verify payments',
@@ -165,6 +165,7 @@ class FoundationRbacSeeder extends Seeder
                     'view projects',
                     'manage projects',
                     'manage own profile',
+                    'view donations',
 
                     'view assistance applications',
                     'review assistance applications',
@@ -176,7 +177,9 @@ class FoundationRbacSeeder extends Seeder
                     'view projects',
 
                     'view donations',
-                    'manage donations',
+                    // 'manage donations',
+                    'view assistance applications',
+
                     'manage disbursements',
 
                     'view payments',

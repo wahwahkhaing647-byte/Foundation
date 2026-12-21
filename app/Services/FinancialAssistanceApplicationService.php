@@ -2,6 +2,7 @@
 namespace App\Services;
 
 use App\Contracts\FinancialAssistanceApplicationInterface;
+use App\Models\AssistanceDisbursement;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\Media;
 use App\Models\Project;
@@ -38,7 +39,7 @@ class FinancialAssistanceApplicationService extends Common
     public function allByRole(?string $role = null): LengthAwarePaginator
     {
         if ($this->isReviewRoute()) {
-            Gate::authorize('review assistance applications');
+            Gate::authorize('viewAll', FinancialAssistanceApplication::class);
         }
 
         if (
@@ -60,7 +61,7 @@ class FinancialAssistanceApplicationService extends Common
     public function search(array $filters): LengthAwarePaginator
     {
         if ($this->isReviewRoute()) {
-            Gate::authorize('review assistance applications');
+            Gate::authorize('viewAll', FinancialAssistanceApplication::class);
 
             return $this->applicationRepository->getReviewApplications($this->reviewFilters($filters));
         }
@@ -503,20 +504,27 @@ class FinancialAssistanceApplicationService extends Common
                 ]);
             }
 
-            if ($application->disbursed_at !== null) {
+            $disbursement = $application->disbursement()
+                ->lockForUpdate()
+                ->first();
+
+            if ($disbursement?->disbursed_at !== null) {
                 throw ValidationException::withMessages([
                     'payment_method' => 'Payment details cannot be changed after the administrator has paid.',
                 ]);
             }
 
-            $this->update($id, [
+            $application->update([
+                'contact_phone' => $data['contact_phone'] ?? $application->contact_phone,
+            ]);
+
+            $application->disbursement()->updateOrCreate([], [
                 'payment_method' => $data['payment_method'],
                 'payment_provider' => $data['payment_provider'] ?? null,
                 'payment_account_holder' => $data['account_holder'] ?? null,
                 'payment_account_number' => $data['account_number'] ?? null,
                 'collection_date' => $data['collection_date'] ?? null,
                 'collection_instructions' => $data['collection_instructions'] ?? null,
-                'contact_phone' => $data['contact_phone'] ?? $application->contact_phone,
             ]);
 
             return $this->findById($id);
@@ -533,6 +541,9 @@ class FinancialAssistanceApplicationService extends Common
                 (int) $application->getKey()
             );
             $lockedApplication->load('status.category');
+            $disbursement = $lockedApplication->disbursement()
+                ->lockForUpdate()
+                ->first();
 
             if (
                 $lockedApplication->status?->key !== 'approved'
@@ -543,7 +554,7 @@ class FinancialAssistanceApplicationService extends Common
                 ]);
             }
 
-            if ($lockedApplication->disbursed_at !== null) {
+            if ($disbursement?->disbursed_at !== null) {
                 throw ValidationException::withMessages([
                     'payment' => 'This application has already been marked as paid.',
                 ]);
@@ -555,13 +566,13 @@ class FinancialAssistanceApplicationService extends Common
                 ]);
             }
 
-            if (! $this->hasPaymentDetails($lockedApplication)) {
+            if ($disbursement === null || ! $this->hasPaymentDetails($lockedApplication, $disbursement)) {
                 throw ValidationException::withMessages([
                     'payment' => 'The applicant must choose and submit a payment method before payment.',
                 ]);
             }
 
-            $this->applicationRepository->update((int) $application->getKey(), [
+            $disbursement->update([
                 'disbursed_at' => now(),
                 'disbursed_by' => $reviewer->getKey(),
             ]);
@@ -599,24 +610,28 @@ class FinancialAssistanceApplicationService extends Common
                 (int) $application->getKey()
             );
             $lockedApplication->load('status.category');
+            $disbursement = $lockedApplication->disbursement()
+                ->lockForUpdate()
+                ->first();
 
             if (
                 $lockedApplication->status?->key !== 'approved'
                 || $lockedApplication->status?->category?->key !== 'financial-assistance-application-status'
-                || $lockedApplication->disbursed_at === null
+                || $disbursement === null
+                || $disbursement->disbursed_at === null
             ) {
                 throw ValidationException::withMessages([
                     'receipt' => 'You can confirm receipt after the administrator records payment.',
                 ]);
             }
 
-            if ($lockedApplication->received_at !== null) {
+            if ($disbursement->received_at !== null) {
                 throw ValidationException::withMessages([
                     'receipt' => 'Receipt has already been confirmed for this application.',
                 ]);
             }
 
-            $this->applicationRepository->update((int) $application->getKey(), [
+            $disbursement->update([
                 'received_at' => now(),
             ]);
         });
@@ -630,7 +645,7 @@ class FinancialAssistanceApplicationService extends Common
     {
         $application = $this->findById($applicationId);
         Gate::forUser($user)->authorize(
-            $application->isOwnedBy($user) ? 'view' : 'review',
+            'view',
             $application
         );
 
@@ -711,15 +726,18 @@ class FinancialAssistanceApplicationService extends Common
         );
     }
 
-    private function hasPaymentDetails(FinancialAssistanceApplication $application): bool
+    private function hasPaymentDetails(
+        FinancialAssistanceApplication $application,
+        ?AssistanceDisbursement $disbursement
+    ): bool
     {
-        if ($application->payment_method === 'transfer') {
-            return filled($application->payment_provider)
-                && filled($application->payment_account_holder)
-                && filled($application->payment_account_number);
+        if ($disbursement?->payment_method === 'transfer') {
+            return filled($disbursement->payment_provider)
+                && filled($disbursement->payment_account_holder)
+                && filled($disbursement->payment_account_number);
         }
 
-        return $application->payment_method === 'collection'
+        return $disbursement?->payment_method === 'collection'
             && filled($application->contact_phone);
     }
 

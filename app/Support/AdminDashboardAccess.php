@@ -145,6 +145,25 @@ final class AdminDashboardAccess
      */
     public static function assignedRoles(User $user): EloquentCollection
     {
+        if ($user->relationLoaded('roles')) {
+            $loadedRoles = $user->getRelation('roles');
+
+            if (
+                $loadedRoles->isEmpty()
+                || $loadedRoles->every(
+                    fn (Role $role): bool => array_key_exists('guard_name', $role->getAttributes())
+                )
+            ) {
+                return new EloquentCollection(
+                    $loadedRoles
+                        ->where('guard_name', 'web')
+                        ->sortBy('name')
+                        ->values()
+                        ->all()
+                );
+            }
+        }
+
         return $user->roles()
             ->where('guard_name', 'web')
             ->orderBy('name')

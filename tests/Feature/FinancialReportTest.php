@@ -392,7 +392,7 @@ class FinancialReportTest extends TestCase
         ?string $approvedAmount,
         ?string $disbursedAt = null
     ): FinancialAssistanceApplication {
-        return FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->create([
             'project_id' => $project->getKey(),
             'user_id' => User::factory()->create()->getKey(),
             'status_id' => $status->getKey(),
@@ -402,7 +402,11 @@ class FinancialReportTest extends TestCase
             'home_address' => '123 Example Street',
             'family_member_count' => 2,
             'reason' => 'Education costs.',
-            'disbursed_at' => $disbursedAt,
         ]);
+        if ($disbursedAt !== null) {
+            $application->disbursement()->create(['disbursed_at' => $disbursedAt]);
+        }
+
+        return $application;
     }
 }

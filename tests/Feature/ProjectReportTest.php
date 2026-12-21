@@ -488,7 +488,7 @@ class ProjectReportTest extends TestCase
         ?string $approvedAmount = null,
         ?string $disbursedAt = null
     ): FinancialAssistanceApplication {
-        return FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->create([
             'project_id' => $project->getKey(),
             'user_id' => $beneficiary->getKey(),
             'status_id' => $status->getKey(),
@@ -499,8 +499,12 @@ class ProjectReportTest extends TestCase
             'family_member_count' => 2,
             'reason' => 'PRIVATE-PROJECT-REASON',
             'review_note' => 'PRIVATE-PROJECT-REVIEW',
-            'disbursed_at' => $disbursedAt,
         ]);
+        if ($disbursedAt !== null) {
+            $application->disbursement()->create(['disbursed_at' => $disbursedAt]);
+        }
+
+        return $application;
     }
 
     private function userWithRole(string $roleName): User

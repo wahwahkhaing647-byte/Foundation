@@ -1,7 +1,7 @@
 <div class="surface-card overflow-hidden">
     @if ($users->count())
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[48rem] text-left">
+            <table class="w-full min-w-[56rem] text-left">
                 <thead>
                     <tr class="table-heading border-b border-slate-100">
                         @foreach (['name' => 'User', 'roles_count' => 'Current role', 'email_verified_at' => 'Email status', 'created_at' => 'Joined'] as $field => $label)
@@ -16,6 +16,7 @@
                                 </button>
                             </th>
                         @endforeach
+                        <th scope="col" class="px-5 py-3.5 font-medium sm:px-6">Account status</th>
                         <th scope="col" class="px-5 py-3.5 text-right font-medium sm:px-6">Actions</th>
                     </tr>
                 </thead>
@@ -49,12 +50,19 @@
                                 @endif
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-sm text-slate-500">{{ $user->created_at?->format('M j, Y') }}</td>
+                            <td class="px-5 py-3.5">
+                                @if ($user->is_active)
+                                    <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Active</span>
+                                @else
+                                    <span class="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">Inactive</span>
+                                @endif
+                            </td>
                             <td class="px-5 py-3.5 sm:px-6">
-                                <div class="flex justify-end gap-1">
+                                <div class="flex flex-wrap justify-end gap-1">
                                     <a href="{{ route('role.users.show', ['user' => $user]) }}" class="icon-button" aria-label="View {{ $user->name }}"><x-icon name="arrow-up-right" class="h-4 w-4" /></a>
-                                    @can('update', $user)
+                                    @if ($canUpdateUsers->get($user->getKey(), false))
                                         <a href="{{ route('role.users.edit', ['user' => $user]) }}" class="icon-button" aria-label="Edit {{ $user->name }}"><x-icon name="pencil" class="h-4 w-4" /></a>
-                                    @endcan
+                                    @endif
                                 </div>
                             </td>
                         </tr>

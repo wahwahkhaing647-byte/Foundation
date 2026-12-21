@@ -31,6 +31,12 @@ interface RoleAssignmentInterface
         ?string $reason = null
     ): void;
 
+    public function requestRoleAssignmentChange(
+        User $user,
+        Role $targetRole,
+        User $assignedBy
+    ): ?RoleAssignmentChange;
+
     public function replaceRole(
         User $user,
         Role $role,

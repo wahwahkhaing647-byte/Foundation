@@ -197,18 +197,20 @@ class FundManagerDashboardTest extends TestCase
             'is_active' => true,
         ]);
         foreach ([['40.00', now()], ['20.00', null]] as [$approvedAmount, $disbursedAt]) {
-            FinancialAssistanceApplication::query()->create([
+            $application = FinancialAssistanceApplication::query()->create([
                 'project_id' => $projects[0]->getKey(),
                 'user_id' => User::factory()->create()->getKey(),
                 'status_id' => $approvedStatus->getKey(),
                 'requested_amount' => $approvedAmount,
                 'approved_amount' => $approvedAmount,
-                'disbursed_at' => $disbursedAt,
                 'contact_phone' => '+1 555 0100',
                 'home_address' => '123 Example Street',
                 'family_member_count' => 2,
                 'reason' => 'Emergency support.',
             ]);
+            if ($disbursedAt !== null) {
+                $application->disbursement()->create(['disbursed_at' => $disbursedAt]);
+            }
         }
 
         $this->actingAs($manager)
@@ -347,7 +349,7 @@ class FundManagerDashboardTest extends TestCase
             });
     }
 
-    public function test_sidebar_separates_fund_manager_disbursement_navigation_from_assistance_review(): void
+    public function test_sidebar_shows_assistance_applications_for_view_permission_without_granting_review(): void
     {
         $this->seed(FoundationRbacSeeder::class);
         $superAdmin = User::factory()->create();
@@ -394,8 +396,7 @@ class FundManagerDashboardTest extends TestCase
         foreach ([
             route('role.fund-overview', ['roleSlug' => 'super-admin']),
             route('role.donations.index', ['roleSlug' => 'super-admin']),
-            route('role.donations.index', ['roleSlug' => 'super-admin', 'status' => 'pending']),
-            route('role.financial-assistance-applications.review', ['roleSlug' => 'super-admin', 'status' => 'approved']),
+            route('role.financial-assistance-applications.disbursements.index', ['roleSlug' => 'super-admin']),
             route('role.reports.financial', ['roleSlug' => 'super-admin']),
             route('role.financial-assistance-applications.review', ['roleSlug' => 'super-admin']),
         ] as $href) {
@@ -417,16 +418,19 @@ class FundManagerDashboardTest extends TestCase
         ] as $label) {
             $this->assertStringContainsString($label, $fundManagerSidebar);
         }
-        $this->assertStringNotContainsString('Assistance Applications', $fundManagerSidebar);
+        $this->assertStringContainsString('Assistance Applications', $fundManagerSidebar);
         foreach ([
             route('role.fund-overview', ['roleSlug' => 'fund-manager']),
             route('role.donations.index', ['roleSlug' => 'fund-manager']),
-            route('role.donations.index', ['roleSlug' => 'fund-manager', 'status' => 'pending']),
-            route('role.financial-assistance-applications.review', ['roleSlug' => 'fund-manager', 'status' => 'approved']),
+            route('role.financial-assistance-applications.disbursements.index', ['roleSlug' => 'fund-manager']),
             route('role.reports.financial', ['roleSlug' => 'fund-manager']),
+            route('role.financial-assistance-applications.review', ['roleSlug' => 'fund-manager']),
         ] as $href) {
             $this->assertSame(1, substr_count($fundManagerSidebar, 'href="'.$href.'"'));
         }
+        $this->get(route('role.financial-assistance-applications.review', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertDontSee('Export CSV');
         $this->assertFalse($fundManager->can('review assistance applications'));
 
         $assistanceAdminResponse = $this->actingAs($assistanceAdmin)
@@ -535,18 +539,18 @@ class FundManagerDashboardTest extends TestCase
             'family_member_count' => 2,
             'reason' => 'Emergency support.',
         ]);
-        FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->create([
             'project_id' => $activeProject->getKey(),
             'user_id' => User::factory()->create()->getKey(),
             'status_id' => $approvedStatus->getKey(),
             'requested_amount' => '200.00',
             'approved_amount' => '200.00',
-            'disbursed_at' => now(),
             'contact_phone' => '+1 555 0101',
             'home_address' => '456 Example Street',
             'family_member_count' => 3,
             'reason' => 'School supplies.',
         ]);
+        $application->disbursement()->create(['disbursed_at' => now()]);
 
         $this->actingAs($manager)
             ->get(route('role.dashboard', ['roleSlug' => 'fund-manager']))

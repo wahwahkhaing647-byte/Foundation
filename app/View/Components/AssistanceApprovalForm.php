@@ -12,6 +12,10 @@ class AssistanceApprovalForm extends Component
 {
     public string $maximumApproval;
 
+    public string $maximumApprovalInput;
+
+    public string $approvalInput;
+
     public string $availableBalance;
 
     public string $routePrefix;
@@ -28,7 +32,14 @@ class AssistanceApprovalForm extends Component
             $fundTotals->toCents($application->requested_amount),
             max(0, $availableCents)
         );
+        $maximumCents = intdiv($maximumCents, 100) * 100;
         $this->maximumApproval = $fundTotals->fromCents($maximumCents);
+        $this->maximumApprovalInput = (string) intdiv($maximumCents, 100);
+        $oldApprovalAmount = old('approved_amount');
+        $this->approvalInput = is_numeric($oldApprovalAmount)
+            && floor((float) $oldApprovalAmount) === (float) $oldApprovalAmount
+                ? (string) (int) $oldApprovalAmount
+                : $this->maximumApprovalInput;
         $this->availableBalance = $fundTotals->fromCents($availableCents);
         $this->routePrefix = request()->routeIs('role.*') ? 'role.' : '';
         $this->routeParameters = request()->route('roleSlug')

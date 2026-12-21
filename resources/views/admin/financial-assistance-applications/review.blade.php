@@ -2,13 +2,19 @@
 @inject('currency', 'App\Services\CurrencyService')
 
 @section('title', 'Financial Assistance Applications')
-@section('description', 'Review beneficiary requests and decide whether assistance is approved or rejected.')
+@section('description', auth()->user()->can('review assistance applications')
+    ? 'Review beneficiary requests and decide whether assistance is approved or rejected.'
+    : 'View submitted financial assistance applications.')
 
 @section('content')
 @php
     $isRoleRoute = request()->routeIs('role.*');
     $routePrefix = $isRoleRoute ? 'role.' : '';
     $roleParams = $isRoleRoute ? ['roleSlug' => request()->route('roleSlug')] : [];
+    $canReview = auth()->user()->can('review assistance applications');
+    $pageDescription = $canReview
+        ? 'Review beneficiary requests and decide whether assistance is approved or rejected.'
+        : 'View submitted financial assistance applications.';
     $reviewRouteName = $routePrefix.'financial-assistance-applications.review';
     $activeFilters = array_filter([
         'search' => $filters['search'] ?? null,
@@ -33,15 +39,16 @@
         <x-icon name="arrow-right" class="h-3.5 w-3.5" />
         <span>Applications</span>
         <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-        <span class="font-semibold text-slate-700">Review</span>
+        <span class="font-semibold text-slate-700">{{ $canReview ? 'Review' : 'Applications' }}</span>
     </nav>
 
     <section class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
             <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Financial Assistance Applications</h2>
-            <p class="mt-1 text-sm text-slate-500">Review beneficiary requests and decide whether assistance is approved or rejected.</p>
+            <p class="mt-1 text-sm text-slate-500">{{ $pageDescription }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
+            @can('submit assistance applications')
             @if (\Illuminate\Support\Facades\Route::has('public.projects.index'))
                 <a href="{{ route('public.projects.index') }}"
                     class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
@@ -49,11 +56,14 @@
                     New application
                 </a>
             @endif
-            <a href="{{ route($routePrefix.'financial-assistance-applications.review.export', $roleParams + $activeFilters) }}"
-                class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50/50">
-                <x-icon name="download" class="h-4 w-4" />
-                Export CSV
-            </a>
+            @endcan
+            @if ($canReview)
+                <a href="{{ route($routePrefix.'financial-assistance-applications.review.export', $roleParams + $activeFilters) }}"
+                    class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50/50">
+                    <x-icon name="download" class="h-4 w-4" />
+                    Export CSV
+                </a>
+            @endif
         </div>
     </section>
 
@@ -149,7 +159,7 @@
 
     <section class="surface-card overflow-hidden rounded-2xl border border-slate-200/80 shadow-sm" aria-label="Financial assistance applications">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 sm:px-6">
-            <h3 class="text-sm font-semibold text-slate-900">Application review queue</h3>
+            <h3 class="text-sm font-semibold text-slate-900">{{ $canReview ? 'Application review queue' : 'Financial assistance applications' }}</h3>
             <span class="text-xs text-slate-500">Showing {{ number_format($applications->count()) }} {{ \Illuminate\Support\Str::plural('application', $applications->count()) }}</span>
         </div>
         <div class="overflow-x-auto">

@@ -47,7 +47,7 @@ class SuperAdminDashboardDesignTest extends TestCase
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertViewIs('dashboard')
-            ->assertSee('Super Admin Control Center')
+            ->assertSee('Super Admin Dashboard')
             ->assertSee('Staff Accounts by Role')
             ->assertSee(route('role.fund-overview', ['roleSlug' => 'super-admin']), false)
             ->assertDontSee('Verified Donation Income')
@@ -179,18 +179,18 @@ class SuperAdminDashboardDesignTest extends TestCase
             'label' => 'Approved',
             'is_active' => true,
         ]);
-        FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->create([
             'project_id' => $project->getKey(),
             'user_id' => User::factory()->create()->getKey(),
             'status_id' => $approvedStatus->getKey(),
             'requested_amount' => '2500.00',
             'approved_amount' => '2500.00',
-            'disbursed_at' => $month,
             'contact_phone' => '+1 555 0100',
             'home_address' => '123 Example Street',
             'family_member_count' => 2,
             'reason' => 'Emergency support.',
         ]);
+        $application->disbursement()->create(['disbursed_at' => $month]);
         FinancialAssistanceApplication::query()->create([
             'project_id' => $project->getKey(),
             'user_id' => User::factory()->create()->getKey(),
@@ -214,15 +214,13 @@ class SuperAdminDashboardDesignTest extends TestCase
             ->assertSee('Communications')
             ->assertSee('Contact Messages')
             ->assertSee(route('role.contact-messages.index', ['roleSlug' => 'super-admin']), false)
-            ->assertDontSee('aria-label="Notifications"', false)
+            ->assertSee('aria-label="Notifications"', false)
             ->assertSee('System Monitoring')
             ->assertSee('Logout')
             ->assertSee('x-show="!sidebarCollapsed"', false)
             ->assertSee('x-show="open && !sidebarCollapsed"', false)
-            ->assertSee('Super Admin Control Center')
-            ->assertSee('Add New User')
-            ->assertSee('System Logs')
-            ->assertSee('Export Report')
+            ->assertSee('Super Admin Dashboard')
+            ->assertSee('Fund Overview')
             ->assertSee('Total Users')
             ->assertSee('Admin Accounts')
             ->assertSee('Active Projects')
@@ -275,10 +273,7 @@ class SuperAdminDashboardDesignTest extends TestCase
 
         $categoryLinkPosition = strpos($html, 'title="Categories"', $projectMenuPosition);
         $projectLinkPosition = strpos($html, 'title="Projects"', $projectMenuPosition);
-        $assistanceMenuPosition = strpos($html, 'id="assistance-donations-menu"');
-        $this->assertNotFalse($assistanceMenuPosition);
-
-        $assistanceLinkPosition = strpos($html, 'title="Financial Assistance"', $assistanceMenuPosition);
+        $assistanceLinkPosition = strpos($html, 'title="Assistance Applications"');
         $reportsPosition = strpos($html, 'aria-controls="reports-menu"');
         $activityHistoryPosition = strpos($html, 'title="Activity History"');
 

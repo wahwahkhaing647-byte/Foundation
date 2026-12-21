@@ -127,7 +127,7 @@ class TwoFactorController extends Controller
     {
         $user = User::find(session('2fa:web:user:id'));
 
-        if (! $user?->two_factor_enabled) {
+        if (! $user?->is_active || ! $user->two_factor_enabled) {
             session()->forget('2fa:web:user:id');
 
             return redirect()->route('login');
@@ -146,10 +146,14 @@ class TwoFactorController extends Controller
         $sessionKey      = $webVerification ? '2fa:web:user:id' : '2fa:user:id';
         $user            = User::find(session($sessionKey));
 
-        if (! $user?->two_factor_enabled) {
+        if (! $user?->is_active || ! $user->two_factor_enabled) {
             session()->forget($sessionKey);
 
-            return redirect()->route('login')->withErrors(['code' => 'Session expired, please login again.']);
+            return redirect()->route('login')->withErrors([
+                'code' => $user?->is_active
+                    ? 'Session expired, please login again.'
+                    : 'This account is inactive. Contact an administrator for help.',
+            ]);
         }
 
         $google2fa = app('pragmarx.google2fa');

@@ -13,11 +13,16 @@
             <a href="{{ route('role.users.edit', ['user' => $user]) }}" class="btn-secondary"><x-icon name="pencil" class="h-4 w-4" /> Edit user</a>
         @endcan
         @if (!auth()->user()->is($user))
-            @can('delete', $user)
-                <form action="{{ route('role.users.destroy', ['user' => $user]) }}" method="POST" onsubmit="return confirm('Delete this account? This action cannot be undone.')">
+            @can('update', $user)
+                <form action="{{ route('role.users.status', ['user' => $user]) }}" method="POST"
+                    onsubmit="return confirm('{{ $user->is_active ? 'Are you sure you want to deactivate this user? They will no longer be able to log in.' : 'Are you sure you want to activate this user?' }}')">
                     @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn-danger"><x-icon name="trash-2" class="h-4 w-4" /> Delete</button>
+                    @method('PATCH')
+                    <input type="hidden" name="is_active" value="{{ $user->is_active ? 0 : 1 }}">
+                    <button type="submit" class="{{ $user->is_active ? 'btn-danger' : 'btn-secondary' }}">
+                        <x-icon :name="$user->is_active ? 'x' : 'check'" class="h-4 w-4" />
+                        {{ $user->is_active ? 'Deactivate' : 'Activate' }}
+                    </button>
                 </form>
             @endcan
         @endif
@@ -34,6 +39,16 @@
             </div>
         </div>
         <dl class="grid gap-x-6 gap-y-5 pt-5 sm:grid-cols-2">
+            <div>
+                <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Account status</dt>
+                <dd class="mt-1.5 text-sm font-medium">
+                    @if ($user->is_active)
+                        <span class="inline-flex items-center gap-1.5 text-emerald-700"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> Active</span>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 text-rose-700"><span class="h-2 w-2 rounded-full bg-rose-500"></span> Inactive</span>
+                    @endif
+                </dd>
+            </div>
             <div>
                 <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Email status</dt>
                 <dd class="mt-1.5 text-sm font-medium text-slate-700">

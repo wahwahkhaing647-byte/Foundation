@@ -153,9 +153,9 @@ class RoleAssignmentRepository implements RoleAssignmentRepositoryInterface
                 ]);
             }
 
-            if (! in_array($targetRole->name, config('foundation.roles.approval_required', []), true)) {
+            if ($targetRole->guard_name !== 'web') {
                 throw ValidationException::withMessages([
-                    'role_change' => 'The target role is not a direct staff role.',
+                    'role_change' => 'The target role is not available for web accounts.',
                 ]);
             }
 

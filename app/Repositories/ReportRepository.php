@@ -89,8 +89,8 @@ class ReportRepository implements ReportInterface
         }
 
         foreach ($applications as $application) {
-            if ($application->disbursed_at !== null) {
-                $eventDates->push(CarbonImmutable::instance($application->disbursed_at));
+            if ($application->disbursement?->disbursed_at !== null) {
+                $eventDates->push(CarbonImmutable::instance($application->disbursement->disbursed_at));
             }
         }
 
@@ -117,7 +117,7 @@ class ReportRepository implements ReportInterface
         }
 
         foreach ($applications as $application) {
-            $monthKey = $application->disbursed_at?->format('Y-m');
+            $monthKey = $application->disbursement?->disbursed_at?->format('Y-m');
 
             if ($monthKey !== null && isset($monthlyTotals[$monthKey])) {
                 $monthlyTotals[$monthKey]['outflow_cents'] += $this->financialAmountToCents($application->approved_amount);
@@ -183,11 +183,13 @@ class ReportRepository implements ReportInterface
         foreach ($applications as $application) {
             $amountCents = $this->financialAmountToCents($application->approved_amount);
             $transactions[] = [
-                'date' => $application->disbursed_at,
+                'date' => $application->disbursement?->disbursed_at,
                 'project' => $application->project?->name ?? 'General Fund',
                 'type' => 'Disbursement (Outflow)',
                 'amount' => $amountCents / 100,
-                'method' => filled($application->payment_method) ? $application->payment_method : '—',
+                'method' => filled($application->disbursement?->payment_method)
+                    ? $application->disbursement->payment_method
+                    : '—',
                 'status' => 'Completed (Paid)',
                 'direction' => 'outflow',
             ];
@@ -211,23 +213,27 @@ class ReportRepository implements ReportInterface
     private function paidAssistanceBetween(?CarbonImmutable $fromDate, ?CarbonImmutable $toDate): Builder
     {
         $query = FinancialAssistanceApplication::query()
-            ->whereNotNull('disbursed_at')
+            ->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                ->whereNotNull('disbursed_at'))
             ->whereNotNull('approved_amount')
             ->whereHas('status', static fn (Builder $status): Builder => $status
                 ->where('key', 'approved')
                 ->whereHas('category', static fn (Builder $category): Builder => $category
                     ->where('key', 'financial-assistance-application-status')))
             ->with([
+                'disbursement:id,financial_assistance_application_id,payment_method,disbursed_at',
                 'project:id,name,category_id',
                 'project.category:id,name',
             ]);
 
         if ($fromDate !== null) {
-            $query->where('disbursed_at', '>=', $fromDate);
+            $query->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                ->where('disbursed_at', '>=', $fromDate));
         }
 
         if ($toDate !== null) {
-            $query->where('disbursed_at', '<=', $toDate);
+            $query->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                ->where('disbursed_at', '<=', $toDate));
         }
 
         return $query;
@@ -350,17 +356,24 @@ class ReportRepository implements ReportInterface
     {
         $approvedApplications = $this->assistanceApplicationsForStatus('approved', $filters);
         $paidApplications = $this->assistanceApplicationsForStatus('approved', []);
-        $paidApplications->whereNotNull('disbursed_at');
-        if (filled($filters['from_date'] ?? null)) {
-            $paidApplications->whereDate('disbursed_at', '>=', $filters['from_date']);
-        }
-        if (filled($filters['to_date'] ?? null)) {
-            $paidApplications->whereDate('disbursed_at', '<=', $filters['to_date']);
-        }
+        $paidApplications->whereHas('disbursement', static function (Builder $disbursement) use ($filters): void {
+            $disbursement->whereNotNull('disbursed_at');
+
+            if (filled($filters['from_date'] ?? null)) {
+                $disbursement->whereDate('disbursed_at', '>=', $filters['from_date']);
+            }
+
+            if (filled($filters['to_date'] ?? null)) {
+                $disbursement->whereDate('disbursed_at', '<=', $filters['to_date']);
+            }
+        });
 
         return [
             'paid_count' => $paidApplications->count(),
-            'unpaid_count' => (clone $approvedApplications)->whereNull('disbursed_at')->count(),
+            'unpaid_count' => (clone $approvedApplications)
+                ->whereDoesntHave('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                    ->whereNotNull('disbursed_at'))
+                ->count(),
         ];
     }
 
@@ -398,16 +411,22 @@ class ReportRepository implements ReportInterface
         $paidApplications = FinancialAssistanceApplication::query()
             ->join('master_data_items as paid_status', 'paid_status.id', '=', 'financial_assistance_applications.status_id')
             ->join('master_data_categories as paid_status_category', 'paid_status_category.id', '=', 'paid_status.master_data_category_id')
+            ->join(
+                'assistance_disbursements as payout',
+                'payout.financial_assistance_application_id',
+                '=',
+                'financial_assistance_applications.id'
+            )
             ->where('paid_status_category.key', 'financial-assistance-application-status')
             ->where('paid_status.key', 'approved')
-            ->whereNotNull('financial_assistance_applications.disbursed_at')
+            ->whereNotNull('payout.disbursed_at')
             ->whereNotNull('financial_assistance_applications.approved_amount');
 
         if (filled($filters['from_date'] ?? null)) {
-            $paidApplications->whereDate('financial_assistance_applications.disbursed_at', '>=', $filters['from_date']);
+            $paidApplications->whereDate('payout.disbursed_at', '>=', $filters['from_date']);
         }
         if (filled($filters['to_date'] ?? null)) {
-            $paidApplications->whereDate('financial_assistance_applications.disbursed_at', '<=', $filters['to_date']);
+            $paidApplications->whereDate('payout.disbursed_at', '<=', $filters['to_date']);
         }
 
         $paidApplications

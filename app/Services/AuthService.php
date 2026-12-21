@@ -40,7 +40,7 @@ class AuthService
         // 🔑 Validate credentials
         $user = $this->users->getByEmail($credentials['email']);
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! $user->is_active || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid credentials'

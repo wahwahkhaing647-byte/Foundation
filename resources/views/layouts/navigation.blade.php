@@ -17,21 +17,9 @@ $unreadNotificationCount = $showUserNotifications
     }" class="sticky top-0 z-50 w-full border-b border-slate-200 bg-white shadow-sm">
     <div class="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-8 px-6 sm:px-8 lg:px-12">
         {{-- Brand --}}
-        <a href="{{ route('home') }}" class="group flex shrink-0 items-center gap-3" aria-label="Foundation home">
-
-            <span
-                class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1F4730] text-white shadow-sm transition duration-300 group-hover:-rotate-3 group-hover:shadow-md">
-                <x-icon name="layers" class="h-5 w-5" />
-            </span>
-
-            <span class="leading-tight">
-                <span class="block text-lg font-extrabold tracking-tight text-slate-950">
-                    Foundation
-                </span>
-                <span class="mt-0.5 block text-[10px] font-semibold tracking-[0.12em] text-slate-500 uppercase">
-                    Community &amp; Education Aid
-                </span>
-            </span>
+        <a href="{{ route('home') }}" class="group flex shrink-0 items-center" aria-label="HopeBridge home">
+            <img src="{{ asset('logo.png') }}?v=2" alt="HopeBridge"
+                class="h-14 w-[84px] object-contain transition duration-300 group-hover:scale-[1.03] sm:h-16 sm:w-24">
         </a>
 
         {{-- Desktop Navigation --}}

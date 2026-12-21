@@ -31,14 +31,6 @@
     ];
 @endphp
 
-@if ($summary['legacy_received_without_payment'] > 0)
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
-        <p>{{ number_format($summary['legacy_received_without_payment']) }} received donation records have no received payment record and are excluded from verified income.</p>
-        <a href="{{ $filterUrl(['status' => null, 'legacy_missing_payment' => '1']) }}"
-            class="font-semibold underline underline-offset-2">Review affected records</a>
-    </div>
-@endif
-
 <div class="space-y-4">
     <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500">
         <span>Donations</span>
@@ -52,11 +44,13 @@
             <p class="mt-1 text-sm text-slate-500">View donation records, overall status, and payment-attempt summaries.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('role.donations.export', $roleParams + $activeFilters) }}"
-                class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                <x-icon name="download" class="h-4 w-4" />
-                Export Data
-            </a>
+            @can('view payments')
+                <a href="{{ route('role.donations.export', $roleParams + $activeFilters) }}"
+                    class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                    <x-icon name="download" class="h-4 w-4" />
+                    Export Data
+                </a>
+            @endcan
             <a href="{{ route('role.dashboard', $roleParams) }}"
                 class="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
                 Back to dashboard

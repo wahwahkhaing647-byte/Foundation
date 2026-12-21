@@ -571,6 +571,69 @@ class RolePermissionTest extends TestCase
         $this->assertCount(0, $role->fresh()->permissions);
     }
 
+    public function test_permission_added_by_super_admin_appears_in_role_sidebar_on_next_request(): void
+    {
+        $manageRoles = Permission::create([
+            'name' => 'manage roles',
+            'guard_name' => 'web',
+        ]);
+        $manageSystemPermissions = Permission::create([
+            'name' => 'manage system permissions',
+            'guard_name' => 'web',
+        ]);
+        $viewAssistanceApplications = Permission::create([
+            'name' => 'view assistance applications',
+            'guard_name' => 'web',
+        ]);
+        $viewFunds = Permission::create([
+            'name' => 'view funds',
+            'guard_name' => 'web',
+        ]);
+        $superAdminRole = Role::create([
+            'name' => 'super-admin',
+            'guard_name' => 'web',
+        ]);
+        $fundManagerRole = Role::create([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $fundManagerRole->givePermissionTo($viewFunds);
+        $superAdminRole->givePermissionTo($manageRoles, $manageSystemPermissions);
+        $superAdmin = User::factory()->create(['email_verified_at' => now()]);
+        $superAdmin->assignRole($superAdminRole);
+        $fundManager = User::factory()->create(['email_verified_at' => now()]);
+        $fundManager->assignRole($fundManagerRole);
+
+        $this->actingAs($fundManager)
+            ->get($this->roleRoute('role.dashboard', 'fund-manager'))
+            ->assertOk()
+            ->assertDontSee('Assistance Applications');
+
+        $this->actingAs($superAdmin)
+            ->put($this->roleRoute('role.roles.update', 'super-admin', [
+                'role' => $fundManagerRole,
+            ]), [
+                'name' => 'fund-manager',
+                'permissions' => [
+                    $viewAssistanceApplications->getKey(),
+                    $viewFunds->getKey(),
+                ],
+            ])
+            ->assertRedirect($this->roleRoute('role.roles.index', 'super-admin'));
+
+        $this->actingAs($fundManager)
+            ->get($this->roleRoute('role.dashboard', 'fund-manager'))
+            ->assertOk()
+            ->assertSee('Assistance Applications')
+            ->assertSee(route('role.financial-assistance-applications.review', [
+                'roleSlug' => 'fund-manager',
+            ]), false);
+
+        $this->get(route('role.financial-assistance-applications.review', [
+            'roleSlug' => 'fund-manager',
+        ]))->assertOk();
+    }
+
     public function test_role_management_rejects_permission_ids_from_another_guard(): void
     {
         $manageRoles = Permission::create(['name' => 'manage roles', 'guard_name' => 'web']);

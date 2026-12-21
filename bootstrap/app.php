@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\HydrateUserAcl;
+use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\loggingRequest;
 use App\Http\Middleware\ResolveRoleDashboard;
 use App\Http\Middleware\ShareActiveRole;
@@ -20,10 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->appendToGroup('web', EnsureActiveAccount::class);
         $middleware->alias([
             'xss-protection' => XSSProtection::class,
             'log-request' => loggingRequest::class,
             'acl' => HydrateUserAcl::class,
+            'active.account' => EnsureActiveAccount::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

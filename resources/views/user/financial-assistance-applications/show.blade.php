@@ -8,9 +8,10 @@
 @php
     $isApproved = $data->status?->key === 'approved';
     $approvedAmount = $data->approved_amount ?? $data->requested_amount;
-    $paymentMethodSelected = filled($data->payment_method);
-    $paymentSent = $data->disbursed_at !== null;
-    $receiptConfirmed = $data->received_at !== null;
+    $disbursement = $data->disbursement;
+    $paymentMethodSelected = filled($disbursement?->payment_method);
+    $paymentSent = $disbursement?->disbursed_at !== null;
+    $receiptConfirmed = $disbursement?->received_at !== null;
     $steps = [
         ['Application', 'Completed'],
         ['Review', 'Approved'],
@@ -112,7 +113,7 @@
                     <article data-payment-card="transfer" class="overflow-hidden rounded-xl border border-emerald-700 bg-white shadow-sm">
                         <div class="border-b border-emerald-100 bg-emerald-50/80 px-3 py-2.5">
                             <label class="flex cursor-pointer items-center gap-3">
-                                <input type="radio" name="payment_method" value="transfer" @checked(old('payment_method', $data->payment_method ?? 'transfer') === 'transfer') class="h-4 w-4 accent-emerald-700">
+                                <input type="radio" name="payment_method" value="transfer" @checked(old('payment_method', $disbursement?->payment_method ?? 'transfer') === 'transfer') class="h-4 w-4 accent-emerald-700">
                                 <span class="flex-1">
                                     <span class="block text-sm font-bold text-slate-900">Online transfer</span>
                                     <span class="mt-0.5 block text-xs text-slate-600">Receive assistance through a bank or mobile payment.</span>
@@ -124,19 +125,19 @@
                             <div>
                                 <label for="payment-provider" class="mb-1 block text-xs font-semibold text-slate-700">Payment provider <span class="text-rose-600">*</span></label>
                                 <select id="payment-provider" name="payment_provider" data-payment-required required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">
-                                    <option @selected(old('payment_provider', $data->payment_provider ?? 'AYA Bank') === 'AYA Bank')>AYA Bank</option>
-                                    <option @selected(old('payment_provider', $data->payment_provider) === 'KBZ Bank')>KBZ Bank</option>
-                                    <option @selected(old('payment_provider', $data->payment_provider) === 'KBZPay')>KBZPay</option>
-                                    <option @selected(old('payment_provider', $data->payment_provider) === 'WavePay')>WavePay</option>
+                                    <option @selected(old('payment_provider', $disbursement?->payment_provider ?? 'AYA Bank') === 'AYA Bank')>AYA Bank</option>
+                                    <option @selected(old('payment_provider', $disbursement?->payment_provider) === 'KBZ Bank')>KBZ Bank</option>
+                                    <option @selected(old('payment_provider', $disbursement?->payment_provider) === 'KBZPay')>KBZPay</option>
+                                    <option @selected(old('payment_provider', $disbursement?->payment_provider) === 'WavePay')>WavePay</option>
                                 </select>
                             </div>
                             <div>
                                 <label for="account-holder" class="mb-1 block text-xs font-semibold text-slate-700">Account holder name <span class="text-rose-600">*</span></label>
-                                <input id="account-holder" name="account_holder" type="text" autocomplete="name" value="{{ old('account_holder', $data->payment_account_holder ?? $data->user?->name) }}" data-payment-required required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">
+                                <input id="account-holder" name="account_holder" type="text" autocomplete="name" value="{{ old('account_holder', $disbursement?->payment_account_holder ?? $data->user?->name) }}" data-payment-required required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">
                             </div>
                             <div>
                                 <label for="account-number" class="mb-1 block text-xs font-semibold text-slate-700">Account number <span class="text-rose-600">*</span></label>
-                                <input id="account-number" name="account_number" type="text" inputmode="numeric" autocomplete="off" value="{{ old('account_number', $data->payment_account_number) }}" data-payment-required required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">
+                                <input id="account-number" name="account_number" type="text" inputmode="numeric" autocomplete="off" value="{{ old('account_number', $disbursement?->payment_account_number) }}" data-payment-required required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">
                             </div>
                             <p class="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Make sure the account name matches your registered name.</p>
                         </fieldset>
@@ -145,7 +146,7 @@
                     <article data-payment-card="collection" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                         <div class="border-b border-slate-100 bg-slate-50 px-3 py-2.5">
                             <label class="flex cursor-pointer items-center gap-3">
-                                <input type="radio" name="payment_method" value="collection" @checked(old('payment_method', $data->payment_method) === 'collection') class="h-4 w-4 accent-emerald-700">
+                                <input type="radio" name="payment_method" value="collection" @checked(old('payment_method', $disbursement?->payment_method) === 'collection') class="h-4 w-4 accent-emerald-700">
                                 <span>
                                     <span class="block text-sm font-bold text-slate-900">In-person collection</span>
                                     <span class="mt-0.5 block text-xs text-slate-600">Collect the assistance at our foundation office.</span>
@@ -159,11 +160,11 @@
                             </div>
                             <div>
                                 <label for="collection-date" class="mb-1 block text-xs font-semibold text-slate-700">Preferred collection date <span class="text-slate-400">(optional)</span></label>
-                                <input id="collection-date" name="collection_date" type="date" value="{{ old('collection_date', $data->collection_date?->format('Y-m-d')) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">
+                                <input id="collection-date" name="collection_date" type="date" value="{{ old('collection_date', $disbursement?->collection_date?->format('Y-m-d')) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">
                             </div>
                             <div>
                                 <label for="collection-instructions" class="mb-1 block text-xs font-semibold text-slate-700">Collection instructions <span class="text-slate-400">(optional)</span></label>
-                                <textarea id="collection-instructions" name="collection_instructions" rows="3" placeholder="Any special instructions..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">{{ old('collection_instructions', $data->collection_instructions) }}</textarea>
+                                <textarea id="collection-instructions" name="collection_instructions" rows="3" placeholder="Any special instructions..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15">{{ old('collection_instructions', $disbursement?->collection_instructions) }}</textarea>
                             </div>
                         </fieldset>
                     </article>
@@ -178,54 +179,164 @@
             </form>
             @endif
         @else
-            <header class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Application #{{ $data->getKey() }}</p>
-                    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{{ $data->project?->name ?? 'Financial assistance request' }}</h1>
-                    <p class="mt-2 text-sm text-slate-600">Submitted {{ $data->created_at?->format('M j, Y \\a\\t g:i A') }}</p>
+            <header class="relative isolate overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50 p-5 shadow-sm sm:p-8">
+                <div aria-hidden="true" class="absolute -right-12 -top-16 h-56 w-56 rounded-full bg-emerald-100/70 blur-3xl"></div>
+                <div class="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="flex items-start gap-4">
+                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-800 text-white shadow-lg shadow-emerald-950/15 sm:h-14 sm:w-14">
+                            <x-icon name="layers" class="h-6 w-6" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Financial assistance · Application #{{ $data->getKey() }}</p>
+                            <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{{ $data->project?->name ?? 'Financial assistance request' }}</h1>
+                            <p class="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600">
+                                <x-icon name="calendar" class="h-4 w-4 text-slate-400" />
+                                Submitted {{ $data->created_at?->format('M j, Y \\a\\t g:i A') }}
+                            </p>
+                        </div>
+                    </div>
+                    <span @class([
+                        'inline-flex shrink-0 items-center gap-2 self-start rounded-full px-3.5 py-2 text-sm font-semibold ring-1 ring-inset',
+                        'bg-amber-50 text-amber-800 ring-amber-200' => $data->status?->key === 'pending',
+                        'bg-emerald-50 text-emerald-800 ring-emerald-200' => $isApproved,
+                        'bg-rose-50 text-rose-800 ring-rose-200' => $data->status?->key === 'rejected',
+                        'bg-slate-100 text-slate-700 ring-slate-200' => ! in_array($data->status?->key, ['pending', 'approved', 'rejected'], true),
+                    ])>
+                        <span @class([
+                            'h-2 w-2 rounded-full',
+                            'bg-amber-500' => $data->status?->key === 'pending',
+                            'bg-emerald-500' => $isApproved,
+                            'bg-rose-500' => $data->status?->key === 'rejected',
+                            'bg-slate-500' => ! in_array($data->status?->key, ['pending', 'approved', 'rejected'], true),
+                        ])></span>
+                        {{ $data->status?->label ?? 'Unknown status' }}
+                    </span>
                 </div>
-                <span @class(['inline-flex rounded-full px-3.5 py-1.5 text-sm font-semibold', 'bg-amber-100 text-amber-900' => $data->status?->key === 'pending', 'bg-emerald-100 text-emerald-900' => $isApproved, 'bg-rose-100 text-rose-900' => $data->status?->key === 'rejected', 'bg-slate-100 text-slate-700' => ! in_array($data->status?->key, ['pending', 'approved', 'rejected'], true)])>{{ $data->status?->label ?? 'Unknown status' }}</span>
             </header>
 
-            <div class="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+            <div class="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.8fr)]">
                 <div class="space-y-5">
-                    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-                        <h2 class="text-lg font-bold text-slate-900">Your request</h2>
-                        <p class="mt-1 text-sm text-slate-500">The details you provided for this project.</p>
-                        <div class="mt-6 border-t border-slate-100 pt-5">
-                            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Reason for assistance</h3>
-                            <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $data->reason }}</p>
+                    <article class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
+                        <header class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+                                <x-icon name="file-text" class="h-5 w-5" />
+                            </span>
+                            <div>
+                                <h2 class="font-bold text-slate-900">Your request</h2>
+                                <p class="mt-0.5 text-xs text-slate-500">The details you provided for this project.</p>
+                            </div>
+                        </header>
+                        <div class="p-5 sm:p-6">
+                            <p class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Reason for assistance</p>
+                            <div class="mt-3 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/80 to-white p-4 sm:p-5">
+                                <p class="whitespace-pre-line text-sm leading-7 text-slate-700">{{ $data->reason }}</p>
+                            </div>
                         </div>
                     </article>
                     @if ($data->media->isNotEmpty())
-                        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-                            <h2 class="text-lg font-bold text-slate-900">Supporting documents</h2>
-                            <ul class="mt-4 divide-y divide-slate-100">
+                        <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03] sm:p-6">
+                            <div class="flex items-center gap-3">
+                                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+                                    <x-icon name="file-text" class="h-5 w-5" />
+                                </span>
+                                <div>
+                                    <h2 class="font-bold text-slate-900">Supporting documents</h2>
+                                    <p class="mt-0.5 text-xs text-slate-500">{{ $data->media->count() }} {{ \Illuminate\Support\Str::plural('file', $data->media->count()) }} attached</p>
+                                </div>
+                            </div>
+                            <ul class="mt-4 space-y-2">
                                 @foreach ($data->media as $media)
-                                    <li class="py-3 first:pt-0 last:pb-0"><a href="{{ route('financial-assistance-applications.documents.download', ['application' => $data, 'document' => $media]) }}" class="inline-flex items-center gap-2 text-sm font-semibold text-[#1F4730] hover:text-emerald-800"><x-icon name="file-text" class="h-4 w-4" /><span class="underline decoration-emerald-300 underline-offset-4">{{ $media->original_filename }}</span></a></li>
+                                    <li>
+                                        <a href="{{ route('financial-assistance-applications.documents.download', ['application' => $data, 'document' => $media]) }}" class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-3 text-sm font-semibold text-[#1F4730] transition hover:border-emerald-200 hover:bg-emerald-50">
+                                            <x-icon name="file-text" class="h-4 w-4 shrink-0" />
+                                            <span class="min-w-0 flex-1 truncate">{{ $media->original_filename }}</span>
+                                            <x-icon name="download" class="h-4 w-4 shrink-0 text-emerald-800" />
+                                        </a>
+                                    </li>
                                 @endforeach
                             </ul>
                         </article>
                     @endif
                     @if ($data->review_note)
-                        <article class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 sm:p-7">
-                            <h2 class="text-lg font-bold text-slate-900">Update from the review team</h2>
-                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{{ $data->review_note }}</p>
-                            @if ($data->reviewer)<p class="mt-3 text-xs text-slate-500">{{ $data->reviewer->name }} · {{ $data->reviewed_at?->format('M j, Y') }}</p>@endif
+                        <article class="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-5 sm:p-6">
+                            <div class="flex items-start gap-3">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-800 shadow-sm">
+                                    <x-icon name="check-circle" class="h-5 w-5" />
+                                </span>
+                                <div>
+                                    <h2 class="font-bold text-slate-900">Update from the review team</h2>
+                                    <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{{ $data->review_note }}</p>
+                                    @if ($data->reviewer)
+                                        <p class="mt-3 text-xs font-medium text-slate-500">{{ $data->reviewer->name }} · {{ $data->reviewed_at?->format('M j, Y') }}</p>
+                                    @endif
+                                </div>
+                            </div>
                         </article>
                     @endif
                 </div>
+
                 <aside class="space-y-4 lg:sticky lg:top-24">
-                    <section class="rounded-2xl bg-[#163f32] p-5 text-white shadow-sm sm:p-6">
-                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-100/75">Requested amount</p>
-                        <p class="mt-2 text-3xl font-bold tracking-tight">{{ $currency->format($data->requested_amount) }}</p>
-                        <div class="mt-5 border-t border-white/15 pt-4 text-sm text-emerald-50/85"><p>Household size <span class="float-right font-semibold text-white">{{ $data->family_member_count }} {{ (int) $data->family_member_count === 1 ? 'person' : 'people' }}</span></p></div>
+                    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#163f32] to-[#0d3026] p-5 text-white shadow-lg shadow-emerald-950/10 sm:p-6">
+                        <div aria-hidden="true" class="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-emerald-300/10 blur-2xl"></div>
+                        <div class="relative">
+                            <div class="flex items-center justify-between gap-3">
+                                <p class="text-xs font-bold uppercase tracking-[0.12em] text-emerald-100/75">Requested amount</p>
+                                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-emerald-100">
+                                    <x-icon name="coins" class="h-5 w-5" />
+                                </span>
+                            </div>
+                            <p class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{{ $currency->format($data->requested_amount) }}</p>
+                            <div class="mt-5 flex items-center justify-between gap-3 border-t border-white/15 pt-4">
+                                <span class="inline-flex items-center gap-2 text-sm text-emerald-50/80">
+                                    <x-icon name="users-round" class="h-4 w-4" />
+                                    Household size
+                                </span>
+                                <span class="text-sm font-semibold text-white">{{ $data->family_member_count }} {{ (int) $data->family_member_count === 1 ? 'person' : 'people' }}</span>
+                            </div>
+                        </div>
                     </section>
-                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <h2 class="text-sm font-bold text-slate-900">Contact information</h2>
-                        <dl class="mt-4 space-y-3">
-                            <div><dt class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Phone</dt><dd class="mt-1 text-sm font-medium text-slate-700">{{ $data->contact_phone }}</dd></div>
-                            <div><dt class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Home address</dt><dd class="mt-1 whitespace-pre-line text-sm leading-6 text-slate-700">{{ $data->home_address }}</dd></div>
+
+                    <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03] sm:p-6">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-800">
+                                <x-icon name="user-round" class="h-5 w-5" />
+                            </span>
+                            <div>
+                                <h2 class="font-bold text-slate-900">Contact information</h2>
+                                <p class="mt-0.5 text-xs text-slate-500">Details linked to your request.</p>
+                            </div>
+                        </div>
+                        <dl class="mt-5 space-y-4">
+                            <div class="rounded-xl bg-slate-50 px-3.5 py-3">
+                                <dt class="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400">Phone</dt>
+                                <dd class="mt-1.5 text-sm font-semibold text-slate-800">{{ $data->contact_phone }}</dd>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 px-3.5 py-3">
+                                <dt class="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400">Home address</dt>
+                                <dd class="mt-1.5 whitespace-pre-line text-sm leading-6 text-slate-700">{{ $data->home_address }}</dd>
+                            </div>
+                        </dl>
+                    </section>
+
+                    <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03] sm:p-6">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-800">
+                                <x-icon name="calendar" class="h-5 w-5" />
+                            </span>
+                            <div>
+                                <h2 class="font-bold text-slate-900">Submission details</h2>
+                                <p class="mt-0.5 text-xs text-slate-500">A quick reference for your request.</p>
+                            </div>
+                        </div>
+                        <dl class="mt-5 space-y-3 text-sm">
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-slate-500">Application</dt>
+                                <dd class="font-semibold text-slate-800">FA-{{ now()->format('Y') }}-{{ str_pad((string) $data->getKey(), 4, '0', STR_PAD_LEFT) }}</dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-slate-500">Submitted</dt>
+                                <dd class="text-right font-medium text-slate-800">{{ $data->created_at?->format('M j, Y') }}</dd>
+                            </div>
                         </dl>
                     </section>
                 </aside>

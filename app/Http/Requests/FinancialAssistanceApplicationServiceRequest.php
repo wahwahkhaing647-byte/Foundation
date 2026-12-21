@@ -56,6 +56,7 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
                     'required',
                     'numeric',
                     'decimal:0,2',
+                    'multiple_of:1',
                     'gt:0',
                 ],
                 'review_note' => ['nullable', 'string', 'max:2000'],
@@ -77,6 +78,13 @@ class FinancialAssistanceApplicationServiceRequest extends FormRequest
 
             default   => [],
         };
+    }
+
+    public function messages(): array
+    {
+        return [
+            'approved_amount.multiple_of' => 'The approved amount must be a whole MMK amount.',
+        ];
     }
 
     private function submissionRules(): array

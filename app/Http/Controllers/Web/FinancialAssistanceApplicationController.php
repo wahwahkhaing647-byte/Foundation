@@ -5,6 +5,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\FinancialAssistancePaymentSelectionRequest;
 use App\Http\Requests\FinancialAssistanceApplicationServiceRequest;
 use App\Models\FinancialAssistanceApplication;
+use App\Models\User;
 use App\Services\FinancialAssistanceApplicationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +36,28 @@ class FinancialAssistanceApplicationController extends Controller
             (int) $model->getKey(),
             $data
         );
+    }
+
+    public function show($id)
+    {
+        $id = request()->route('id') ?? $id;
+        $model = $this->fetchResource($id);
+
+        $this->authorize('view', $model);
+
+        $user = request()->user();
+
+        if (
+            $model instanceof FinancialAssistanceApplication
+            && $user instanceof User
+            && ($model->isOwnedBy($user) || $user->can('manage disbursements'))
+        ) {
+            $model->load('disbursement.disburser');
+        }
+
+        return $this->isApiRequest()
+            ? $this->apiResponse($this->formatModelData($model))
+            : view($this->getBladePath(), ['data' => $model]);
     }
 
     protected function generateResponse(array $data = [], ?string $message = null)

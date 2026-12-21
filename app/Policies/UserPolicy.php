@@ -26,7 +26,10 @@ class UserPolicy
     public function update(User $actor, User $user): bool
     {
         return $actor->is($user)
-            || ($actor->can('manage users') && $this->canManageAccessOf($actor, $user));
+            || (
+                AdminDashboardAccess::hasRolePermission($actor, 'manage users')
+                && $this->canManageAccessOf($actor, $user)
+            );
     }
 
     public function delete(User $actor, User $user): bool

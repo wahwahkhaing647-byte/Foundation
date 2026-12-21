@@ -1218,6 +1218,7 @@ class ProjectManagementTest extends TestCase
         $this->get($reviewUrl)
             ->assertOk()
             ->assertSee('Payment review')
+            ->assertSee('h-40 w-40 object-contain', false)
             ->assertSee('Verify Payment')
             ->assertSee('Reject Payment');
         $this->actingAs($admin)

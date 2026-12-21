@@ -361,10 +361,12 @@ class FinancialAssistanceReportTest extends TestCase
             'reason' => 'PRIVATE-APPLICATION-REASON',
             'review_note' => 'PRIVATE-REVIEW-NOTE',
             'reviewed_at' => $reviewedAt,
-            'disbursed_at' => $disbursedAt,
         ]);
         $application->created_at = $createdAt;
         $application->save();
+        if ($disbursedAt !== null) {
+            $application->disbursement()->create(['disbursed_at' => $disbursedAt]);
+        }
 
         return $application;
     }

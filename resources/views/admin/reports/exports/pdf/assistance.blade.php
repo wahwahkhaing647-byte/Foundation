@@ -25,7 +25,7 @@
     <p class="meta">
         Generated {{ $generatedAt }}.
         Application created date range: {{ $filters['from_date'] ?? 'Any' }} to {{ $filters['to_date'] ?? 'Any' }}.
-        Paid assistance requires an approved application with disbursed_at set.
+        Paid assistance requires an approved application with a recorded payout timestamp.
     </p>
 
     <h2>Overview</h2>

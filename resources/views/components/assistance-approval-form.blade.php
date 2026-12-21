@@ -18,9 +18,9 @@
                 <label for="approved_amount" class="mb-1.5 block text-sm font-semibold text-slate-700">
                     One-time approved amount <span class="text-rose-600">*</span>
                 </label>
-                <input id="approved_amount" name="approved_amount" type="number" min="0.01"
-                    max="{{ $maximumApproval }}" step="0.01" required
-                    value="{{ old('approved_amount', $maximumApproval) }}"
+                <input id="approved_amount" name="approved_amount" type="number" min="1"
+                    max="{{ $maximumApprovalInput }}" step="1" required
+                    value="{{ $approvalInput }}"
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-900/10">
                 <p class="mt-1 text-xs text-slate-500">
                     Up to {{ $currency->format($maximumApproval) }}; cannot exceed the request or available project funds.
