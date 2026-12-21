@@ -70,18 +70,18 @@ class ProjectIndexDesignTest extends TestCase
             'label' => 'Approved',
             'is_active' => true,
         ]);
-        FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->create([
             'project_id' => $activeProject->getKey(),
             'user_id' => User::factory()->create()->getKey(),
             'status_id' => $approvedStatus->getKey(),
             'requested_amount' => '15000.00',
             'approved_amount' => '15000.00',
-            'disbursed_at' => now(),
             'contact_phone' => '+1 555 0100',
             'home_address' => '123 Example Street',
             'family_member_count' => 2,
             'reason' => 'School supplies.',
         ]);
+        $application->disbursement()->create(['disbursed_at' => now()]);
 
         $this->actingAs($admin)
             ->get(route('role.projects.index', ['roleSlug' => 'project-admin']))

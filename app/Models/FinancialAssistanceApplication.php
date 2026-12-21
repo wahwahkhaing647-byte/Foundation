@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class FinancialAssistanceApplication extends BaseModel
@@ -20,15 +21,6 @@ class FinancialAssistanceApplication extends BaseModel
         'reviewed_by',
         'reviewed_at',
         'review_note',
-        'payment_method',
-        'payment_provider',
-        'payment_account_holder',
-        'payment_account_number',
-        'collection_date',
-        'collection_instructions',
-        'disbursed_at',
-        'disbursed_by',
-        'received_at',
     ];
 
     protected $casts = [
@@ -40,11 +32,6 @@ class FinancialAssistanceApplication extends BaseModel
         'family_member_count' => 'integer',
         'reviewed_by' => 'integer',
         'reviewed_at' => 'datetime',
-        'disbursed_at' => 'datetime',
-        'disbursed_by' => 'integer',
-        'received_at' => 'datetime',
-        'collection_date' => 'date',
-        'payment_account_number' => 'encrypted',
     ];
 
     public function project(): BelongsTo
@@ -67,9 +54,9 @@ class FinancialAssistanceApplication extends BaseModel
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
-    public function disburser(): BelongsTo
+    public function disbursement(): HasOne
     {
-        return $this->belongsTo(User::class, 'disbursed_by');
+        return $this->hasOne(AssistanceDisbursement::class, 'financial_assistance_application_id');
     }
 
     public function media(): MorphMany

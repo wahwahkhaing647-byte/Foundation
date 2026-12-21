@@ -232,15 +232,16 @@ class DashboardReportService
             ->groupBy(static fn ($donation): string => $donation->payments->first()?->verified_at?->format('Y-m') ?? 'unknown')
             ->map(static fn (Collection $donations): float => (float) $donations->sum('amount'));
         $outflowByMonth = FinancialAssistanceApplication::query()
-            ->whereNotNull('disbursed_at')
-            ->where('disbursed_at', '>=', $trendStart)
-            ->where('disbursed_at', '<=', $trendEnd)
+            ->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                ->where('disbursed_at', '>=', $trendStart)
+                ->where('disbursed_at', '<=', $trendEnd))
             ->whereHas('status', static fn (Builder $status): Builder => $status
                 ->where('key', 'approved')
                 ->whereHas('category', static fn (Builder $category): Builder => $category
                     ->where('key', 'financial-assistance-application-status')))
-            ->get(['approved_amount', 'disbursed_at'])
-            ->groupBy(static fn ($application): string => $application->disbursed_at?->format('Y-m') ?? 'unknown')
+            ->with('disbursement:id,financial_assistance_application_id,disbursed_at')
+            ->get(['id', 'approved_amount'])
+            ->groupBy(static fn ($application): string => $application->disbursement?->disbursed_at?->format('Y-m') ?? 'unknown')
             ->map(static fn (Collection $applications): float => (float) $applications->sum('approved_amount'));
 
         return collect(range(0, 3))

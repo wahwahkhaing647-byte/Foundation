@@ -4,6 +4,7 @@
     $roleWorkspace = request()->routeIs('role.notifications.*');
     $indexRoute = $roleWorkspace ? 'role.notifications.index' : 'notifications.index';
     $markAllRoute = $roleWorkspace ? 'role.notifications.read-all' : 'notifications.read-all';
+    $clearReadRoute = $roleWorkspace ? 'role.notifications.clear-read' : 'notifications.clear-read';
     $routeParameters = $roleWorkspace
         ? ['roleSlug' => request()->route('roleSlug')]
         : [];
@@ -50,17 +51,31 @@
             </a>
         </nav>
 
-        @if ($unreadCount > 0)
-            <form method="POST" action="{{ $markAllUrl }}">
-                @csrf
-                @method('PATCH')
-                <input type="hidden" name="filter" value="{{ $filter }}">
-                <button type="submit"
-                    class="inline-flex min-h-10 items-center justify-center rounded-lg border border-emerald-200 px-4 py-2 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                    Mark all as read
-                </button>
-            </form>
-        @endif
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($unreadCount > 0)
+                <form method="POST" action="{{ $markAllUrl }}">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="filter" value="{{ $filter }}">
+                    <button type="submit"
+                        class="inline-flex min-h-10 items-center justify-center rounded-lg border border-emerald-200 px-4 py-2 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                        Mark all as read
+                    </button>
+                </form>
+            @endif
+            @if ($readCount > 0)
+                <form method="POST" action="{{ route($clearReadRoute, $routeParameters) }}"
+                    onsubmit="return confirm('Delete all read notifications? This cannot be undone.')">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="filter" value="{{ $filter }}">
+                    <button type="submit"
+                        class="inline-flex min-h-10 items-center justify-center rounded-lg border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">
+                        Clear read
+                    </button>
+                </form>
+            @endif
+        </div>
     </div>
 
     <div class="space-y-3">
@@ -86,12 +101,23 @@
                 $notificationKey = (string) $notification->id;
                 $actionUrl = $safeActionUrls[$notificationKey] ?? null;
                 $isLegacyRoleRefresh = isset($legacyRoleRefreshes[$notificationKey]);
+                $roleAssignmentChangeId = data_get($notification->data, 'role_assignment_change_id');
+                $roleAssignmentStatus = filled($roleAssignmentChangeId)
+                    ? data_get(
+                        $roleAssignmentStatuses,
+                        $roleAssignmentChangeId,
+                        \App\Models\RoleAssignmentChange::STATUS_SUPERSEDED
+                    )
+                    : data_get($notification->data, 'role_assignment_status');
+                $pendingRoleAssignmentChange = filled($roleAssignmentChangeId)
+                    && $roleAssignmentStatus === \App\Models\RoleAssignmentChange::STATUS_PENDING;
                 $actionMethod = $isLegacyRoleRefresh
                     ? 'GET'
                     : data_get($notification->data, 'action_method', $roleAccessNotification ? 'POST' : 'GET');
                 $showRoleAction = $roleAccessNotification
                     && in_array($actionMethod, ['GET', 'POST'], true)
-                    && filled($actionUrl);
+                    && filled($actionUrl)
+                    && (! filled($roleAssignmentChangeId) || $pendingRoleAssignmentChange);
                 $showGetAction = ! $roleAccessNotification && $actionMethod === 'GET' && filled($actionUrl);
                 $readAction = $roleWorkspace
                     ? route('role.notifications.read', [
@@ -141,7 +167,7 @@
                                 <button type="button" @click="confirmRelogin = true"
                                     aria-haspopup="dialog"
                                     class="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#1F4730] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                                    View action
+                                    {{ $pendingRoleAssignmentChange ? 'Review role change' : 'View action' }}
                                 </button>
                                 <div x-cloak x-show="confirmRelogin" x-transition
                                     class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4"
@@ -152,7 +178,9 @@
                                         class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
                                         <h2 id="role-approval-title-{{ $notification->id }}"
                                             class="text-lg font-bold text-slate-900">
-                                            @if ($approvedRole)
+                                            @if ($pendingRoleAssignmentChange)
+                                                Confirm your role change
+                                            @elseif ($approvedRole)
                                                 Log in to your {{ $approvedRole }} account
                                             @else
                                                 Log in to your updated account
@@ -160,7 +188,9 @@
                                         </h2>
                                         <p id="role-approval-description-{{ $notification->id }}"
                                             class="mt-2 text-sm leading-6 text-slate-600">
-                                            @if ($approvedRole)
+                                            @if ($pendingRoleAssignmentChange)
+                                                Confirm to replace your current role. You will be logged out and can log in to the new workspace.
+                                            @elseif ($approvedRole)
                                                 To access the {{ $approvedRole }} Dashboard, log out now. You will be redirected to the login page.
                                             @else
                                                 Your role assignments have changed. Log out and log in again to refresh your access.
@@ -177,7 +207,7 @@
                                                     <input type="hidden" name="reauthenticate" value="1">
                                                     <button type="submit"
                                                         class="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#1F4730] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                                                        Log out and continue
+                                                        {{ $pendingRoleAssignmentChange ? 'Confirm and continue' : 'Log out and continue' }}
                                                     </button>
                                                 </form>
                                             @else

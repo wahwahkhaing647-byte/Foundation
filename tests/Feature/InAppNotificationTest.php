@@ -153,6 +153,47 @@ class InAppNotificationTest extends TestCase
             ->assertSee('You are all caught up');
     }
 
+    public function test_users_can_clear_only_their_read_notifications(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $userRead = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'My read update'],
+            'read_at' => now(),
+        ]);
+        $userUnread = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'My unread update'],
+        ]);
+        $otherRead = $otherUser->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'test-notification',
+            'data' => ['title' => 'Another users read update'],
+            'read_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('notifications.index', ['filter' => 'unread']))
+            ->assertOk()
+            ->assertSee('Clear read')
+            ->assertDontSee('My read update');
+
+        $this->delete(route('notifications.clear-read', ['filter' => 'unread']))
+            ->assertRedirect(route('notifications.index', ['filter' => 'unread']))
+            ->assertSessionHas('success', 'Read notifications cleared. Pending role changes were kept.');
+
+        $this->assertDatabaseMissing('notifications', ['id' => $userRead->getKey()]);
+        $this->assertDatabaseHas('notifications', ['id' => $userUnread->getKey(), 'read_at' => null]);
+        $this->assertDatabaseHas('notifications', ['id' => $otherRead->getKey()]);
+
+        $this->get(route('notifications.index'))
+            ->assertOk()
+            ->assertDontSee('Clear read');
+    }
+
     public function test_notifications_are_paginated_and_read_actions_keep_the_current_page(): void
     {
         $user = User::factory()->create();
@@ -431,5 +472,12 @@ class InAppNotificationTest extends TestCase
             ]));
 
         $this->assertNotNull($workspaceNotification->fresh()->read_at);
+
+        $this->actingAs($user)
+            ->delete(route('role.notifications.clear-read', ['roleSlug' => 'super-admin']))
+            ->assertRedirect(route('role.notifications.index', ['roleSlug' => 'super-admin']))
+            ->assertSessionHas('success', 'Read notifications cleared. Pending role changes were kept.');
+
+        $this->assertDatabaseMissing('notifications', ['id' => $workspaceNotification->getKey()]);
     }
 }

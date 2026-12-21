@@ -49,18 +49,38 @@
                 <div>
                     <x-input-label for="password" value="Password" :required="true"
                         class="dark:text-slate-200" />
-                    <x-text-input id="password" name="password" type="password"
-                        class="mt-1 w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
-                        required autocomplete="new-password" placeholder="Create a strong password" />
+                    <div class="relative mt-1" x-data="{ showPassword: false }">
+                        <x-text-input id="password" name="password" type="password"
+                            x-bind:type="showPassword ? 'text' : 'password'"
+                            class="w-full pr-12 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                            required autocomplete="new-password" placeholder="Create a strong password" />
+                        <button type="button" @click="showPassword = !showPassword"
+                            class="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 transition hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+                            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                            aria-controls="password">
+                            <x-icon name="eye" class="h-5 w-5" x-show="!showPassword" />
+                            <x-icon name="eye-off" class="h-5 w-5" x-show="showPassword" />
+                        </button>
+                    </div>
                     <x-input-error :messages="$errors->get('password')" class="mt-1" />
                 </div>
 
                 <div>
                     <x-input-label for="password_confirmation" value="Confirm Password" :required="true"
                         class="dark:text-slate-200" />
-                    <x-text-input id="password_confirmation" name="password_confirmation" type="password"
-                        class="mt-1 w-full dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
-                        required autocomplete="new-password" placeholder="Enter your password again" />
+                    <div class="relative mt-1" x-data="{ showConfirmation: false }">
+                        <x-text-input id="password_confirmation" name="password_confirmation" type="password"
+                            x-bind:type="showConfirmation ? 'text' : 'password'"
+                            class="w-full pr-12 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+                            required autocomplete="new-password" placeholder="Enter your password again" />
+                        <button type="button" @click="showConfirmation = !showConfirmation"
+                            class="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 transition hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+                            :aria-label="showConfirmation ? 'Hide confirmation password' : 'Show confirmation password'"
+                            aria-controls="password_confirmation">
+                            <x-icon name="eye" class="h-5 w-5" x-show="!showConfirmation" />
+                            <x-icon name="eye-off" class="h-5 w-5" x-show="showConfirmation" />
+                        </button>
+                    </div>
                     <x-input-error :messages="$errors->get('password_confirmation')" class="mt-1" />
                 </div>
 

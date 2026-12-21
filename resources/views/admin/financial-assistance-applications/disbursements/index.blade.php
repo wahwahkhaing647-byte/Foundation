@@ -126,9 +126,9 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-slate-700">
-                                @if ($application->payment_method === 'transfer')
-                                    {{ $application->payment_provider ?: 'Transfer' }}
-                                @elseif ($application->payment_method === 'collection')
+                                @if ($application->disbursement?->payment_method === 'transfer')
+                                    {{ $application->disbursement->payment_provider ?: 'Transfer' }}
+                                @elseif ($application->disbursement?->payment_method === 'collection')
                                     In-person collection
                                 @else
                                     <span class="text-amber-800">Method not selected</span>
@@ -137,17 +137,17 @@
                             <td class="whitespace-nowrap px-4 py-3">
                                 @if ($application->approved_amount === null)
                                     <span class="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-800">Payout blocked</span>
-                                @elseif ($application->disbursed_at)
+                                @elseif ($application->disbursement?->disbursed_at)
                                     <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">Paid</span>
                                 @else
                                     <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">Awaiting Payment</span>
                                 @endif
                             </td>
-                            <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $application->disbursed_at?->format('M j, Y g:i A') ?? '—' }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $application->disbursement?->disbursed_at?->format('M j, Y g:i A') ?? '—' }}</td>
                             <td class="whitespace-nowrap px-4 py-3 text-right">
                                 <a href="{{ route((request()->routeIs('role.*') ? 'role.' : '').'financial-assistance-applications.disbursements.show', $roleParams + ['id' => $application->getKey()]) }}"
                                     class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-200 px-3 text-xs font-bold text-emerald-800 hover:bg-emerald-50">
-                                    {{ $application->disbursed_at ? 'View payout' : ($application->approved_amount === null ? 'Review record' : 'Process payout') }}
+                                    {{ $application->disbursement?->disbursed_at ? 'View payout' : ($application->approved_amount === null ? 'Review record' : 'Process payout') }}
                                     <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                                 </a>
                             </td>

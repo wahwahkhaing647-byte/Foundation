@@ -80,8 +80,8 @@
                             @endif
                         </figcaption>
                         @if ($proofDataUri)
-                            <a href="{{ $proofDataUri }}" target="_blank" rel="noopener" class="block rounded-lg bg-white p-2">
-                                <img src="{{ $proofDataUri }}" alt="Payment proof for PAY-{{ $payment->id }}" class="max-h-[28rem] w-full object-contain">
+                            <a href="{{ $proofDataUri }}" target="_blank" rel="noopener" class="mx-auto block w-fit rounded-lg bg-white p-2">
+                                <img src="{{ $proofDataUri }}" alt="Payment proof for PAY-{{ $payment->id }}" class="h-40 w-40 object-contain">
                             </a>
                         @else
                             <p class="flex min-h-40 items-center justify-center rounded-lg bg-white text-sm text-slate-500">Image preview unavailable.</p>

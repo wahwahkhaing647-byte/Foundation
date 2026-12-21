@@ -40,7 +40,7 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($user)
             ->get('/')
             ->assertOk()
-            ->assertSee('History')
+            ->assertSee('Profile Settings')
             ->assertSee('aria-label="Notifications"', false)
             ->assertSee($user->name)
             ->assertSee('href="'.route('profile.edit').'"', false);
@@ -52,7 +52,8 @@ class AdminDashboardTest extends TestCase
         $this->get(route('join-our-team'))
             ->assertOk()
             ->assertSee('Bring your skills.')
-            ->assertSee('Available Roles')
+            ->assertSee('Be Part of Something Meaningful')
+            ->assertSee('Explore Opportunities')
             ->assertSee('Fund Manager')
             ->assertSee('Assistance Admin')
             ->assertDontSee('images.unsplash.com');
@@ -95,7 +96,7 @@ class AdminDashboardTest extends TestCase
             ->assertRedirect('/super-admin/dashboard');
     }
 
-    public function test_super_admin_dashboard_does_not_render_the_hero_section(): void
+    public function test_super_admin_dashboard_renders_its_reference_header_and_metrics(): void
     {
         $role = Role::query()->create([
             'name' => 'super-admin',
@@ -113,7 +114,8 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertDontSee('Administrative dashboard')
             ->assertDontSee('Monitor projects, users, and applications across the foundation.')
-            ->assertSee('Key system totals');
+            ->assertSee('Super Admin Dashboard')
+            ->assertSee('Key platform metrics');
     }
 
     public function test_super_admin_dashboard_orders_existing_summary_cards_for_the_reference_design(): void
@@ -128,10 +130,10 @@ class AdminDashboardTest extends TestCase
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSeeInOrder([
-                'Total users',
-                'Admin accounts',
-                'Active projects',
-                'Pending role applications',
+                'Total Users',
+                'Admin Accounts',
+                'Active Projects',
+                'Pending Applications',
             ]);
     }
 
@@ -139,7 +141,10 @@ class AdminDashboardTest extends TestCase
     {
         $user = $this->createAdminUser();
         $projectsPermission = Permission::create(['name' => 'manage projects', 'guard_name' => 'web']);
-        $systemPermission = Permission::create(['name' => 'manage system permissions', 'guard_name' => 'web']);
+        $systemPermission = Permission::query()->firstOrCreate([
+            'name' => 'manage system permissions',
+            'guard_name' => 'web',
+        ]);
         $reviewPermission = Permission::create(['name' => 'review role applications', 'guard_name' => 'web']);
         $adminRole = $user->roles()->firstOrFail();
         $adminRole->givePermissionTo([$projectsPermission, $systemPermission, $reviewPermission]);
@@ -170,14 +175,15 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertSee('Total users')
-            ->assertSee('Admin accounts')
-            ->assertSee('Pending role applications')
+            ->assertSee('Total Users')
+            ->assertSee('Admin Accounts')
+            ->assertSee('Pending Applications')
             ->assertSee('Roles')
             ->assertSee('Permissions')
-            ->assertSee('Pending Admin Applications')
-            ->assertSee($applicant->email)
-            ->assertSee('Role Overview')
+            ->assertSee('System Overview')
+            ->assertSee('Review applications')
+            ->assertDontSee('I would like to help manage fund activities.')
+            ->assertSee('Staff Accounts by Role')
             ->assertSee('Recent Registrations')
             ->assertDontSee('Manage projects')
             ->assertSee($registeredUser->email);
@@ -185,7 +191,7 @@ class AdminDashboardTest extends TestCase
         $this->get(route('role.role-applications.review', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSee($applicant->email)
-            ->assertSee('Approve');
+            ->assertSee('View');
     }
 
     public function test_super_admin_dashboard_links_to_the_separate_fund_overview(): void
@@ -342,13 +348,21 @@ class AdminDashboardTest extends TestCase
             'subject_type' => $created->getMorphClass(),
             'subject_id' => $created->getKey(),
         ]);
-        $this->assertDatabaseHas('activity_logs', [
-            'user_id' => $manager->getKey(),
-            'action' => 'Role Assigned',
-            'module' => 'User Management',
-            'subject_type' => $created->getMorphClass(),
-            'subject_id' => $created->getKey(),
-        ]);
+        $initialRoleAssignment = ActivityLog::query()
+            ->whereNull('user_id')
+            ->where('action', 'Role Assigned')
+            ->where('module', 'User Management')
+            ->where('subject_type', $created->getMorphClass())
+            ->where('subject_id', $created->getKey())
+            ->firstOrFail();
+        $this->assertSame(
+            ActivityLog::ROLE_CHANGE_INITIAL_ASSIGNMENT,
+            $initialRoleAssignment->properties['change_type']
+        );
+        $this->assertSame(
+            $defaultRole->getKey(),
+            $initialRoleAssignment->properties['new_role_id']
+        );
 
         $this->actingAs($manager)
             ->get($this->roleRoute('role.users.show', 'user-manager', ['user' => $created]))
@@ -584,7 +598,7 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($user)
             ->get('/super-admin/dashboard')
             ->assertOk()
-            ->assertSee('Super Admin Control Center')
+            ->assertSee('Super Admin Dashboard')
             ->assertSee('action="'.route('active-role.update').'"', false)
             ->assertSee('name="role_id" value="'.$secondRole->getKey().'"', false);
 
@@ -676,7 +690,7 @@ class AdminDashboardTest extends TestCase
         $this->assertCount(1, $user->fresh()->roles);
     }
 
-    public function test_personal_histories_stay_in_the_selected_staff_workspace(): void
+    public function test_staff_cannot_access_member_only_personal_histories(): void
     {
         $staffRole = Role::create([
             'name' => 'fund-manager',
@@ -692,20 +706,10 @@ class AdminDashboardTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('role.my-donations', ['roleSlug' => 'fund-manager']))
-            ->assertOk()
-            ->assertSee('My donations')
-            ->assertSee('FOUNDATION')
-            ->assertDontSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
-            ->assertDontSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false)
-            ->assertDontSee('No donations yet')
-            ->assertDontSee('Explore projects');
+            ->assertForbidden();
 
         $this->get(route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']))
-            ->assertOk()
-            ->assertSee('My aid applications')
-            ->assertSee('FOUNDATION')
-            ->assertDontSee('No applications yet')
-            ->assertDontSee('Explore projects');
+            ->assertForbidden();
     }
 
     public function test_role_profile_routes_are_assignment_bound_and_use_the_role_dashboard_layout(): void

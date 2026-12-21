@@ -160,7 +160,7 @@ class DonationController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $this->authorize('viewAny', Donation::class);
+        $this->authorize('view payments');
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],

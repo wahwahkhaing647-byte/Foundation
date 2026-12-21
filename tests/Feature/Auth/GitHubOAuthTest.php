@@ -135,6 +135,27 @@ class GitHubOAuthTest extends TestCase
             ->assertSessionHas('login_action', 'login');
     }
 
+    public function test_inactive_github_user_is_denied_login(): void
+    {
+        $user = User::factory()->create(['email' => 'inactive@example.test']);
+        $user->forceFill(['is_active' => false])->save();
+
+        $this->mockGithubUser($this->socialiteUser([
+            'id' => 'github-inactive',
+            'name' => 'Inactive User',
+            'nickname' => 'inactive',
+            'email' => $user->email,
+        ]));
+
+        $this->get(route('github.callback'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors([
+                'oauth' => 'This account is inactive. Contact an administrator for help.',
+            ]);
+
+        $this->assertGuest();
+    }
+
     public function test_new_github_user_is_not_granted_privileged_roles_or_permissions(): void
     {
         $permission = Permission::create([

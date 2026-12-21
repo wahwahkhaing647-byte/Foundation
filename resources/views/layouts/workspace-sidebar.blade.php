@@ -2,7 +2,7 @@
     $sidebarUser = auth()->user();
     $canViewFundOverview = $sidebarUser->can('view funds')
         && \Illuminate\Support\Facades\Route::has('role.fund-overview');
-    $canViewDonations = $sidebarUser->can('view payments')
+    $canViewDonations = ($sidebarUser->can('view donations') || $sidebarUser->can('view payments'))
         && \Illuminate\Support\Facades\Route::has('role.donations.index');
     $canVerifyPayments = $canViewDonations
         && $sidebarUser->can('verify payments')
@@ -16,7 +16,10 @@
         || $canVerifyPayments
         || $canManageDisbursements
         || $canViewFinancialReports;
-    $canReviewAssistanceApplications = $sidebarUser->can('review assistance applications')
+    $canViewAssistanceApplications = (
+        $sidebarUser->can('view assistance applications')
+        || $sidebarUser->can('review assistance applications')
+    )
         && \Illuminate\Support\Facades\Route::has('role.financial-assistance-applications.review');
     $isFundOverviewActive = request()->routeIs('role.fund-overview');
     $isPaymentVerificationActive = request()->routeIs(
@@ -31,7 +34,7 @@
         || (request()->routeIs('role.donations.*') && ! $isPaymentVerificationActive)
         || $isDisbursementsActive
         || ($canViewFinancialReports && $isFinancialReportsActive);
-    $isAssistanceApplicationsActive = $canReviewAssistanceApplications
+    $isAssistanceApplicationsActive = $canViewAssistanceApplications
         && request()->routeIs('role.financial-assistance-applications.*')
         && ! $isDisbursementsActive;
 @endphp
@@ -247,7 +250,7 @@
             </div>
         @endif
 
-        @if ($canReviewAssistanceApplications)
+        @if ($canViewAssistanceApplications)
             <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">Assistance</p>
             <a href="{{ route('role.financial-assistance-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}"
                 title="Assistance Applications"

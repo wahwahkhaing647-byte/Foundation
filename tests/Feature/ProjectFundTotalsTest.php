@@ -88,7 +88,7 @@ class ProjectFundTotalsTest extends TestCase
             '200.00',
             '200.00'
         );
-        $paidFirst->forceFill(['disbursed_at' => now()])->save();
+        $paidFirst->disbursement()->create(['disbursed_at' => now()]);
         $this->application(
             $firstProject,
             User::factory()->create(),
@@ -217,7 +217,7 @@ class ProjectFundTotalsTest extends TestCase
                 'legacy_missing_payment' => '1',
             ]))
             ->assertOk()
-            ->assertSee('1 received donation records have no received payment record')
+            ->assertDontSee('1 received donation records have no received payment record')
             ->assertSee('Received donations without a received payment record')
             ->assertSee('MMK 0.00');
 
@@ -229,6 +229,61 @@ class ProjectFundTotalsTest extends TestCase
             'id' => $rejectedPayment->getKey(),
             'status_id' => $statuses['donation_rejected']->getKey(),
         ]);
+    }
+
+    public function test_approval_amounts_use_whole_mmk_and_default_to_the_full_requested_amount(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $donor = User::factory()->create();
+        $this->donate($project, $donor, $statuses['donation_received'], '350000.75');
+        $application = $this->application(
+            $project,
+            User::factory()->create(),
+            $statuses['application_pending'],
+            '300000.00'
+        );
+        $largerRequest = $this->application(
+            $project,
+            User::factory()->create(),
+            $statuses['application_pending'],
+            '400000.00'
+        );
+        $reviewer = $this->userWithPermission('review assistance applications');
+
+        $this->actingAs($reviewer)
+            ->get(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]))
+            ->assertOk()
+            ->assertSee('max="300000"', false)
+            ->assertSee('step="1"', false)
+            ->assertSee('value="300000"', false)
+            ->assertSee('Up to MMK 300,000.00');
+
+        $this->actingAs($reviewer)
+            ->get(route('financial-assistance-applications.review.show', ['id' => $largerRequest->getKey()]))
+            ->assertOk()
+            ->assertSee('max="350000"', false)
+            ->assertSee('value="350000"', false)
+            ->assertSee('Up to MMK 350,000.00');
+
+        $this->from(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]))
+            ->actingAs($reviewer)
+            ->patch(route('financial-assistance-applications.approve', $application), [
+                'approved_amount' => '299999.78',
+            ])
+            ->assertRedirect(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]))
+            ->assertSessionHasErrors([
+                'approved_amount' => 'The approved amount must be a whole MMK amount.',
+            ]);
+
+        $this->get(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]))
+            ->assertOk()
+            ->assertSee('value="300000"', false)
+            ->assertDontSee('value="299999.78"', false);
+
+        $this->assertSame(
+            $statuses['application_pending']->getKey(),
+            $application->fresh()->status_id
+        );
     }
 
     public function test_reviewer_approves_a_single_partial_amount_limited_by_fund_balance(): void
@@ -293,8 +348,8 @@ class ProjectFundTotalsTest extends TestCase
             ->assertRedirect(route('financial-assistance-applications.disbursements.show', ['id' => $application->getKey()]));
 
         $application->refresh();
-        $this->assertNotNull($application->disbursed_at);
-        $this->assertNull($application->received_at);
+        $this->assertNotNull($application->disbursement?->disbursed_at);
+        $this->assertNull($application->disbursement?->received_at);
         $this->actingAs($disburser)
             ->patch(route('financial-assistance-applications.mark-paid', $application))
             ->assertSessionHasErrors('payment');
@@ -325,7 +380,7 @@ class ProjectFundTotalsTest extends TestCase
             ->assertSessionHas('success', 'Receipt confirmed. Thank you.');
 
         $application->refresh();
-        $this->assertNotNull($application->received_at);
+        $this->assertNotNull($application->disbursement?->received_at);
         $summary = app(ProjectFundTotals::class)->summary($project);
         $this->assertSame('300.00', $summary['fund_balance']);
         $this->assertSame('0.00', $summary['awaiting_payment']);
@@ -357,7 +412,7 @@ class ProjectFundTotalsTest extends TestCase
 
         $this->actingAs($reviewer)
             ->patch(route('financial-assistance-applications.approve', $application), [
-                'approved_amount' => '1000.01',
+                'approved_amount' => '1001.00',
             ])
             ->assertSessionHasErrors([
                 'approved_amount' => 'The approved amount cannot exceed the requested amount.',
@@ -449,7 +504,7 @@ class ProjectFundTotalsTest extends TestCase
                 'id' => $application->getKey(),
             ]));
 
-        $this->assertNotNull($application->fresh()->disbursed_at);
+        $this->assertNotNull($application->fresh()->disbursement?->disbursed_at);
     }
 
     private function projectFixture(): array

@@ -23,7 +23,9 @@ class RoleAssignmentUpdatedNotification extends Notification
     public function toDatabase(object $notifiable): array
     {
         return [
-            'title' => 'Role assignments updated',
+            'title' => $this->roleAssignmentChangeId !== null
+                ? 'Confirm role change'
+                : 'Role assignments updated',
             'message' => $this->message,
             'action_url' => $this->roleAssignmentChangeId !== null
                 ? route('role-assignment-changes.confirm', [

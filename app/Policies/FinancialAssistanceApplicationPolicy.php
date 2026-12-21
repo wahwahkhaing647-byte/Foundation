@@ -11,14 +11,22 @@ class FinancialAssistanceApplicationPolicy
     public function viewAny(User $user): bool
     {
         return $user->can('review assistance applications')
+            || $user->can('view assistance applications')
             || (! AdminDashboardAccess::isStaffRole($user)
                 && ($user->can('view own assistance applications')
                     || $user->can('submit assistance applications')));
     }
 
+    public function viewAll(User $user): bool
+    {
+        return $user->can('view assistance applications')
+            || $user->can('review assistance applications');
+    }
+
     public function view(User $user, FinancialAssistanceApplication $application): bool
     {
         return $user->can('review assistance applications')
+            || $user->can('view assistance applications')
             || (
                 ! AdminDashboardAccess::isStaffRole($user)
                 && (int) $application->user_id === (int) $user->getKey()

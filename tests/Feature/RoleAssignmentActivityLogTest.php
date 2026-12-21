@@ -179,6 +179,201 @@ class RoleAssignmentActivityLogTest extends TestCase
         ]);
     }
 
+    public function test_fund_manager_can_confirm_a_change_to_any_web_role_from_its_notification(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $fundManagerRole = Role::query()->create([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $targetRole = Role::query()->create([
+            'name' => 'community-coordinator',
+            'guard_name' => 'web',
+        ]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole($fundManagerRole);
+
+        $this->actingAs($admin)
+            ->put(route('role.users.update', [
+                'roleSlug' => 'super-admin',
+                'user' => $user,
+            ]), [
+                'first_name' => 'Current',
+                'last_name' => 'Manager',
+                'email' => $user->email,
+                'roles' => [$targetRole->getKey()],
+            ])
+            ->assertRedirect(route('role.users.show', [
+                'roleSlug' => 'super-admin',
+                'user' => $user,
+            ]));
+
+        $this->assertSame(
+            [$fundManagerRole->getKey()],
+            $user->fresh()->roles()->pluck('roles.id')->all()
+        );
+
+        $change = RoleAssignmentChange::query()
+            ->where('user_id', $user->getKey())
+            ->firstOrFail();
+        $notification = $user->notifications()->firstOrFail();
+
+        $this->assertSame(RoleAssignmentChange::STATUS_PENDING, $change->status);
+        $this->assertSame($targetRole->getKey(), $change->target_role_id);
+        $this->assertSame('POST', $notification->data['action_method']);
+        $this->assertSame($change->getKey(), $notification->data['role_assignment_change_id']);
+
+        $notification->markAsRead();
+        $this->actingAs($user)
+            ->delete(route('role.notifications.clear-read', ['roleSlug' => 'fund-manager']))
+            ->assertRedirect(route('role.notifications.index', ['roleSlug' => 'fund-manager']))
+            ->assertSessionHas('success', 'Read notifications cleared. Pending role changes were kept.');
+
+        $this->assertDatabaseHas('notifications', ['id' => $notification->getKey()]);
+        $this->assertSame(RoleAssignmentChange::STATUS_PENDING, $change->fresh()->status);
+
+        $this->actingAs($user)
+            ->get(route('role.notifications.index', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertSee('Confirm role change')
+            ->assertSee('Review role change')
+            ->assertSee('Confirm to replace your current role.')
+            ->assertDontSee('Clear read');
+
+        $this->post($notification->data['action_url'])
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+        $this->assertSame(
+            [$targetRole->getKey()],
+            $user->fresh()->roles()->pluck('roles.id')->all()
+        );
+        $this->assertSame(
+            RoleAssignmentChange::STATUS_CONFIRMED,
+            $change->fresh()->status
+        );
+        $this->assertSame(
+            RoleAssignmentChange::STATUS_CONFIRMED,
+            $notification->fresh()->data['role_assignment_status']
+        );
+        $this->assertNotNull($notification->fresh()->read_at);
+    }
+
+    public function test_assistance_admin_can_confirm_a_fund_manager_change_from_its_notification(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $assistanceAdminRole = Role::query()->firstOrCreate([
+            'name' => 'assistance-admin',
+            'guard_name' => 'web',
+        ]);
+        $fundManagerRole = Role::query()->firstOrCreate([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $fundManagerRole->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'view funds',
+            'guard_name' => 'web',
+        ]));
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole($assistanceAdminRole);
+
+        $this->actingAs($admin);
+        app(\App\Services\users::class)->updateForAdministration($user, [
+            'roles' => [$fundManagerRole->getKey()],
+        ]);
+
+        $this->assertSame(
+            [$assistanceAdminRole->getKey()],
+            $user->fresh()->roles()->pluck('roles.id')->all()
+        );
+
+        $change = RoleAssignmentChange::query()
+            ->where('user_id', $user->getKey())
+            ->firstOrFail();
+        $notification = $user->notifications()->firstOrFail();
+
+        $this->actingAs($user)
+            ->post($notification->data['action_url'])
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+        $this->assertSame(
+            [$fundManagerRole->getKey()],
+            $user->fresh()->roles()->pluck('roles.id')->all()
+        );
+
+        $this->post(route('login'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('role.dashboard', ['roleSlug' => 'fund-manager']));
+
+        $this->get(route('role.dashboard', ['roleSlug' => 'fund-manager']))
+            ->assertOk();
+        $this->assertSame(RoleAssignmentChange::STATUS_CONFIRMED, $change->fresh()->status);
+    }
+
+    public function test_replacing_a_pending_role_change_disables_its_old_notification_action(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $assistanceAdminRole = Role::query()->firstOrCreate([
+            'name' => 'assistance-admin',
+            'guard_name' => 'web',
+        ]);
+        $fundManagerRole = Role::query()->firstOrCreate([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $targetRole = Role::query()->create([
+            'name' => 'community-coordinator',
+            'guard_name' => 'web',
+        ]);
+        $user = User::factory()->create();
+        $user->assignRole($assistanceAdminRole);
+
+        $roleUpdateRoute = route('role.users.update', [
+            'roleSlug' => 'super-admin',
+            'user' => $user,
+        ]);
+        $roleUpdateData = [
+            'first_name' => 'Current',
+            'last_name' => 'Manager',
+            'email' => $user->email,
+        ];
+
+        $this->actingAs($admin)
+            ->put($roleUpdateRoute, $roleUpdateData + [
+                'roles' => [$fundManagerRole->getKey()],
+            ])
+            ->assertRedirect();
+        $this->assertCount(1, $user->notifications()->get());
+        $this->put($roleUpdateRoute, $roleUpdateData + [
+            'roles' => [$targetRole->getKey()],
+        ])->assertRedirect();
+
+        $notifications = $user->notifications()->orderBy('id')->get();
+        $this->assertCount(2, $notifications);
+        $changes = RoleAssignmentChange::query()
+            ->where('user_id', $user->getKey())
+            ->orderBy('id')
+            ->get();
+        $this->assertCount(2, $changes);
+        $this->assertSame(
+            RoleAssignmentChange::STATUS_SUPERSEDED,
+            $changes[0]->status
+        );
+        $this->assertSame(RoleAssignmentChange::STATUS_PENDING, $changes[1]->status);
+        $this->assertSame(
+            [$assistanceAdminRole->getKey()],
+            $user->fresh()->roles()->pluck('roles.id')->all()
+        );
+
+        $response = $this->actingAs($user)
+            ->get(route('role.notifications.index', ['roleSlug' => 'assistance-admin']))
+            ->assertOk();
+
+        $this->assertSame(1, substr_count($response->getContent(), 'Review role change'));
+    }
+
     public function test_pending_role_change_rejects_a_stale_role_snapshot(): void
     {
         $admin = $this->createSuperAdmin();

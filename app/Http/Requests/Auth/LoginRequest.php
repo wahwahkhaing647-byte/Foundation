@@ -52,7 +52,10 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        if (! Auth::attempt([
+            ...$this->only('email', 'password'),
+            'is_active' => true,
+        ], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -72,7 +75,11 @@ class LoginRequest extends FormRequest
         $provider = $guard->getProvider();
         $user = $provider->retrieveByCredentials($this->only('email'));
 
-        if (! $user || ! $provider->validateCredentials($user, ['password' => $this->input('password')])) {
+        if (
+            ! $user
+            || ! $user->is_active
+            || ! $provider->validateCredentials($user, ['password' => $this->input('password')])
+        ) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

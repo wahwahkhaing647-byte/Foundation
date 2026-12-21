@@ -168,6 +168,72 @@ class RoleAssignmentService implements RoleAssignmentInterface
         $this->synchronizeRoles($user, $roles, $changeType, $changedBy, $reason, false);
     }
 
+    public function requestRoleAssignmentChange(
+        User $user,
+        Role $targetRole,
+        User $assignedBy
+    ): ?RoleAssignmentChange {
+        if (! AdminDashboardAccess::isSuperAdmin($assignedBy)) {
+            throw new AuthorizationException('Only a Super Admin can request a role assignment change.');
+        }
+
+        if ($targetRole->guard_name !== 'web') {
+            throw new InvalidArgumentException('Only web-guard roles can be assigned to accounts.');
+        }
+
+        $change = $this->roleAssignments->transaction(function () use (
+            $user,
+            $targetRole,
+            $assignedBy
+        ): ?RoleAssignmentChange {
+            $lockedUser = $this->roleAssignments->lockUser((int) $user->getKey());
+            $currentRoles = $this->roleAssignments->lockAssignedRoles($lockedUser);
+            $currentRoleIds = collect($currentRoles->modelKeys())
+                ->map(static fn ($roleId): int => (int) $roleId)
+                ->sort()
+                ->values()
+                ->all();
+
+            if (
+                $currentRoleIds === [(int) $targetRole->getKey()]
+            ) {
+                return null;
+            }
+
+            $this->ensureNoPendingRoleApplication(
+                $lockedUser,
+                ActivityLog::ROLE_CHANGE_DIRECT_ASSIGNMENT,
+                $targetRole
+            );
+            $this->assertNoConflictingRoles([$targetRole]);
+
+            $change = $this->roleAssignments->createPendingRoleAssignmentChange(
+                $lockedUser,
+                $targetRole,
+                $currentRoles->first(),
+                $assignedBy,
+                $currentRoleIds
+            );
+
+            return $change;
+        });
+
+        if ($change === null) {
+            return null;
+        }
+
+        $this->notificationRecipients->notifyAfterCommit(
+            $user,
+            new RoleAssignmentUpdatedNotification(
+                'A Super Admin requested a role change to '.Str::headline($targetRole->name)
+                    .'. Confirm it to replace your current role.',
+                (int) $change->getKey()
+            )
+        );
+
+        return $change;
+    }
+
     private function synchronizeRoles(
         User $user,
         array $roles,
@@ -389,9 +455,9 @@ class RoleAssignmentService implements RoleAssignmentInterface
                 ]);
             }
 
-            if (! $this->isApprovalRequiredRole($targetRole)) {
+            if ($targetRole->guard_name !== 'web') {
                 throw ValidationException::withMessages([
-                    'role_change' => 'The target role is not a direct staff role.',
+                    'role_change' => 'The target role is not available for web accounts.',
                 ]);
             }
 

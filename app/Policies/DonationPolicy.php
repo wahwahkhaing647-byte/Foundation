@@ -8,16 +8,22 @@ use App\Support\AdminDashboardAccess;
 
 class DonationPolicy
 {
+    public function viewRecords(User $user): bool
+    {
+        return $user->can('view donations')
+            || $user->can('view payments');
+    }
+
     public function viewAny(User $user): bool
     {
-        return $user->can('view payments')
+        return $this->viewRecords($user)
             || (! AdminDashboardAccess::isStaffRole($user)
                 && $user->can('view own donations'));
     }
 
     public function view(User $user, Donation $donation): bool
     {
-        return $user->can('view payments')
+        return $this->viewRecords($user)
             || (! AdminDashboardAccess::isStaffRole($user)
                 && (int) $donation->user_id === (int) $user->id);
     }

@@ -61,18 +61,18 @@ class CategoryIndexDesignTest extends TestCase
             'label' => 'Approved',
             'is_active' => true,
         ]);
-        FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->create([
             'project_id' => $project->getKey(),
             'user_id' => User::factory()->create()->getKey(),
             'status_id' => $approvedStatus->getKey(),
             'requested_amount' => '650.00',
             'approved_amount' => '650.00',
-            'disbursed_at' => now(),
             'contact_phone' => '+1 555 0100',
             'home_address' => '123 Example Street',
             'family_member_count' => 2,
             'reason' => 'Education support.',
         ]);
+        $application->disbursement()->create(['disbursed_at' => now()]);
 
         $this->actingAs($admin)
             ->get(route('role.categories.index', ['roleSlug' => 'category-admin']))

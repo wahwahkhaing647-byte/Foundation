@@ -20,9 +20,14 @@ class RegistrationTest extends TestCase
 
     public function test_registration_screen_can_be_rendered(): void
     {
-        $response = $this->get('/register');
-
-        $response->assertStatus(200);
+        $response = $this->get('/register')
+            ->assertStatus(200)
+            ->assertSee('Show password')
+            ->assertSee('Show confirmation password')
+            ->assertSee('x-bind:type="showPassword ? \'text\' : \'password\'"', false)
+            ->assertSee('x-bind:type="showConfirmation ? \'text\' : \'password\'"', false)
+            ->assertSee('aria-controls="password"', false)
+            ->assertSee('aria-controls="password_confirmation"', false);
     }
 
     public function test_registration_otp_screen_shows_six_digit_inputs(): void

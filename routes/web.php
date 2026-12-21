@@ -51,6 +51,8 @@ Route::middleware('auth')->group(function () {
         ->name('notifications.index');
     Route::patch('/notifications/read-all', [InAppNotificationController::class, 'markAllAsRead'])
         ->name('notifications.read-all');
+    Route::delete('/notifications/read', [InAppNotificationController::class, 'clearRead'])
+        ->name('notifications.clear-read');
     Route::patch('/notifications/{notification}/read', [InAppNotificationController::class, 'markAsRead'])
         ->whereUuid('notification')
         ->name('notifications.read');
@@ -124,14 +126,14 @@ Route::middleware('auth')->group(function () {
                 ->defaults('blade_view', 'user.financial-assistance-applications.index')
                 ->name('index');
             Route::get('/review', 'index')
-                ->middleware('can:review assistance applications')
+                ->middleware('can:viewAll,App\Models\FinancialAssistanceApplication')
                 ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                 ->name('review');
             Route::get('/review/export', 'exportReview')
                 ->middleware('can:review assistance applications')
                 ->name('review.export');
             Route::get('/review/{id}', 'show')
-                ->middleware('can:review assistance applications')
+                ->middleware('can:viewAll,App\Models\FinancialAssistanceApplication')
                 ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                 ->name('review.show');
             Route::get('/{id}/edit', 'editPage')
@@ -205,6 +207,8 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('notifications.index');
         Route::patch('/notifications/read-all', [InAppNotificationController::class, 'markAllAsRead'])
             ->name('notifications.read-all');
+        Route::delete('/notifications/read', [InAppNotificationController::class, 'clearRead'])
+            ->name('notifications.clear-read');
         Route::patch('/notifications/{notification}/read', [InAppNotificationController::class, 'markAsRead'])
             ->whereUuid('notification')
             ->name('notifications.read');
@@ -363,10 +367,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->name('payments.verification');
                 Route::get('/payments/{payment}', 'paymentReview')->whereNumber('payment')
                     ->middleware(['can:view payments', 'can:verify payments'])->name('payments.review');
-                Route::get('/', 'index')->middleware('can:view payments')
+                Route::get('/', 'index')->middleware('can:viewRecords,App\Models\Donation')
                     ->defaults('blade_view', 'admin.donations.index')->name('index');
                 Route::get('/export', 'export')->middleware('can:view payments')->name('export');
-                Route::get('/{id}', 'show')->whereNumber('id')->middleware('can:view payments')
+                Route::get('/{id}', 'show')->whereNumber('id')->middleware('can:viewRecords,App\Models\Donation')
                     ->defaults('blade_view', 'admin.donations.show')->name('show');
                 Route::patch('/payments/{payment}/verify', 'verifyPayment')->whereNumber('payment')
                     ->middleware('can:verify payments')->name('payments.verify');
@@ -385,6 +389,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::get('/{user}', [UserController::class, 'show'])->name('show');
                 Route::get('/{user}/edit', [UserController::class, 'edit'])->name('edit');
                 Route::put('/{user}', [UserController::class, 'update'])->name('update');
+                Route::patch('/{user}/status', [UserController::class, 'updateStatus'])->name('status');
                 Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');
             });
 
@@ -449,14 +454,14 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->middleware('can:manage disbursements')
                     ->name('disbursements.show');
                 Route::get('/review', 'index')
-                    ->middleware('can:review assistance applications')
+                    ->middleware('can:viewAll,App\Models\FinancialAssistanceApplication')
                     ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                     ->name('review');
                 Route::get('/review/export', 'exportReview')
                     ->middleware('can:review assistance applications')
                     ->name('review.export');
                 Route::get('/review/{id}', 'show')
-                    ->middleware('can:review assistance applications')
+                    ->middleware('can:viewAll,App\Models\FinancialAssistanceApplication')
                     ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                     ->name('review.show');
                 Route::get('/{application}/documents/{document}/download', 'downloadDocument')

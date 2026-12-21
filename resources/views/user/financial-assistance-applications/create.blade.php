@@ -26,15 +26,7 @@ $returnToProfileForm = request()->getRequestUri();
             {{ $isEditing ? 'Back to application' : 'Back to project' }}
         </a>
 
-
-
-        @if ($errors->any())
-        <div role="alert"
-            class="mb-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-            <x-icon name="circle-help" class="mt-0.5 h-5 w-5 shrink-0" />
-            <span>Please check the highlighted fields before continuing.</span>
-        </div>
-        @endif
+        <x-crud.error-summary />
 
         <div>
             <form action="{{ $isEditing
@@ -90,14 +82,15 @@ $returnToProfileForm = request()->getRequestUri();
                                     class="mb-1.5 block text-sm font-semibold text-slate-700">Requested amount <span
                                         class="text-rose-600">*</span></label>
                                 <div
-                                    class="flex overflow-hidden rounded-xl border border-slate-300 bg-white transition focus-within:border-emerald-700 focus-within:ring-4 focus-within:ring-emerald-900/10">
+                                    class="flex overflow-hidden rounded-xl border {{ $errors->has('requested_amount') ? 'border-rose-400 focus-within:border-rose-600 focus-within:ring-rose-900/10' : 'border-slate-300 focus-within:border-emerald-700 focus-within:ring-emerald-900/10' }} bg-white transition focus-within:ring-4">
                                     <span
                                         class="inline-flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-600">{{
                                         $currency->code() }}</span>
                                     <input id="requested_amount" name="requested_amount" type="number" min="1000"
                                         step="1000" max="9999999999999.99" required
                                         value="{{ old('requested_amount', $application->requested_amount ?? '') }}"
-                                        class="min-w-0 flex-1 border-0 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:ring-0">
+                                        class="min-w-0 flex-1 border-0 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:ring-0"
+                                        @if ($errors->has('requested_amount')) aria-invalid="true" @endif>
                                 </div>
                                 <p class="mt-1 text-xs text-slate-500">Enter the amount in {{ $currency->code() }}.</p>
                                 @error('requested_amount')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
@@ -110,7 +103,8 @@ $returnToProfileForm = request()->getRequestUri();
                                 <input id="family_member_count" name="family_member_count" type="number" min="1"
                                     max="100" step="1" required
                                     value="{{ old('family_member_count', $application->family_member_count ?? 1) }}"
-                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10">
+                                    class="w-full rounded-xl border {{ $errors->has('family_member_count') ? 'border-rose-400 focus:border-rose-600 focus:ring-rose-900/10' : 'border-slate-300 focus:border-emerald-700 focus:ring-emerald-900/10' }} bg-white px-3.5 py-2.5 text-sm outline-none transition focus:ring-4"
+                                    @if ($errors->has('family_member_count')) aria-invalid="true" @endif>
                                 <p class="mt-1 text-xs text-slate-500">Total number of people living in your household.</p>
                                 @error('family_member_count')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                                 @enderror
@@ -122,7 +116,8 @@ $returnToProfileForm = request()->getRequestUri();
                                     <span class="text-xs text-slate-400">Required</span>
                                 </div>
                                 <textarea id="reason" name="reason" rows="3" minlength="10" maxlength="5000" required
-                                    class="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm leading-6 outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                                    class="w-full resize-y rounded-xl border {{ $errors->has('reason') ? 'border-rose-400 focus:border-rose-600 focus:ring-rose-900/10' : 'border-slate-300 focus:border-emerald-700 focus:ring-emerald-900/10' }} bg-white px-3.5 py-3 text-sm leading-6 outline-none transition placeholder:text-slate-400 focus:ring-4"
+                                    @if ($errors->has('reason')) aria-invalid="true" @endif
                                     placeholder="Explain your situation and how this assistance would help...">{{ old('reason', $application->reason ?? '') }}</textarea>
                                 @error('reason')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
@@ -148,18 +143,20 @@ $returnToProfileForm = request()->getRequestUri();
                                     number <span class="text-rose-600">*</span></label>
                                 <input id="contact_phone" name="contact_phone" type="tel" maxlength="40" required
                                     value="{{ old('contact_phone', $application->contact_phone ?? '') }}"
-                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10">
+                                    class="w-full rounded-xl border {{ $errors->has('contact_phone') ? 'border-rose-400 focus:border-rose-600 focus:ring-rose-900/10' : 'border-slate-300 focus:border-emerald-700 focus:ring-emerald-900/10' }} bg-white px-3.5 py-2.5 text-sm outline-none transition focus:ring-4"
+                                    @if ($errors->has('contact_phone')) aria-invalid="true" @endif>
                                 @error('contact_phone')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
                             <div>
                                 <p class="mb-1.5 text-sm font-semibold text-slate-700">Home address <span
                                         class="text-rose-600">*</span></p>
                                 @if ($hasAddressForApplication)
-                                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-5 text-slate-700"
+                                <div class="rounded-xl border {{ $errors->has('home_address') ? 'border-rose-400 bg-rose-50' : 'border-slate-200 bg-slate-50' }} px-3.5 py-2.5 text-sm leading-5 text-slate-700"
                                     aria-label="Home address from your profile">
                                     {{ $applicationHomeAddress }}
                                 </div>
-                                <input type="hidden" name="home_address" value="{{ $applicationHomeAddress }}">
+                                <input type="hidden" name="home_address" value="{{ $applicationHomeAddress }}"
+                                    @if ($errors->has('home_address')) aria-invalid="true" @endif>
                                 @if (!empty($profileAddress))
                                 <a href="{{ route('profile.edit', ['edit_address' => $profileAddress->getKey(), 'return_to' => $returnToProfileForm]) }}#address-form"
                                     class="mt-1.5 inline-flex text-xs font-semibold text-[#1F4730] underline underline-offset-4">
@@ -168,7 +165,7 @@ $returnToProfileForm = request()->getRequestUri();
                                 @endif
                                 @else
                                 <div
-                                    class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                                    class="rounded-lg border {{ $errors->has('home_address') ? 'border-rose-300 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900' }} px-3.5 py-3 text-sm">
                                     No address is saved in your profile yet. Add one to continue with your application.
                                 </div>
                                 <a href="{{ route('profile.edit', ['add_address' => 1, 'return_to' => $returnToProfileForm]) }}#address-form"

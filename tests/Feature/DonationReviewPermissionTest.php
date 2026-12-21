@@ -312,7 +312,6 @@ class DonationReviewPermissionTest extends TestCase
         foreach ([
             'view categories',
             'view projects',
-            'view donations',
             'manage donations',
             'view payments',
             'verify payments',
@@ -324,7 +323,6 @@ class DonationReviewPermissionTest extends TestCase
 
         foreach ([
             'review assistance applications',
-            'view assistance applications',
             'manage funds',
             'view disbursements',
             'view fund transactions',
@@ -332,6 +330,7 @@ class DonationReviewPermissionTest extends TestCase
         ] as $permission) {
             $this->assertFalse($fundManager->hasPermissionTo($permission));
         }
+        $this->assertTrue($fundManager->hasPermissionTo('view assistance applications'));
     }
 
     public function test_assistance_admin_keeps_application_review_without_unrelated_financial_access(): void
@@ -346,6 +345,7 @@ class DonationReviewPermissionTest extends TestCase
             'manage categories',
             'view projects',
             'manage projects',
+            'view donations',
             'view assistance applications',
             'review assistance applications',
             'view assistance reports',
@@ -354,8 +354,6 @@ class DonationReviewPermissionTest extends TestCase
         }
 
         foreach ([
-            'view donations',
-            'manage donations',
             'view payments',
             'verify payments',
             'view funds',
@@ -373,6 +371,7 @@ class DonationReviewPermissionTest extends TestCase
             ->assertOk()
             ->assertDontSee('Total Income')
             ->assertDontSee('Fund Balance')
+            ->assertSee('Donations')
             ->assertDontSee('My Donations')
             ->assertDontSee('My Aid');
 
@@ -385,7 +384,8 @@ class DonationReviewPermissionTest extends TestCase
             ->assertDontSee('Total Assistance Disbursed');
 
         $this->get(route('role.donations.index', ['roleSlug' => 'assistance-admin']))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertDontSee('Export Data');
 
         $this->assertTrue($user->can('review assistance applications'));
         $this->assertTrue($user->can(
@@ -422,18 +422,22 @@ class DonationReviewPermissionTest extends TestCase
         ]);
 
         $project = Project::factory()->withStatus('active')->create();
-        $makeApplication = fn (): FinancialAssistanceApplication => FinancialAssistanceApplication::query()->create([
-            'project_id' => $project->getKey(),
-            'user_id' => User::factory()->create()->getKey(),
-            'status_id' => $approvedStatus->getKey(),
-            'requested_amount' => '500.00',
-            'approved_amount' => '500.00',
-            'payment_method' => 'collection',
-            'contact_phone' => '+1 555 0100',
-            'home_address' => '1 Example Road',
-            'family_member_count' => 2,
-            'reason' => 'Emergency support.',
-        ]);
+        $makeApplication = function () use ($project, $approvedStatus): FinancialAssistanceApplication {
+            $application = FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => User::factory()->create()->getKey(),
+                'status_id' => $approvedStatus->getKey(),
+                'requested_amount' => '500.00',
+                'approved_amount' => '500.00',
+                'contact_phone' => '+1 555 0100',
+                'home_address' => '1 Example Road',
+                'family_member_count' => 2,
+                'reason' => 'Emergency support.',
+            ]);
+            $application->disbursement()->create(['payment_method' => 'collection']);
+
+            return $application;
+        };
 
         $approvedApplication = $makeApplication();
 
@@ -447,7 +451,7 @@ class DonationReviewPermissionTest extends TestCase
             ]))
             ->assertRedirect();
 
-        $this->assertNotNull($approvedApplication->fresh()->disbursed_at);
+        $this->assertNotNull($approvedApplication->fresh()->disbursement?->disbursed_at);
 
         $superAdmin = User::factory()->create();
         $superAdmin->assignRole(Role::query()->where('name', 'super-admin')->firstOrFail());
@@ -461,7 +465,7 @@ class DonationReviewPermissionTest extends TestCase
             ]))
             ->assertRedirect();
 
-        $this->assertNotNull($secondApplication->fresh()->disbursed_at);
+        $this->assertNotNull($secondApplication->fresh()->disbursement?->disbursed_at);
 
         foreach (['assistance-admin', 'user'] as $roleName) {
             $unauthorized = User::factory()->create();
@@ -496,19 +500,22 @@ class DonationReviewPermissionTest extends TestCase
             ])]
         );
         $project = Project::factory()->withStatus('active')->create();
-        $makeApplication = fn (MasterDataItem $status): FinancialAssistanceApplication =>
-            FinancialAssistanceApplication::query()->create([
+        $makeApplication = function (MasterDataItem $status) use ($project): FinancialAssistanceApplication {
+            $application = FinancialAssistanceApplication::query()->create([
                 'project_id' => $project->getKey(),
                 'user_id' => User::factory()->create()->getKey(),
                 'status_id' => $status->getKey(),
                 'requested_amount' => '500.00',
                 'approved_amount' => $status->key === 'approved' ? '500.00' : null,
-                'payment_method' => 'collection',
                 'contact_phone' => '+1 555 0100',
                 'home_address' => '1 Example Road',
                 'family_member_count' => 2,
                 'reason' => 'Emergency support.',
             ]);
+            $application->disbursement()->create(['payment_method' => 'collection']);
+
+            return $application;
+        };
 
         $fundManager = User::factory()->create();
         $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
@@ -551,7 +558,7 @@ class DonationReviewPermissionTest extends TestCase
                     'application' => $ineligible,
                 ]))
                 ->assertSessionHasErrors('payment');
-            $this->assertNull($ineligible->fresh()->disbursed_at);
+            $this->assertNull($ineligible->fresh()->disbursement?->disbursed_at);
         }
 
         $this->actingAs($fundManager)
@@ -560,7 +567,7 @@ class DonationReviewPermissionTest extends TestCase
                 'application' => $approved,
             ]))
             ->assertRedirect();
-        $this->assertNotNull($approved->fresh()->disbursed_at);
+        $this->assertNotNull($approved->fresh()->disbursement?->disbursed_at);
 
         $this->actingAs($fundManager)
             ->patch(route('role.financial-assistance-applications.mark-paid', [
@@ -590,19 +597,26 @@ class DonationReviewPermissionTest extends TestCase
         );
         $project = Project::factory()->withStatus('active')->create();
         $createApplication = function (MasterDataItem $status, string $reason, string $phone, array $extra = []) use ($project): FinancialAssistanceApplication {
-            return FinancialAssistanceApplication::query()->create([
+            $disbursedAt = $extra['disbursed_at'] ?? null;
+            unset($extra['disbursed_at']);
+            $application = FinancialAssistanceApplication::query()->create([
                 'project_id' => $project->getKey(),
                 'user_id' => User::factory()->create()->getKey(),
                 'status_id' => $status->getKey(),
                 'requested_amount' => '500.00',
                 'approved_amount' => $status->key === 'approved' ? '500.00' : null,
-                'payment_method' => 'collection',
                 'contact_phone' => $phone,
                 'home_address' => '1 Example Road',
                 'family_member_count' => 2,
                 'reason' => $reason,
                 ...$extra,
             ]);
+            $application->disbursement()->create([
+                'payment_method' => 'collection',
+                'disbursed_at' => $disbursedAt,
+            ]);
+
+            return $application;
         };
 
         $pending = $createApplication($statuses['pending'], 'Pending private reason.', 'PENDING-PRIVATE-PHONE');
@@ -670,7 +684,7 @@ class DonationReviewPermissionTest extends TestCase
         ]))->assertForbidden();
     }
 
-    public function test_fund_manager_cannot_view_application_approved_in_an_unrelated_status_category(): void
+    public function test_view_assistance_permission_allows_reading_applications_in_any_status_category(): void
     {
         $this->seed(FoundationRbacSeeder::class);
 
@@ -706,7 +720,9 @@ class DonationReviewPermissionTest extends TestCase
                 'roleSlug' => 'fund-manager',
                 'id' => $application->getKey(),
             ]))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSee('Private application details.')
+            ->assertDontSee('Review decision');
     }
 
     public function test_payout_panel_is_shown_once_only_on_fund_manager_disbursement_details(): void
@@ -728,19 +744,22 @@ class DonationReviewPermissionTest extends TestCase
             ])]
         );
         $project = Project::factory()->withStatus('active')->create();
-        $createApplication = fn (MasterDataItem $status): FinancialAssistanceApplication =>
-            FinancialAssistanceApplication::query()->create([
+        $createApplication = function (MasterDataItem $status) use ($project): FinancialAssistanceApplication {
+            $application = FinancialAssistanceApplication::query()->create([
                 'project_id' => $project->getKey(),
                 'user_id' => User::factory()->create()->getKey(),
                 'status_id' => $status->getKey(),
                 'requested_amount' => '500.00',
                 'approved_amount' => $status->key === 'approved' ? '500.00' : null,
-                'payment_method' => 'collection',
                 'contact_phone' => '+1 555 0100',
                 'home_address' => '1 Example Road',
                 'family_member_count' => 2,
                 'reason' => 'Emergency support.',
             ]);
+            $application->disbursement()->create(['payment_method' => 'collection']);
+
+            return $application;
+        };
         $approvedApplication = $createApplication($statuses['approved']);
         $pendingApplication = $createApplication($statuses['pending']);
         $fundManager = User::factory()->create();
@@ -800,12 +819,12 @@ class DonationReviewPermissionTest extends TestCase
             'status_id' => $approvedStatus->getKey(),
             'requested_amount' => '500.00',
             'approved_amount' => null,
-            'payment_method' => 'collection',
             'contact_phone' => '+1 555 0100',
             'home_address' => '1 Example Road',
             'family_member_count' => 2,
             'reason' => 'Emergency support.',
         ]);
+        $application->disbursement()->create(['payment_method' => 'collection']);
         $fundManager = User::factory()->create();
         $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
 
@@ -833,7 +852,7 @@ class DonationReviewPermissionTest extends TestCase
             $this->assertArrayHasKey('payment', $exception->errors());
         }
 
-        $this->assertNull($application->fresh()->disbursed_at);
+        $this->assertNull($application->fresh()->disbursement?->disbursed_at);
     }
 
     public function test_assistance_admin_cannot_disburse_and_fund_manager_service_call_requires_permission(): void
@@ -859,12 +878,12 @@ class DonationReviewPermissionTest extends TestCase
             'status_id' => $approvedStatus->getKey(),
             'requested_amount' => '500.00',
             'approved_amount' => '500.00',
-            'payment_method' => 'collection',
             'contact_phone' => '+1 555 0100',
             'home_address' => '1 Example Road',
             'family_member_count' => 2,
             'reason' => 'Emergency support.',
         ]);
+        $application->disbursement()->create(['payment_method' => 'collection']);
 
         $assistanceAdmin = User::factory()->create();
         $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
@@ -877,7 +896,7 @@ class DonationReviewPermissionTest extends TestCase
             );
             $this->fail('Assistance Admin must not call markPaid.');
         } catch (\Illuminate\Auth\Access\AuthorizationException) {
-            $this->assertNull($application->fresh()->disbursed_at);
+            $this->assertNull($application->fresh()->disbursement?->disbursed_at);
         }
     }
 
@@ -921,7 +940,8 @@ class DonationReviewPermissionTest extends TestCase
         $this->assertFalse($user->can('review', $application));
         $this->actingAs($user)
             ->get(route('role.financial-assistance-applications.review', ['roleSlug' => 'fund-manager']))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertDontSee('Export CSV');
     }
 
     public function test_view_payments_permission_is_required_for_payment_lists(): void
@@ -1011,6 +1031,8 @@ class DonationReviewPermissionTest extends TestCase
             'home_address' => '1 Example Road',
             'family_member_count' => 2,
             'reason' => 'Emergency support.',
+        ]);
+        $paidApplication->disbursement()->create([
             'payment_method' => 'transfer',
             'payment_provider' => 'Private provider',
             'payment_account_holder' => 'Private account holder',
@@ -1054,11 +1076,12 @@ class DonationReviewPermissionTest extends TestCase
             ->assertDontSee('Awaiting payment');
 
         $this->get(route('role.donations.index', ['roleSlug' => 'assistance-admin']))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertDontSee('Export Data');
         $this->get(route('role.donations.show', [
             'roleSlug' => 'assistance-admin',
             'id' => 1,
-        ]))->assertForbidden();
+        ]))->assertNotFound();
         $this->patch(route('role.donations.payments.verify', [
             'roleSlug' => 'assistance-admin',
             'payment' => 1,
@@ -1083,6 +1106,7 @@ class DonationReviewPermissionTest extends TestCase
         }
 
         $this->assertTrue($assistanceAdmin->can('review assistance applications'));
+        $this->assertTrue($assistanceAdmin->can('view donations'));
         $this->assertFalse($assistanceAdmin->can('view payments'));
         $this->assertFalse($assistanceAdmin->can('verify payments'));
         $this->assertFalse($assistanceAdmin->can('manage disbursements'));

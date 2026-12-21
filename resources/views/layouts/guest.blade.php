@@ -21,7 +21,7 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    <link rel="icon" type="image/png" href="{{ asset('rbac-logo.png') }}?v=1">
+    <link rel="icon" type="image/png" href="{{ asset('logo.png') }}?v=2">
 </head>
 
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">

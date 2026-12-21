@@ -16,6 +16,7 @@ use App\Contracts\ActivityLogInterface;
 use App\Services\ActivityLogService;
 use App\Services\FinancialAssistanceApplicationService;
 use Database\Seeders\MessageSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
@@ -27,11 +28,49 @@ class FinancialAssistanceApplicationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_an_application_has_at_most_one_assistance_disbursement(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $application = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $statuses['pending']->getKey(),
+            ...$this->validApplication(),
+        ]);
+
+        $application->disbursement()->create(['payment_method' => 'collection']);
+
+        $this->expectException(QueryException::class);
+        $application->disbursement()->create(['payment_method' => 'transfer']);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->seed(MessageSeeder::class);
+    }
+
+    public function test_application_form_shows_and_highlights_the_field_that_failed_validation(): void
+    {
+        [$project] = $this->projectFixture();
+        $user = $this->userWithPermission('submit assistance applications');
+        $formUrl = route('financial-assistance-applications.create', $project);
+        $applicationData = $this->validApplication();
+        unset($applicationData['contact_phone']);
+
+        $this->actingAs($user)
+            ->from($formUrl)
+            ->post(route('financial-assistance-applications.store', $project), $applicationData)
+            ->assertRedirect($formUrl)
+            ->assertSessionHasErrors('contact_phone');
+
+        $this->get($formUrl)
+            ->assertOk()
+            ->assertSee('Please review the following:')
+            ->assertSee('The contact phone field is required.')
+            ->assertSee('border-rose-400 focus:border-rose-600 focus:ring-rose-900/10', false)
+            ->assertSee('aria-invalid="true"', false);
     }
 
     public function test_project_application_is_separate_from_role_requests_and_stores_private_media(): void
@@ -175,6 +214,8 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($applicant)
             ->get(route('financial-assistance-applications.show', $application))
             ->assertOk()
+            ->assertSee('Your request')
+            ->assertSee('Submission details')
             ->assertSee($application->home_address);
 
         $this->actingAs($otherUser)
@@ -219,6 +260,7 @@ class FinancialAssistanceApplicationTest extends TestCase
             route('financial-assistance-applications.show', ['id' => $application->id]),
             $approvalNotification->data['action_url']
         );
+
         $this->actingAs($applicant)
             ->get(route('notifications.index'))
             ->assertOk()
@@ -263,6 +305,43 @@ class FinancialAssistanceApplicationTest extends TestCase
         $this->actingAs($applicant)
             ->get(route('financial-assistance-applications.edit', $application))
             ->assertForbidden();
+    }
+
+    public function test_view_assistance_permission_can_read_applications_without_review_actions(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $applicant = $this->userWithPermission('submit assistance applications');
+        $application = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => $applicant->getKey(),
+            'status_id' => $statuses['pending']->getKey(),
+            ...$this->validApplication(),
+        ]);
+        $viewer = $this->userWithPermission('view assistance applications');
+
+        $this->actingAs($viewer)
+            ->get(route('role.financial-assistance-applications.review', [
+                'roleSlug' => 'test-view-assistance-applications',
+            ]))
+            ->assertOk()
+            ->assertSee((string) $application->getKey())
+            ->assertDontSee('Export CSV');
+
+        $this->get(route('role.financial-assistance-applications.review.show', [
+            'roleSlug' => 'test-view-assistance-applications',
+            'id' => $application->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee($application->home_address)
+            ->assertDontSee('Review decision');
+
+        $this->patch(route('role.financial-assistance-applications.approve', [
+            'roleSlug' => 'test-view-assistance-applications',
+            'application' => $application,
+        ]), [
+            'approved_amount' => '1000.00',
+            'review_note' => 'Approved.',
+        ])->assertForbidden();
     }
 
     public function test_assistance_review_decisions_render_in_two_columns(): void
@@ -313,8 +392,10 @@ class FinancialAssistanceApplicationTest extends TestCase
         );
 
         $approvedApplication->update([
-            'payment_method' => 'collection',
             'contact_phone' => '+1 555 0100',
+        ]);
+        $approvedApplication->disbursement()->create([
+            'payment_method' => 'collection',
         ]);
         $service->markPaid($approvedApplication, $reviewer);
         $disbursementNotification = $approvedApplicant->notifications()

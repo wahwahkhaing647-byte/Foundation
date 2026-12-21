@@ -9,8 +9,10 @@
 
 @extends('layouts.app')
 
-@section('title', 'Review Assistance Application')
-@section('description', 'Review applicant details, supporting documents, and the funding decision.')
+@section('title', $canReview ? 'Review Assistance Application' : 'Assistance Application Details')
+@section('description', $canReview
+    ? 'Review applicant details, supporting documents, and the funding decision.'
+    : 'View applicant details and supporting documents.')
 
 @section('content')
 @inject('currency', 'App\Services\CurrencyService')
@@ -19,7 +21,7 @@
         <a href="{{ route($applicationRoutePrefix.'financial-assistance-applications.review', $applicationRouteParams) }}"
             class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-[#1F4730]">
             <x-icon name="arrow-left" class="h-4 w-4" />
-            Back to review queue
+            {{ $canReview ? 'Back to review queue' : 'Back to applications' }}
         </a>
 
         <div class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

@@ -43,7 +43,7 @@ Route::middleware('guest')->prefix('auth')->group(function () {
 // --------------------------------------
 // 🔐 AUTH ROUTES (TOKEN REQUIRED)
 // --------------------------------------
-Route::middleware(['auth:api', 'acl'])->prefix('v1')->group(function () {
+Route::middleware(['auth:api', 'active.account', 'acl'])->prefix('v1')->group(function () {
 
     Route::get('verify-email', EmailVerificationPromptController::class);
 
@@ -65,7 +65,7 @@ Route::middleware(['auth:api', 'acl'])->prefix('v1')->group(function () {
 // --------------------------------------
 // 📦 PROTECTED API MODULE ROUTES
 // --------------------------------------
-Route::middleware('auth:api')->prefix('v1')->group(function () {
+Route::middleware(['auth:api', 'active.account'])->prefix('v1')->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'apiLogout']);
 
     Route::apiResource('users', UserController::class);

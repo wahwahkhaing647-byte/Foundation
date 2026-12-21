@@ -96,6 +96,7 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
                 'project:id,name,project_code',
                 'user:id,first_name,middle_name,last_name,email',
                 'status:id,master_data_category_id,key,value,label',
+                'disbursement:id,financial_assistance_application_id,payment_method,payment_provider,disbursed_at',
             ]);
 
         return $query
@@ -108,10 +109,16 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
     public function disbursementSummary(): array
     {
         $summary = $this->approvedDisbursementsQuery()
-            ->selectRaw('SUM(CASE WHEN disbursed_at IS NULL THEN 1 ELSE 0 END) as awaiting_count')
-            ->selectRaw('COALESCE(SUM(CASE WHEN disbursed_at IS NULL THEN approved_amount ELSE 0 END), 0) as awaiting_amount')
-            ->selectRaw('SUM(CASE WHEN disbursed_at IS NOT NULL THEN 1 ELSE 0 END) as paid_count')
-            ->selectRaw('COALESCE(SUM(CASE WHEN disbursed_at IS NOT NULL THEN approved_amount ELSE 0 END), 0) as paid_amount')
+            ->leftJoin(
+                'assistance_disbursements as payout',
+                'payout.financial_assistance_application_id',
+                '=',
+                'financial_assistance_applications.id'
+            )
+            ->selectRaw('SUM(CASE WHEN payout.disbursed_at IS NULL THEN 1 ELSE 0 END) as awaiting_count')
+            ->selectRaw('COALESCE(SUM(CASE WHEN payout.disbursed_at IS NULL THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as awaiting_amount')
+            ->selectRaw('SUM(CASE WHEN payout.disbursed_at IS NOT NULL THEN 1 ELSE 0 END) as paid_count')
+            ->selectRaw('COALESCE(SUM(CASE WHEN payout.disbursed_at IS NOT NULL THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as paid_amount')
             ->first();
 
         return [
@@ -130,7 +137,8 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
                 'user:id,first_name,middle_name,last_name,email',
                 'status:id,master_data_category_id,key,value,label',
                 'reviewer:id,first_name,middle_name,last_name,email',
-                'disburser:id,first_name,middle_name,last_name,email',
+                'disbursement',
+                'disbursement.disburser:id,first_name,middle_name,last_name,email',
             ])
             ->whereKey($id)
             ->firstOrFail();
@@ -141,9 +149,11 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         $query = $this->approvedDisbursementsQuery();
 
         if (($filters['status'] ?? '') === 'awaiting') {
-            $query->whereNull('disbursed_at');
+            $query->whereDoesntHave('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                ->whereNotNull('disbursed_at'));
         } elseif (($filters['status'] ?? '') === 'paid') {
-            $query->whereNotNull('disbursed_at');
+            $query->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                ->whereNotNull('disbursed_at'));
         }
 
         if (filled($filters['search'] ?? null)) {
@@ -372,23 +382,26 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
                     ->where('key', 'financial-assistance-application-status')));
 
         if (filled($filters['from_date'] ?? null)) {
-            $query->whereDate(
-                $paidOnly ? 'disbursed_at' : 'created_at',
-                '>=',
-                $filters['from_date']
-            );
+            if ($paidOnly) {
+                $query->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                    ->whereDate('disbursed_at', '>=', $filters['from_date']));
+            } else {
+                $query->whereDate('created_at', '>=', $filters['from_date']);
+            }
         }
 
         if (filled($filters['to_date'] ?? null)) {
-            $query->whereDate(
-                $paidOnly ? 'disbursed_at' : 'created_at',
-                '<=',
-                $filters['to_date']
-            );
+            if ($paidOnly) {
+                $query->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                    ->whereDate('disbursed_at', '<=', $filters['to_date']));
+            } else {
+                $query->whereDate('created_at', '<=', $filters['to_date']);
+            }
         }
 
         if ($paidOnly) {
-            $query->whereNotNull('disbursed_at');
+            $query->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
+                ->whereNotNull('disbursed_at'));
         }
 
         return $query;
