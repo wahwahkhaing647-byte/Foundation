@@ -95,6 +95,52 @@ class DonationReportTest extends TestCase
             ->assertDontSee('PRIVATE-VERIFIED-REFERENCE');
     }
 
+    public function test_received_payments_without_verification_timestamps_are_excluded_from_verified_report_totals(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+        $this->addCurrency();
+        $statuses = $this->statuses();
+        $project = $this->project();
+        $donor = User::factory()->create();
+        $admin = $this->userWithRole('super-admin');
+
+        $donation = $this->donation($donor, $project, $statuses['received'], '800.00');
+        $this->payment($donation, $statuses['received'], '800.00', 'kpay', verifiedAt: null);
+        $this->payment(
+            $donation,
+            $statuses['received'],
+            '800.00',
+            'cash',
+            verifiedAt: '2026-04-10 10:00:00'
+        );
+        $unverifiedDonation = $this->donation($donor, $project, $statuses['received'], '500.00');
+        $this->payment($unverifiedDonation, $statuses['received'], '500.00', 'kpay', verifiedAt: null);
+
+        $this->actingAs($admin)
+            ->get(route('role.reports.donations', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertViewHas('summary', fn (array $summary): bool =>
+                $summary['verified_donations'] === 1
+                && (float) $summary['verified_donation_amount'] === 800.0
+            )
+            ->assertViewHas('paymentMethods', function ($methods): bool {
+                $kpay = $methods->firstWhere('method', 'kpay');
+                $cash = $methods->firstWhere('method', 'cash');
+
+                return $kpay['donation_count'] === 0
+                    && (float) $kpay['verified_amount'] === 0.0
+                    && $cash['donation_count'] === 1
+                    && (float) $cash['verified_amount'] === 800.0;
+            })
+            ->assertViewHas('projects', function ($projects): bool {
+                $project = $projects->first();
+
+                return $projects->count() === 1
+                    && $project->verified_count === 1
+                    && (float) $project->verified_amount === 800.0;
+            });
+    }
+
     public function test_donation_index_filters_records_and_exports_formula_safe_csv(): void
     {
         $this->seed(FoundationRbacSeeder::class);
@@ -132,7 +178,7 @@ class DonationReportTest extends TestCase
                 'status' => 'received',
             ]))
             ->assertOk()
-            ->assertSee('Payment Submissions')
+            ->assertSee('Donation Records')
             ->assertSee('Total Funds Received')
             ->assertSee('Average Donation')
             ->assertSee('Pending Verification')
@@ -146,7 +192,7 @@ class DonationReportTest extends TestCase
             ->assertViewHas('summary', fn (array $summary): bool =>
                 $summary['total_donations'] === 3
                 && $summary['received_donations'] === 1
-                && $summary['pending_donations'] === 1
+                && $summary['pending_donations'] === 2
                 && $summary['failed_donations'] === 1
                 && $summary['funds_received'] === 1000.0
                 && $summary['average_donation'] === 600.0
@@ -165,6 +211,44 @@ class DonationReportTest extends TestCase
         $this->assertStringContainsString("'=Formula Applicant", $csv);
         $this->assertStringContainsString('RECEIVED-REFERENCE', $csv);
         $this->assertStringNotContainsString('wavepay', $csv);
+    }
+
+    public function test_fund_manager_with_view_payments_can_view_global_donations_and_payment_details(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+        $this->addCurrency();
+        $statuses = $this->statuses();
+        $project = $this->project();
+        $donor = User::factory()->create([
+            'first_name' => 'Global',
+            'last_name' => 'Donor',
+        ]);
+        $fundManager = $this->userWithRole('fund-manager');
+        $donation = $this->donation($donor, $project, $statuses['received'], '500.00');
+        $this->payment(
+            $donation,
+            $statuses['received'],
+            '500.00',
+            'kpay',
+            '2026-04-10 10:00:00',
+            '2026-04-10 10:00:00',
+            'FUND-MANAGER-PAYMENT-REFERENCE'
+        );
+
+        $this->actingAs($fundManager)
+            ->get(route('role.donations.index', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertSee('Global Donor');
+
+        $this->get(route('role.donations.show', [
+            'roleSlug' => 'fund-manager',
+            'id' => $donation->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee('Global Donor')
+            ->assertSee('FUND-MANAGER-PAYMENT-REFERENCE');
+
+        $this->get(route('donations.mine'))->assertForbidden();
     }
 
     public function test_donation_report_applies_dates_to_the_relevant_event_timestamps(): void

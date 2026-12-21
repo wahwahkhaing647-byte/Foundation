@@ -181,7 +181,9 @@
 
                                 @foreach ($roles as $role)
                                 <option value="{{ $role->name }}">
-                                    {{ ucwords(str_replace('-', ' ', $role->name)) }}
+                                    {{ $role->name === 'assistance-admin'
+                                        ? 'Assistant Admin'
+                                        : ucwords(str_replace('-', ' ', $role->name)) }}
                                 </option>
                                 @endforeach
                             </select>

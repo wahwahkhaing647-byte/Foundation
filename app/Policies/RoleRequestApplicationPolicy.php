@@ -9,8 +9,8 @@ class RoleRequestApplicationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole('user')
-        || AdminDashboardAccess::isSuperAdmin($user);
+        return $this->hasApplicantRole($user)
+            || AdminDashboardAccess::isSuperAdmin($user);
     }
 
     public function view(
@@ -25,8 +25,19 @@ class RoleRequestApplicationPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasRole('user')
-        && ! AdminDashboardAccess::isSuperAdmin($user);
+        return ! AdminDashboardAccess::isSuperAdmin($user)
+            && $this->hasApplicantRole($user);
+    }
+
+    private function hasApplicantRole(User $user): bool
+    {
+        $eligibleRoleNames = array_merge(
+            [config('foundation.roles.default', 'user')],
+            config('foundation.roles.approval_required', [])
+        );
+
+        return AdminDashboardAccess::assignedRoles($user)
+            ->contains(fn ($role): bool => in_array($role->name, $eligibleRoleNames, true));
     }
 
     /**

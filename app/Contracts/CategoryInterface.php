@@ -12,4 +12,5 @@ interface CategoryInterface extends BaseInterface
     public function exportQuery(array $filters): Builder;
 
     public function activeForPublicHome(): Collection;
+
 }

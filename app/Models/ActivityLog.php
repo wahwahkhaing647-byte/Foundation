@@ -12,6 +12,21 @@ class ActivityLog extends Model
 {
     public const UPDATED_AT = null;
 
+    public const ROLE_CHANGE_INITIAL_ASSIGNMENT = 'Initial_Assignment';
+
+    public const ROLE_CHANGE_APPROVAL = 'Approval';
+
+    public const ROLE_CHANGE_DIRECT_ASSIGNMENT = 'Direct_Assignment';
+
+    public const ROLE_CHANGE_LEGACY_CLEANUP = 'Legacy_Cleanup';
+
+    public const ROLE_CHANGE_TYPES = [
+        self::ROLE_CHANGE_INITIAL_ASSIGNMENT,
+        self::ROLE_CHANGE_APPROVAL,
+        self::ROLE_CHANGE_DIRECT_ASSIGNMENT,
+        self::ROLE_CHANGE_LEGACY_CLEANUP,
+    ];
+
     protected $fillable = [
         'user_id',
         'action',

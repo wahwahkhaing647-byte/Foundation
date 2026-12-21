@@ -1,20 +1,31 @@
 <?php
 namespace App\Services;
 
+use App\Contracts\RoleAssignmentInterface;
+use App\Models\ActivityLog;
 use App\Models\Role;
+use App\Models\RoleRequestApplication;
 use App\Models\User;
 use App\Repositories\UserRepository;
+use App\Repositories\roleRepository;
+use App\Support\AdminDashboardAccess;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class users extends common
 {
+    public const FINANCIAL_HISTORY_DELETION_MESSAGE = 'This account cannot be permanently deleted because it has donation or financial assistance history. Please contact the Super Admin for assistance.';
+
     protected UserRepository $userRepository;
 
     public function __construct(
         UserRepository $userRepository,
-        private readonly ActivityLogService $activityLogs
+        private readonly roleRepository $roleRepository,
+        private readonly ActivityLogService $activityLogs,
+        private readonly RoleAssignmentInterface $roleAssignment
     ) {
         parent::__construct($userRepository);
         $this->userRepository = $userRepository;
@@ -23,12 +34,18 @@ class users extends common
     // Role-specific logic, not CRUD
     public function assignRoleToUser($userId, $roleId)
     {
-        $user = User::find($userId);
-        $role = Role::find($roleId);
+        $user = User::findOrFail($userId);
+        $role = Role::query()
+            ->where('guard_name', 'web')
+            ->findOrFail($roleId);
 
-        if ($user && $role) {
-            $user->assignRole($role);
-        }
+        $actor = $this->assertSuperAdminCanAssignRoles();
+        $this->roleAssignment->assignRole(
+            $user,
+            $role,
+            ActivityLog::ROLE_CHANGE_DIRECT_ASSIGNMENT,
+            $actor
+        );
 
         return $user;
     }
@@ -46,7 +63,6 @@ class users extends common
                 'roles'       => fn($roles)       => $roles
                     ->select(['roles.id', 'roles.name', 'roles.guard_name'])
                     ->with(['permissions' => fn($permissions) => $permissions->select('permissions.id')]),
-                'permissions' => fn($permissions) => $permissions->select('permissions.id'),
             ])
             ->withCount('roles');
 
@@ -87,17 +103,34 @@ class users extends common
 
     public function loadForAdministration(User $user): User
     {
-        return $user->load(['roles.permissions', 'permissions']);
+        return $user->load(['roles.permissions']);
+    }
+
+    public function pendingRoleApplication(User $user): ?RoleRequestApplication
+    {
+        return $this->userRepository->pendingRoleApplication($user);
     }
 
     public function createForAdministration(array $data): User
     {
         return DB::transaction(function () use ($data): User {
-            $roles = $data['roles'] ?? [];
+            $roleIds = $data['roles'] ?? [];
             unset($data['roles'], $data['roles_present']);
 
             $user = $this->userRepository->create($data);
-            $user->syncRoles($roles);
+
+            if ($roleIds === []) {
+                $this->roleAssignment->assignDefaultRole($user);
+            } else {
+                $actor = $this->assertSuperAdminCanAssignRoles();
+                $this->roleAssignment->syncRoles(
+                    $user,
+                    $this->resolveRoles($roleIds),
+                    ActivityLog::ROLE_CHANGE_DIRECT_ASSIGNMENT,
+                    $actor
+                );
+            }
+
             $user->load('roles');
             $this->activityLogs->record(
                 'User Created',
@@ -105,8 +138,6 @@ class users extends common
                 'User created.',
                 $user
             );
-            $this->recordRoleAssignments($user, $roles);
-
             return $user;
         });
     }
@@ -114,53 +145,97 @@ class users extends common
     public function updateForAdministration(User $user, array $data): User
     {
         return DB::transaction(function () use ($user, $data): User {
-            $roles = $data['roles'] ?? [];
-            $existingRoleIds = $user->roles()->pluck('roles.id')->map(
-                static fn ($id): int => (int) $id
-            )->all();
+            $hasRoleChange = array_key_exists('roles', $data);
+            $roleIds = $data['roles'] ?? [];
             unset($data['roles'], $data['roles_present']);
+
+            $user = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
             if (blank($data['password'] ?? null)) {
                 unset($data['password']);
             }
 
             $user->update($data);
-            $user->syncRoles($roles);
 
             $user = $user->refresh()->load('roles');
-            $newRoleIds = array_values(array_diff(
-                array_map('intval', $roles),
-                $existingRoleIds
-            ));
-            $this->recordRoleAssignments($user, $newRoleIds);
+
+            if ($hasRoleChange) {
+                $actor = $this->assertSuperAdminCanAssignRoles();
+                $roles = $this->resolveRoles($roleIds);
+                $this->roleAssignment->syncRoles(
+                    $user,
+                    $roles,
+                    ActivityLog::ROLE_CHANGE_DIRECT_ASSIGNMENT,
+                    $actor
+                );
+                $user = $user->refresh()->load('roles');
+            }
 
             return $user;
         });
     }
 
-    private function recordRoleAssignments(User $user, array $roleIds): void
+    private function assertSuperAdminCanAssignRoles(): User
     {
-        if ($roleIds === []) {
-            return;
+        $actor = auth()->user();
+
+        if (! $actor instanceof User || ! AdminDashboardAccess::isSuperAdmin($actor)) {
+            throw new AuthorizationException('Only a Super Admin can assign or change roles.');
         }
 
-        foreach (Role::query()->whereIn('id', $roleIds)->get() as $role) {
-            $this->activityLogs->record(
-                'Role Assigned',
-                'User Management',
-                'Role assigned to user.',
-                $user,
-                [
-                    'role_id' => $role->getKey(),
-                    'role_name' => $role->name,
-                ]
-            );
+        return $actor;
+    }
+
+    /**
+     * @return array<int, Role>
+     */
+    private function resolveRoles(array $roleIds): array
+    {
+        if ($roleIds === []) {
+            throw ValidationException::withMessages([
+                'roles' => 'At least one role must be assigned to each account.',
+            ]);
         }
+
+        $roles = Role::query()
+            ->where('guard_name', 'web')
+            ->whereKey($roleIds)
+            ->get()
+            ->keyBy(fn (Role $role): int => (int) $role->getKey());
+
+        if ($roles->count() !== count(array_unique($roleIds))) {
+            throw ValidationException::withMessages([
+                'roles' => 'One or more selected roles are unavailable for the web guard.',
+            ]);
+        }
+
+        return collect(array_unique($roleIds))
+            ->map(fn ($roleId): Role => $roles->get((int) $roleId))
+            ->all();
     }
 
     public function deleteForAdministration(User $user): void
     {
-        $user->delete();
+        if (! $this->deleteAccount($user)) {
+            throw ValidationException::withMessages([
+                'deletion' => self::FINANCIAL_HISTORY_DELETION_MESSAGE,
+            ]);
+        }
+    }
+
+    public function deleteAccount(User $user): bool
+    {
+        return DB::transaction(function () use ($user): bool {
+            $lockedUser = $this->userRepository->lockForUpdate((int) $user->getKey());
+
+            if ($this->userRepository->hasFinancialHistory($lockedUser)) {
+                return false;
+            }
+
+            $this->userRepository->deleteUser($lockedUser);
+
+            return true;
+        });
     }
 
 }

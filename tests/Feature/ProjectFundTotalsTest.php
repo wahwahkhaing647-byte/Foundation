@@ -62,6 +62,77 @@ class ProjectFundTotalsTest extends TestCase
         $this->assertStringContainsString('Pending assistance requests', $adminSummary);
     }
 
+    public function test_project_totals_reconcile_with_global_totals_across_projects(): void
+    {
+        [$firstProject, $statuses] = $this->projectFixture();
+        $secondProject = Project::query()->create([
+            'category_id' => $firstProject->category_id,
+            'project_code' => 'FUND-'.uniqid(),
+            'name' => 'Health support',
+            'description' => 'A project supporting health.',
+            'target_fund_amount' => '2000.00',
+            'status_id' => $firstProject->status_id,
+            'created_by' => $firstProject->created_by,
+        ]);
+        $donor = User::factory()->create();
+
+        $this->donate($firstProject, $donor, $statuses['donation_received'], '600.00');
+        $this->donate($firstProject, $donor, $statuses['donation_pending'], '70.00');
+        $this->donate($secondProject, $donor, $statuses['donation_received'], '1000.00');
+        $this->donate($secondProject, $donor, $statuses['donation_pending'], '125.00');
+
+        $paidFirst = $this->application(
+            $firstProject,
+            User::factory()->create(),
+            $statuses['application_approved'],
+            '200.00',
+            '200.00'
+        );
+        $paidFirst->forceFill(['disbursed_at' => now()])->save();
+        $this->application(
+            $firstProject,
+            User::factory()->create(),
+            $statuses['application_pending'],
+            '50.00'
+        );
+        $this->application(
+            $secondProject,
+            User::factory()->create(),
+            $statuses['application_approved'],
+            '300.00',
+            '300.00'
+        );
+        $this->application(
+            $secondProject,
+            User::factory()->create(),
+            $statuses['application_pending'],
+            '75.00'
+        );
+
+        $totals = app(ProjectFundTotals::class);
+        $firstSummary = $totals->summary($firstProject);
+        $secondSummary = $totals->summary($secondProject);
+        $globalSummary = $totals->globalSummary();
+
+        foreach ([
+            'income',
+            'pending_donations',
+            'approved_assistance',
+            'paid_assistance',
+            'awaiting_payment',
+            'fund_balance',
+            'available_balance',
+        ] as $key) {
+            $projectTotalCents = $totals->toCents($firstSummary[$key])
+                + $totals->toCents($secondSummary[$key]);
+            $this->assertSame(
+                $globalSummary[$key],
+                $totals->fromCents($projectTotalCents),
+                "Project totals did not reconcile with the global {$key}."
+            );
+        }
+    }
+
     public function test_verified_donation_income_counts_each_donation_once_across_payment_attempts(): void
     {
         [$project, $statuses] = $this->projectFixture();
@@ -80,6 +151,7 @@ class ProjectFundTotalsTest extends TestCase
                 'amount' => '600.00',
                 'method' => 'kpay',
                 'status_id' => $statuses['donation_received']->getKey(),
+                'verified_at' => now(),
             ]);
         }
 
@@ -87,6 +159,76 @@ class ProjectFundTotalsTest extends TestCase
             '600.00',
             app(ProjectFundTotals::class)->summary($project)['income']
         );
+    }
+
+    public function test_received_donation_without_received_payment_is_excluded_and_identified_read_only(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $donor = User::factory()->create();
+        $donation = Donation::query()->create([
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '600.00',
+            'status_id' => $statuses['donation_received']->getKey(),
+            'donated_at' => now(),
+        ]);
+        $rejectedPayment = DonationPayment::query()->create([
+            'donation_id' => $donation->getKey(),
+            'amount' => '600.00',
+            'method' => 'kpay',
+            'status_id' => $statuses['donation_rejected']->getKey(),
+        ]);
+        $unverifiedReceivedDonation = Donation::query()->create([
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '450.00',
+            'status_id' => $statuses['donation_received']->getKey(),
+            'donated_at' => now(),
+        ]);
+        DonationPayment::query()->create([
+            'donation_id' => $unverifiedReceivedDonation->getKey(),
+            'amount' => '450.00',
+            'method' => 'cash',
+            'status_id' => $statuses['donation_received']->getKey(),
+        ]);
+        DonationPayment::query()->create([
+            'donation_id' => $donation->getKey(),
+            'amount' => '600.00',
+            'method' => 'cash',
+            'status_id' => $statuses['donation_pending']->getKey(),
+        ]);
+        $permission = Permission::query()->create([
+            'name' => 'view payments',
+            'guard_name' => 'web',
+        ]);
+        $role = Role::query()->create([
+            'name' => 'donation-reviewer',
+            'guard_name' => 'web',
+        ]);
+        $role->givePermissionTo($permission);
+        $reviewer = User::factory()->create();
+        $reviewer->assignRole($role);
+
+        $this->assertSame('0.00', app(ProjectFundTotals::class)->globalSummary()['income']);
+
+        $this->actingAs($reviewer)
+            ->get(route('role.donations.index', [
+                'roleSlug' => 'donation-reviewer',
+                'legacy_missing_payment' => '1',
+            ]))
+            ->assertOk()
+            ->assertSee('1 received donation records have no received payment record')
+            ->assertSee('Received donations without a received payment record')
+            ->assertSee('MMK 0.00');
+
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->getKey(),
+            'status_id' => $statuses['donation_received']->getKey(),
+        ]);
+        $this->assertDatabaseHas('donation_payments', [
+            'id' => $rejectedPayment->getKey(),
+            'status_id' => $statuses['donation_rejected']->getKey(),
+        ]);
     }
 
     public function test_reviewer_approves_a_single_partial_amount_limited_by_fund_balance(): void
@@ -131,7 +273,7 @@ class ProjectFundTotalsTest extends TestCase
 
         $this->actingAs($reviewer)
             ->patch(route('financial-assistance-applications.mark-paid', $application))
-            ->assertSessionHasErrors('payment');
+            ->assertForbidden();
 
         $this->actingAs($applicant)
             ->post(route('financial-assistance-applications.payment-selection', $application), [
@@ -143,21 +285,22 @@ class ProjectFundTotalsTest extends TestCase
         $this->actingAs($reviewer)
             ->get(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]))
             ->assertOk()
-            ->assertSee('Mark as paid');
+            ->assertDontSee('Mark as paid');
 
-        $this->actingAs($reviewer)
+        $disburser = $this->userWithPermission('manage disbursements');
+        $this->actingAs($disburser)
             ->patch(route('financial-assistance-applications.mark-paid', $application))
-            ->assertRedirect(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]));
+            ->assertRedirect(route('financial-assistance-applications.disbursements.show', ['id' => $application->getKey()]));
 
         $application->refresh();
         $this->assertNotNull($application->disbursed_at);
         $this->assertNull($application->received_at);
-        $this->actingAs($reviewer)
+        $this->actingAs($disburser)
             ->patch(route('financial-assistance-applications.mark-paid', $application))
             ->assertSessionHasErrors('payment');
 
-        $this->actingAs($reviewer)
-            ->get(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]))
+        $this->actingAs($disburser)
+            ->get(route('financial-assistance-applications.disbursements.show', ['id' => $application->getKey()]))
             ->assertOk()
             ->assertSee('Waiting for the applicant to confirm receipt.');
         $summary = app(ProjectFundTotals::class)->summary($project);
@@ -273,6 +416,10 @@ class ProjectFundTotalsTest extends TestCase
             'guard_name' => 'web',
         ]);
         $role->givePermissionTo($permission);
+        $role->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'manage disbursements',
+            'guard_name' => 'web',
+        ]));
         $reviewer = User::factory()->create();
         $reviewer->assignRole($role);
         $roleParameters = [
@@ -297,7 +444,7 @@ class ProjectFundTotalsTest extends TestCase
 
         $this->actingAs($reviewer)
             ->patch(route('role.financial-assistance-applications.mark-paid', $roleParameters))
-            ->assertRedirect(route('role.financial-assistance-applications.review.show', [
+            ->assertRedirect(route('role.financial-assistance-applications.disbursements.show', [
                 'roleSlug' => 'super-admin',
                 'id' => $application->getKey(),
             ]));
@@ -387,6 +534,7 @@ class ProjectFundTotalsTest extends TestCase
             'amount' => $amount,
             'method' => 'kpay',
             'status_id' => $paymentStatusId,
+            'verified_at' => $paymentStatusKey === 'received' ? now() : null,
         ]);
     }
 
@@ -438,8 +586,13 @@ class ProjectFundTotalsTest extends TestCase
             'name' => $permissionName,
             'guard_name' => 'web',
         ]);
+        $role = Role::query()->firstOrCreate([
+            'name' => 'test-'.$permissionName,
+            'guard_name' => 'web',
+        ]);
+        $role->givePermissionTo($permission);
         $user = User::factory()->create();
-        $user->givePermissionTo($permission);
+        $user->assignRole($role);
 
         return $user;
     }

@@ -12,7 +12,9 @@ class AdminResponseNotification extends Notification
     public function __construct(
         private readonly string $title,
         private readonly string $message,
-        private readonly ?string $actionUrl = null
+        private readonly ?string $actionUrl = null,
+        private readonly string $event = 'account.update',
+        private readonly int|string|null $recordId = null
     ) {}
 
     public function via(object $notifiable): array
@@ -26,6 +28,8 @@ class AdminResponseNotification extends Notification
             'title' => $this->title,
             'message' => $this->message,
             'action_url' => $this->actionUrl,
-        ], static fn (?string $value): bool => $value !== null);
+            'event' => $this->event,
+            'record_id' => $this->recordId,
+        ], static fn (mixed $value): bool => $value !== null);
     }
 }

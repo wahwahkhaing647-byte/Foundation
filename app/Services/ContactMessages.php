@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\AdminResponseNotification;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -19,7 +20,8 @@ class ContactMessages extends Common
 
     public function __construct(
         ContactMessageInterface $repository,
-        private readonly ActivityLogService $activityLogs
+        private readonly ActivityLogService $activityLogs,
+        private readonly NotificationRecipientService $notificationRecipients
     )
     {
         parent::__construct($repository);
@@ -54,7 +56,26 @@ class ContactMessages extends Common
                 $attributes['visitor_email'] = trim(strtolower($data['visitor_email']));
             }
 
-            return $this->contactMessageRepository->submit($attributes);
+            $contactMessage = $this->contactMessageRepository->submit($attributes);
+            $this->notificationRecipients->notifyUsersWithPermission(
+                'view contact messages',
+                fn (User $recipient): AdminResponseNotification => new AdminResponseNotification(
+                    'New contact message submitted',
+                    'A contact message is awaiting review.',
+                    $this->notificationRecipients->workspaceRoute(
+                        $recipient,
+                        'view contact messages',
+                        'role.contact-messages.show',
+                        ['contactMessage' => $contactMessage->getKey()]
+                    ),
+                    'contact_message.submitted'
+                ),
+                $user,
+                fn (User $recipient): bool => Gate::forUser($recipient)
+                    ->allows('view', $contactMessage)
+            );
+
+            return $contactMessage;
         });
     }
 
@@ -65,6 +86,13 @@ class ContactMessages extends Common
             'statuses' => $this->contactMessageRepository->statusOptions(),
             'filters' => $filters,
         ];
+    }
+
+    public function awaitingReviewCount(): int
+    {
+        Gate::authorize('view contact messages');
+
+        return $this->contactMessageRepository->awaitingReviewCount();
     }
 
     public function findForAdmin(int $contactMessageId): ContactMessage
@@ -158,10 +186,14 @@ class ContactMessages extends Common
             $updated->loadMissing('user');
             if ($updated->user instanceof User) {
                 $statusLabel = $targetStatus->label ?? $targetStatus->value;
-                $updated->user->notify(new AdminResponseNotification(
-                    'Contact message status updated',
-                    "Your contact message status is now {$statusLabel}."
-                ));
+                $this->notificationRecipients->notifyAfterCommit(
+                    $updated->user,
+                    new AdminResponseNotification(
+                        'Contact message status updated',
+                        "Your contact message status is now {$statusLabel}.",
+                        event: 'contact_message.status_updated'
+                    )
+                );
             }
 
             return $updated;

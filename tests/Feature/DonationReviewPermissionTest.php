@@ -3,16 +3,295 @@
 namespace Tests\Feature;
 
 use App\Models\FinancialAssistanceApplication;
+use App\Models\MasterDataCategory;
+use App\Models\MasterDataItem;
 use App\Models\Permission;
+use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Donations;
+use App\Services\FinancialAssistanceApplicationService;
 use Database\Seeders\FoundationRbacSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DonationReviewPermissionTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_foundation_rbac_seeder_preserves_manage_own_profile_for_each_role(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        foreach (['fund-manager', 'assistance-admin', 'user'] as $roleName) {
+            $role = Role::query()
+                ->where('name', $roleName)
+                ->where('guard_name', 'web')
+                ->firstOrFail();
+
+            $this->assertTrue($role->hasPermissionTo('manage own profile'));
+        }
+
+        $superAdmin = Role::query()
+            ->where('name', 'super-admin')
+            ->where('guard_name', 'web')
+            ->firstOrFail();
+        $this->assertTrue($superAdmin->hasPermissionTo('manage system permissions'));
+        $this->assertTrue($superAdmin->hasPermissionTo('manage disbursements'));
+    }
+
+    public function test_foundation_rbac_seeder_removes_disbursement_permission_from_custom_roles(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $customRole = Role::query()->create([
+            'name' => 'custom-fund-role',
+            'guard_name' => 'web',
+        ]);
+        $customRole->givePermissionTo(
+            Permission::query()->where('name', 'manage disbursements')->firstOrFail(),
+            Permission::query()->where('name', 'view funds')->firstOrFail()
+        );
+
+        $this->seed(FoundationRbacSeeder::class);
+
+        $this->assertFalse($customRole->fresh()->hasPermissionTo('manage disbursements'));
+        $this->assertTrue($customRole->fresh()->hasPermissionTo('view funds'));
+        foreach (['super-admin', 'fund-manager'] as $roleName) {
+            $this->assertTrue(
+                Role::query()->where('name', $roleName)->firstOrFail()
+                    ->hasPermissionTo('manage disbursements')
+            );
+        }
+    }
+
+    public function test_direct_permission_cleanup_is_limited_to_users_and_preserves_role_permissions(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $fundManager = Role::query()->where('name', 'fund-manager')->firstOrFail();
+        $assistanceAdmin = Role::query()->where('name', 'assistance-admin')->firstOrFail();
+        $staff = User::factory()->create();
+        $staff->assignRole($fundManager);
+
+        $removedMemberPermissionNames = [
+            'donate',
+            'view own donations',
+            'submit assistance applications',
+            'view own assistance applications',
+            'view own payments',
+        ];
+        $removedMemberPermissions = Permission::query()
+            ->whereIn('name', $removedMemberPermissionNames)
+            ->get();
+
+        foreach ($removedMemberPermissions as $permission) {
+            $staff->givePermissionTo($permission);
+            $fundManager->givePermissionTo($permission);
+            $assistanceAdmin->givePermissionTo($permission);
+        }
+
+        $manageOwnProfile = Permission::query()
+            ->where('name', 'manage own profile')
+            ->firstOrFail();
+        $staff->givePermissionTo($manageOwnProfile);
+
+        $this->assertTrue($fundManager->fresh()->hasPermissionTo('manage own profile'));
+        $this->assertTrue($assistanceAdmin->fresh()->hasPermissionTo('manage own profile'));
+
+        $fundManager->givePermissionTo(
+            Permission::query()->where('name', 'verify payments')->firstOrFail()
+        );
+        $assistanceAdmin->givePermissionTo(
+            Permission::query()->where('name', 'review assistance applications')->firstOrFail()
+        );
+
+        $normalUser = User::factory()->create();
+        $normalRole = Role::query()->where('name', 'user')->firstOrFail();
+        $normalUser->assignRole($normalRole);
+
+        $crossModelType = 'App\\\\Models\\\\AuditOnlyModel';
+        foreach ($removedMemberPermissions as $permission) {
+            DB::table('model_has_permissions')->insertOrIgnore([
+                'permission_id' => $permission->getKey(),
+                'model_type' => $crossModelType,
+                'model_id' => 987654,
+            ]);
+        }
+        DB::table('model_has_permissions')->insertOrIgnore([
+            'permission_id' => $manageOwnProfile->getKey(),
+            'model_type' => $crossModelType,
+            'model_id' => 987654,
+        ]);
+
+        $migration = require database_path(
+            'migrations/2026_12_19_172000_cleanup_staff_member_permission_assignments.php'
+        );
+        $migration->up();
+        $directPermissionCleanup = require database_path(
+            'migrations/2026_12_20_203000_remove_user_direct_permission_assignments.php'
+        );
+        $directPermissionCleanup->up();
+
+        foreach ([$fundManager, $assistanceAdmin] as $staffRole) {
+            $this->assertTrue(
+                $staffRole->fresh()->hasPermissionTo('manage own profile')
+            );
+        }
+
+        foreach ($removedMemberPermissions as $permission) {
+            $this->assertDatabaseMissing('role_has_permissions', [
+                'role_id' => $fundManager->getKey(),
+                'permission_id' => $permission->getKey(),
+            ]);
+            $this->assertDatabaseMissing('role_has_permissions', [
+                'role_id' => $assistanceAdmin->getKey(),
+                'permission_id' => $permission->getKey(),
+            ]);
+            $this->assertDatabaseMissing('model_has_permissions', [
+                'permission_id' => $permission->getKey(),
+                'model_type' => User::class,
+                'model_id' => $staff->getKey(),
+            ]);
+        }
+
+        foreach ($removedMemberPermissions as $permission) {
+            $this->assertDatabaseHas('role_has_permissions', [
+                'role_id' => $normalRole->getKey(),
+                'permission_id' => $permission->getKey(),
+            ]);
+        }
+
+        $this->assertDatabaseMissing('model_has_permissions', [
+            'permission_id' => $manageOwnProfile->getKey(),
+            'model_type' => User::class,
+            'model_id' => $staff->getKey(),
+        ]);
+        $this->assertDatabaseMissing('model_has_permissions', [
+            'model_type' => User::class,
+            'model_id' => $staff->getKey(),
+        ]);
+
+        foreach ($removedMemberPermissions as $permission) {
+            $this->assertDatabaseHas('model_has_permissions', [
+                'permission_id' => $permission->getKey(),
+                'model_type' => $crossModelType,
+                'model_id' => 987654,
+            ]);
+        }
+        $this->assertDatabaseHas('model_has_permissions', [
+            'permission_id' => $manageOwnProfile->getKey(),
+            'model_type' => $crossModelType,
+            'model_id' => 987654,
+        ]);
+
+        $this->assertTrue($fundManager->fresh()->hasPermissionTo('verify payments'));
+        $this->assertTrue($fundManager->fresh()->hasPermissionTo('manage disbursements'));
+        $this->assertTrue($assistanceAdmin->fresh()->hasPermissionTo('review assistance applications'));
+        $this->assertTrue($normalUser->fresh()->hasPermissionTo('donate'));
+        $this->assertTrue($normalUser->fresh()->hasPermissionTo('manage own profile'));
+
+        $superAdmin = Role::query()->where('name', 'super-admin')->firstOrFail();
+        $this->assertTrue($superAdmin->fresh()->hasPermissionTo('manage disbursements'));
+    }
+
+    public function test_staff_roles_cannot_use_member_donation_and_assistance_actions(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+        $project = Project::factory()->withStatus('active')->create([
+            'start_date' => today()->subDay(),
+            'end_date' => today()->addMonth(),
+            'application_start_date' => today()->subDay(),
+            'application_deadline' => today()->addDay(),
+        ]);
+
+        foreach (['fund-manager', 'assistance-admin'] as $roleName) {
+            $role = Role::query()->where('name', $roleName)->firstOrFail();
+            $staff = User::factory()->create();
+            $staff->assignRole($role);
+
+            $this->actingAs($staff);
+
+            $this->assertFalse($staff->can('donate'));
+            $this->assertFalse($staff->can('view own donations'));
+            $this->assertFalse($staff->can('submit assistance applications'));
+
+            $this->get(route('donations.create', $project))->assertForbidden();
+            $this->get(route('donations.mine'))->assertForbidden();
+            $this->get(route('financial-assistance-applications.create', $project))
+                ->assertForbidden();
+
+            $this->post(route('donations.pledge', $project), [
+                'amount' => 1000,
+                'payment_method' => 'cash',
+            ])->assertForbidden();
+
+            $this->post(route('financial-assistance-applications.store', $project), [
+                'requested_amount' => 1000,
+                'contact_phone' => '555-0100',
+                'home_address' => '1 Example Street',
+                'family_member_count' => 2,
+                'reason' => 'Emergency family support.',
+            ])->assertForbidden();
+
+            try {
+                app(Donations::class)->store($staff, $project, [
+                    'amount' => 1000,
+                    'payment_method' => 'cash',
+                ]);
+                $this->fail('Staff accounts must not donate through service methods.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+
+            try {
+                app(FinancialAssistanceApplicationService::class)->submit(
+                    $staff,
+                    $project->getKey(),
+                    [
+                        'requested_amount' => 1000,
+                        'contact_phone' => '555-0100',
+                        'home_address' => '1 Example Street',
+                        'family_member_count' => 2,
+                        'reason' => 'Emergency family support.',
+                    ]
+                );
+                $this->fail('Staff accounts must not submit assistance through service methods.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+        }
+    }
+
+    public function test_normal_user_keeps_member_permissions_and_member_navigation(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+        $project = Project::factory()->withStatus('active')->create([
+            'start_date' => today()->subDay(),
+            'end_date' => today()->addMonth(),
+            'application_start_date' => today()->subDay(),
+            'application_deadline' => today()->addDay(),
+        ]);
+        $userRole = Role::query()->where('name', 'user')->firstOrFail();
+        $user = User::factory()->create();
+        $user->assignRole($userRole);
+
+        $this->assertTrue($user->can('donate'));
+        $this->assertTrue($user->can('view own donations'));
+        $this->assertTrue($user->can('submit assistance applications'));
+
+        $this->actingAs($user)
+            ->get(route('donations.create', $project))
+            ->assertOk();
+        $this->actingAs($user)
+            ->get(route('donations.mine'))
+            ->assertOk();
+        $this->actingAs($user)
+            ->get(route('financial-assistance-applications.create', $project))
+            ->assertOk();
+    }
 
     public function test_super_admin_can_manage_donations(): void
     {
@@ -21,6 +300,7 @@ class DonationReviewPermissionTest extends TestCase
         $superAdmin = Role::query()->where('name', 'super-admin')->firstOrFail();
 
         $this->assertTrue($superAdmin->hasPermissionTo('manage donations'));
+        $this->assertTrue($superAdmin->hasPermissionTo('manage disbursements'));
     }
 
     public function test_fund_manager_has_only_the_agreed_financial_permissions(): void
@@ -37,6 +317,7 @@ class DonationReviewPermissionTest extends TestCase
             'view payments',
             'verify payments',
             'view funds',
+            'manage disbursements',
         ] as $permission) {
             $this->assertTrue($fundManager->hasPermissionTo($permission));
         }
@@ -46,7 +327,6 @@ class DonationReviewPermissionTest extends TestCase
             'view assistance applications',
             'manage funds',
             'view disbursements',
-            'manage disbursements',
             'view fund transactions',
             'manage fund transactions',
         ] as $permission) {
@@ -54,7 +334,7 @@ class DonationReviewPermissionTest extends TestCase
         }
     }
 
-    public function test_assistance_admin_keeps_existing_permissions_and_gets_fund_manager_access(): void
+    public function test_assistance_admin_keeps_application_review_without_unrelated_financial_access(): void
     {
         $this->seed(FoundationRbacSeeder::class);
 
@@ -68,13 +348,21 @@ class DonationReviewPermissionTest extends TestCase
             'manage projects',
             'view assistance applications',
             'review assistance applications',
+            'view assistance reports',
+        ] as $permission) {
+            $this->assertTrue($assistanceAdmin->hasPermissionTo($permission));
+        }
+
+        foreach ([
             'view donations',
             'manage donations',
             'view payments',
             'verify payments',
             'view funds',
+            'view reports',
+            'manage disbursements',
         ] as $permission) {
-            $this->assertTrue($assistanceAdmin->hasPermissionTo($permission));
+            $this->assertFalse($assistanceAdmin->hasPermissionTo($permission));
         }
 
         $user = User::factory()->create();
@@ -83,17 +371,532 @@ class DonationReviewPermissionTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'assistance-admin']))
             ->assertOk()
-            ->assertSee('Total Income')
-            ->assertSee('Assistance Paid')
-            ->assertSee('Fund Balance')
-            ->assertSee('Reserved Amount')
-            ->assertSee('Available for Approvals');
+            ->assertDontSee('Total Income')
+            ->assertDontSee('Fund Balance')
+            ->assertDontSee('My Donations')
+            ->assertDontSee('My Aid');
+
+        $this->get(route('role.categories.index', ['roleSlug' => 'assistance-admin']))
+            ->assertOk()
+            ->assertDontSee('Total Allocated Funds');
+
+        $this->get(route('role.projects.index', ['roleSlug' => 'assistance-admin']))
+            ->assertOk()
+            ->assertDontSee('Total Assistance Disbursed');
 
         $this->get(route('role.donations.index', ['roleSlug' => 'assistance-admin']))
-            ->assertOk();
+            ->assertForbidden();
 
+        $this->assertTrue($user->can('review assistance applications'));
+        $this->assertTrue($user->can(
+            'reviewAny',
+            \App\Models\FinancialAssistanceApplication::class
+        ));
         $this->get(route('role.financial-assistance-applications.review', ['roleSlug' => 'assistance-admin']))
             ->assertOk();
+
+        $this->get(route('role.reports.assistance', ['roleSlug' => 'assistance-admin']))
+            ->assertOk()
+            ->assertSee('Financial Assistance Report')
+            ->assertDontSee('Financial Report');
+
+        $this->get(route('role.reports.financial', ['roleSlug' => 'assistance-admin']))
+            ->assertForbidden();
+    }
+
+    public function test_fund_manager_and_super_admin_can_mark_assistance_as_paid_but_assistance_admin_and_user_cannot(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $assistanceStatusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial Assistance Application Status',
+            'is_active' => true,
+        ]);
+        $approvedStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $assistanceStatusCategory->getKey(),
+            'key' => 'approved',
+            'value' => 'Approved',
+            'label' => 'Approved',
+            'is_active' => true,
+        ]);
+
+        $project = Project::factory()->withStatus('active')->create();
+        $makeApplication = fn (): FinancialAssistanceApplication => FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $approvedStatus->getKey(),
+            'requested_amount' => '500.00',
+            'approved_amount' => '500.00',
+            'payment_method' => 'collection',
+            'contact_phone' => '+1 555 0100',
+            'home_address' => '1 Example Road',
+            'family_member_count' => 2,
+            'reason' => 'Emergency support.',
+        ]);
+
+        $approvedApplication = $makeApplication();
+
+        $fundManager = User::factory()->create();
+        $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
+
+        $this->actingAs($fundManager)
+            ->patch(route('role.financial-assistance-applications.mark-paid', [
+                'roleSlug' => 'fund-manager',
+                'application' => $approvedApplication,
+            ]))
+            ->assertRedirect();
+
+        $this->assertNotNull($approvedApplication->fresh()->disbursed_at);
+
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole(Role::query()->where('name', 'super-admin')->firstOrFail());
+
+        $secondApplication = $makeApplication();
+
+        $this->actingAs($superAdmin)
+            ->patch(route('role.financial-assistance-applications.mark-paid', [
+                'roleSlug' => 'super-admin',
+                'application' => $secondApplication,
+            ]))
+            ->assertRedirect();
+
+        $this->assertNotNull($secondApplication->fresh()->disbursed_at);
+
+        foreach (['assistance-admin', 'user'] as $roleName) {
+            $unauthorized = User::factory()->create();
+            $unauthorized->assignRole(Role::query()->where('name', $roleName)->firstOrFail());
+            $thirdApplication = $makeApplication();
+
+            $this->actingAs($unauthorized)
+                ->patch(route('role.financial-assistance-applications.mark-paid', [
+                    'roleSlug' => $roleName,
+                    'application' => $thirdApplication,
+                ]))
+                ->assertForbidden();
+        }
+    }
+
+    public function test_fund_manager_cannot_approve_reject_or_disburse_ineligible_applications(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $statusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial Assistance Application Status',
+            'is_active' => true,
+        ]);
+        $statuses = collect(['pending', 'approved', 'rejected'])->mapWithKeys(
+            fn (string $key): array => [$key => MasterDataItem::query()->create([
+                'master_data_category_id' => $statusCategory->getKey(),
+                'key' => $key,
+                'value' => str($key)->headline()->toString(),
+                'label' => str($key)->headline()->toString(),
+                'is_active' => true,
+            ])]
+        );
+        $project = Project::factory()->withStatus('active')->create();
+        $makeApplication = fn (MasterDataItem $status): FinancialAssistanceApplication =>
+            FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => User::factory()->create()->getKey(),
+                'status_id' => $status->getKey(),
+                'requested_amount' => '500.00',
+                'approved_amount' => $status->key === 'approved' ? '500.00' : null,
+                'payment_method' => 'collection',
+                'contact_phone' => '+1 555 0100',
+                'home_address' => '1 Example Road',
+                'family_member_count' => 2,
+                'reason' => 'Emergency support.',
+            ]);
+
+        $fundManager = User::factory()->create();
+        $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
+
+        $pending = $makeApplication($statuses['pending']);
+        $rejected = $makeApplication($statuses['rejected']);
+        $approved = $makeApplication($statuses['approved']);
+
+        $this->actingAs($fundManager)
+            ->patch(route('role.financial-assistance-applications.approve', [
+                'roleSlug' => 'fund-manager',
+                'application' => $pending,
+            ]), ['approved_amount' => '500.00'])
+            ->assertForbidden();
+
+        $this->actingAs($fundManager)
+            ->patch(route('role.financial-assistance-applications.reject', [
+                'roleSlug' => 'fund-manager',
+                'application' => $pending,
+            ]), ['review_note' => 'Not eligible for review.'])
+            ->assertForbidden();
+
+        $service = app(FinancialAssistanceApplicationService::class);
+        foreach ([
+            fn () => $service->approve($pending->getKey(), $fundManager, null, 500.00),
+            fn () => $service->reject($pending->getKey(), $fundManager, 'Not eligible for review.'),
+        ] as $reviewAttempt) {
+            try {
+                $reviewAttempt();
+                $this->fail('Fund Managers must not review assistance applications through the service.');
+            } catch (\Illuminate\Auth\Access\AuthorizationException) {
+                $this->assertSame($statuses['pending']->getKey(), $pending->fresh()->status_id);
+            }
+        }
+
+        foreach ([$pending, $rejected] as $ineligible) {
+            $this->actingAs($fundManager)
+                ->patch(route('role.financial-assistance-applications.mark-paid', [
+                    'roleSlug' => 'fund-manager',
+                    'application' => $ineligible,
+                ]))
+                ->assertSessionHasErrors('payment');
+            $this->assertNull($ineligible->fresh()->disbursed_at);
+        }
+
+        $this->actingAs($fundManager)
+            ->patch(route('role.financial-assistance-applications.mark-paid', [
+                'roleSlug' => 'fund-manager',
+                'application' => $approved,
+            ]))
+            ->assertRedirect();
+        $this->assertNotNull($approved->fresh()->disbursed_at);
+
+        $this->actingAs($fundManager)
+            ->patch(route('role.financial-assistance-applications.mark-paid', [
+                'roleSlug' => 'fund-manager',
+                'application' => $approved,
+            ]))
+            ->assertSessionHasErrors('payment');
+    }
+
+    public function test_fund_manager_disbursement_list_contains_only_approved_eligible_records(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $statusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial Assistance Application Status',
+            'is_active' => true,
+        ]);
+        $statuses = collect(['pending', 'approved', 'rejected'])->mapWithKeys(
+            fn (string $key): array => [$key => MasterDataItem::query()->create([
+                'master_data_category_id' => $statusCategory->getKey(),
+                'key' => $key,
+                'value' => str($key)->headline()->toString(),
+                'label' => str($key)->headline()->toString(),
+                'is_active' => true,
+            ])]
+        );
+        $project = Project::factory()->withStatus('active')->create();
+        $createApplication = function (MasterDataItem $status, string $reason, string $phone, array $extra = []) use ($project): FinancialAssistanceApplication {
+            return FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => User::factory()->create()->getKey(),
+                'status_id' => $status->getKey(),
+                'requested_amount' => '500.00',
+                'approved_amount' => $status->key === 'approved' ? '500.00' : null,
+                'payment_method' => 'collection',
+                'contact_phone' => $phone,
+                'home_address' => '1 Example Road',
+                'family_member_count' => 2,
+                'reason' => $reason,
+                ...$extra,
+            ]);
+        };
+
+        $pending = $createApplication($statuses['pending'], 'Pending private reason.', 'PENDING-PRIVATE-PHONE');
+        $rejected = $createApplication($statuses['rejected'], 'Rejected private reason.', 'REJECTED-PRIVATE-PHONE');
+        $approved = $createApplication($statuses['approved'], 'Approved private reason.', 'APPROVED-PAYOUT-PHONE');
+        $paid = $createApplication($statuses['approved'], 'Paid private reason.', 'PAID-PAYOUT-PHONE', [
+            'disbursed_at' => now(),
+        ]);
+
+        $fundManager = User::factory()->create();
+        $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
+
+        $this->actingAs($fundManager)
+            ->get(route('role.financial-assistance-applications.disbursements.index', [
+                'roleSlug' => 'fund-manager',
+                'status' => 'all',
+            ]))
+            ->assertOk()
+            ->assertSee('APPROVED-PAYOUT-PHONE')
+            ->assertSee('PAID-PAYOUT-PHONE')
+            ->assertDontSee('PENDING-PRIVATE-PHONE')
+            ->assertDontSee('REJECTED-PRIVATE-PHONE')
+            ->assertDontSee('Pending private reason.')
+            ->assertDontSee('Rejected private reason.');
+
+        $this->get(route('role.financial-assistance-applications.disbursements.index', [
+            'roleSlug' => 'fund-manager',
+            'status' => 'awaiting',
+        ]))
+            ->assertOk()
+            ->assertSee('APPROVED-PAYOUT-PHONE')
+            ->assertDontSee('PAID-PAYOUT-PHONE');
+
+        $this->get(route('role.financial-assistance-applications.disbursements.index', [
+            'roleSlug' => 'fund-manager',
+            'status' => 'paid',
+        ]))
+            ->assertOk()
+            ->assertSee('PAID-PAYOUT-PHONE')
+            ->assertDontSee('APPROVED-PAYOUT-PHONE');
+
+        $this->get(route('role.financial-assistance-applications.review', [
+            'roleSlug' => 'fund-manager',
+        ]))->assertForbidden();
+
+        foreach ([$pending, $rejected] as $ineligible) {
+            $this->get(route('role.financial-assistance-applications.disbursements.show', [
+                'roleSlug' => 'fund-manager',
+                'id' => $ineligible->getKey(),
+            ]))->assertNotFound();
+            $this->get(route('role.financial-assistance-applications.show', [
+                'roleSlug' => 'fund-manager',
+                'id' => $ineligible->getKey(),
+            ]))->assertForbidden();
+        }
+
+        $this->get(route('role.financial-assistance-applications.disbursements.show', [
+            'roleSlug' => 'fund-manager',
+            'id' => $paid->getKey(),
+        ]))->assertOk()->assertSee('PAID-PAYOUT-PHONE');
+        $this->get(route('role.financial-assistance-applications.documents.download', [
+            'roleSlug' => 'fund-manager',
+            'application' => $pending,
+            'document' => 999999,
+        ]))->assertForbidden();
+    }
+
+    public function test_fund_manager_cannot_view_application_approved_in_an_unrelated_status_category(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $unrelatedCategory = MasterDataCategory::query()->create([
+            'key' => 'unrelated-status',
+            'name' => 'Unrelated Status',
+            'is_active' => true,
+        ]);
+        $approvedStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $unrelatedCategory->getKey(),
+            'key' => 'approved',
+            'value' => 'Approved',
+            'label' => 'Approved',
+            'is_active' => true,
+        ]);
+        $project = Project::factory()->withStatus('active')->create();
+        $application = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $approvedStatus->getKey(),
+            'requested_amount' => '500.00',
+            'approved_amount' => '500.00',
+            'contact_phone' => '+1 555 0100',
+            'home_address' => '1 Example Road',
+            'family_member_count' => 2,
+            'reason' => 'Private application details.',
+        ]);
+        $fundManager = User::factory()->create();
+        $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
+
+        $this->actingAs($fundManager)
+            ->get(route('role.financial-assistance-applications.review.show', [
+                'roleSlug' => 'fund-manager',
+                'id' => $application->getKey(),
+            ]))
+            ->assertForbidden();
+    }
+
+    public function test_payout_panel_is_shown_once_only_on_fund_manager_disbursement_details(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $statusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial Assistance Application Status',
+            'is_active' => true,
+        ]);
+        $statuses = collect(['pending', 'approved'])->mapWithKeys(
+            fn (string $key): array => [$key => MasterDataItem::query()->create([
+                'master_data_category_id' => $statusCategory->getKey(),
+                'key' => $key,
+                'value' => str($key)->headline()->toString(),
+                'label' => str($key)->headline()->toString(),
+                'is_active' => true,
+            ])]
+        );
+        $project = Project::factory()->withStatus('active')->create();
+        $createApplication = fn (MasterDataItem $status): FinancialAssistanceApplication =>
+            FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => User::factory()->create()->getKey(),
+                'status_id' => $status->getKey(),
+                'requested_amount' => '500.00',
+                'approved_amount' => $status->key === 'approved' ? '500.00' : null,
+                'payment_method' => 'collection',
+                'contact_phone' => '+1 555 0100',
+                'home_address' => '1 Example Road',
+                'family_member_count' => 2,
+                'reason' => 'Emergency support.',
+            ]);
+        $approvedApplication = $createApplication($statuses['approved']);
+        $pendingApplication = $createApplication($statuses['pending']);
+        $fundManager = User::factory()->create();
+        $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
+        $assistanceAdmin = User::factory()->create();
+        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
+
+        $fundManagerResponse = $this->actingAs($fundManager)
+            ->get(route('role.financial-assistance-applications.disbursements.show', [
+                'roleSlug' => 'fund-manager',
+                'id' => $approvedApplication->getKey(),
+            ]))
+            ->assertOk()
+            ->assertDontSee('Review decision');
+        $this->assertSame(1, substr_count($fundManagerResponse->getContent(), 'Payment and receipt'));
+
+        $this->get(route('role.financial-assistance-applications.review.show', [
+            'roleSlug' => 'fund-manager',
+            'id' => $approvedApplication->getKey(),
+        ]))->assertForbidden();
+
+        $assistanceAdminResponse = $this->actingAs($assistanceAdmin)
+            ->get(route('role.financial-assistance-applications.review.show', [
+                'roleSlug' => 'assistance-admin',
+                'id' => $pendingApplication->getKey(),
+            ]))
+            ->assertOk()
+            ->assertSee('Review decision');
+        $this->assertSame(0, substr_count($assistanceAdminResponse->getContent(), 'Payment and receipt'));
+
+        $this->get(route('role.financial-assistance-applications.disbursements.show', [
+            'roleSlug' => 'assistance-admin',
+            'id' => $approvedApplication->getKey(),
+        ]))->assertForbidden();
+    }
+
+    public function test_approved_application_without_a_valid_amount_is_visible_but_cannot_be_paid(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $statusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial Assistance Application Status',
+            'is_active' => true,
+        ]);
+        $approvedStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $statusCategory->getKey(),
+            'key' => 'approved',
+            'value' => 'Approved',
+            'label' => 'Approved',
+            'is_active' => true,
+        ]);
+        $project = Project::factory()->withStatus('active')->create();
+        $application = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $approvedStatus->getKey(),
+            'requested_amount' => '500.00',
+            'approved_amount' => null,
+            'payment_method' => 'collection',
+            'contact_phone' => '+1 555 0100',
+            'home_address' => '1 Example Road',
+            'family_member_count' => 2,
+            'reason' => 'Emergency support.',
+        ]);
+        $fundManager = User::factory()->create();
+        $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
+
+        $this->actingAs($fundManager)
+            ->get(route('role.financial-assistance-applications.disbursements.index', [
+                'roleSlug' => 'fund-manager',
+            ]))
+            ->assertOk()
+            ->assertSee('Amount not recorded')
+            ->assertSee('Payout blocked')
+            ->assertSee('Review record');
+
+        $this->get(route('role.financial-assistance-applications.disbursements.show', [
+            'roleSlug' => 'fund-manager',
+            'id' => $application->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee('The approved amount is missing.')
+            ->assertDontSee('Mark as paid');
+
+        try {
+            app(FinancialAssistanceApplicationService::class)->markPaid($application, $fundManager);
+            $this->fail('An application without a recorded approved amount must not be marked as paid.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('payment', $exception->errors());
+        }
+
+        $this->assertNull($application->fresh()->disbursed_at);
+    }
+
+    public function test_assistance_admin_cannot_disburse_and_fund_manager_service_call_requires_permission(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $statusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial Assistance Application Status',
+            'is_active' => true,
+        ]);
+        $approvedStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $statusCategory->getKey(),
+            'key' => 'approved',
+            'value' => 'Approved',
+            'label' => 'Approved',
+            'is_active' => true,
+        ]);
+        $project = Project::factory()->withStatus('active')->create();
+        $application = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $approvedStatus->getKey(),
+            'requested_amount' => '500.00',
+            'approved_amount' => '500.00',
+            'payment_method' => 'collection',
+            'contact_phone' => '+1 555 0100',
+            'home_address' => '1 Example Road',
+            'family_member_count' => 2,
+            'reason' => 'Emergency support.',
+        ]);
+
+        $assistanceAdmin = User::factory()->create();
+        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
+        $this->assertFalse($assistanceAdmin->can('manage disbursements'));
+
+        try {
+            app(FinancialAssistanceApplicationService::class)->markPaid(
+                $application,
+                $assistanceAdmin
+            );
+            $this->fail('Assistance Admin must not call markPaid.');
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->assertNull($application->fresh()->disbursed_at);
+        }
+    }
+
+    public function test_view_funds_alone_does_not_allow_disbursement(): void
+    {
+        $viewFunds = Permission::query()->firstOrCreate([
+            'name' => 'view funds',
+            'guard_name' => 'web',
+        ]);
+        $role = Role::query()->create([
+            'name' => 'fund-viewer',
+            'guard_name' => 'web',
+        ]);
+        $role->givePermissionTo($viewFunds);
+        $user = User::factory()->create();
+        $user->assignRole($role);
+
+        $this->assertTrue($user->can('view funds'));
+        $this->assertFalse($user->can('manage disbursements'));
     }
 
     public function test_fund_manager_can_access_dashboard_and_cannot_review_assistance(): void
@@ -107,11 +910,12 @@ class DonationReviewPermissionTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'fund-manager']))
             ->assertOk()
-            ->assertSee('Total Income')
-            ->assertSee('Assistance Paid')
-            ->assertSee('Fund Balance')
-            ->assertSee('Reserved Amount')
-            ->assertSee('Available for Approvals');
+            ->assertSee('Total Received')
+            ->assertSee('Disbursed')
+            ->assertSee('Reserved Funds')
+            ->assertSee('Available Balance')
+            ->assertDontSee('My Donations')
+            ->assertDontSee('My Aid');
 
         $application = new FinancialAssistanceApplication;
         $this->assertFalse($user->can('review', $application));
@@ -146,6 +950,17 @@ class DonationReviewPermissionTest extends TestCase
         $user->assignRole($role);
 
         $this->actingAs($user)
+            ->get(route('role.donations.payments.verification', ['roleSlug' => 'payment-viewer']))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->get(route('role.donations.payments.review', [
+                'roleSlug' => 'payment-viewer',
+                'payment' => 1,
+            ]))
+            ->assertForbidden();
+
+        $this->actingAs($user)
             ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => 'payment-viewer',
                 'payment' => 1,
@@ -158,5 +973,118 @@ class DonationReviewPermissionTest extends TestCase
                 'payment' => 1,
             ]), ['review_note' => 'This payment proof is invalid.'])
             ->assertForbidden();
+    }
+
+    public function test_assistance_admin_review_details_do_not_expose_payout_controls_or_payment_details(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $statusCategory = MasterDataCategory::query()->create([
+            'key' => 'financial-assistance-application-status',
+            'name' => 'Financial Assistance Application Status',
+            'is_active' => true,
+        ]);
+        $approvedStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $statusCategory->getKey(),
+            'key' => 'approved',
+            'value' => 'Approved',
+            'label' => 'Approved',
+            'is_active' => true,
+        ]);
+        $currencyCategory = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'currency'],
+            ['name' => 'Currency', 'is_active' => true]
+        );
+        MasterDataItem::query()->firstOrCreate(
+            ['master_data_category_id' => $currencyCategory->getKey(), 'key' => 'mmk'],
+            ['value' => 'MMK', 'label' => 'Myanmar Kyat', 'is_active' => true]
+        );
+
+        $project = Project::factory()->create();
+        $paidApplication = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $approvedStatus->getKey(),
+            'requested_amount' => '700.00',
+            'approved_amount' => '500.00',
+            'contact_phone' => '+1 555 0100',
+            'home_address' => '1 Example Road',
+            'family_member_count' => 2,
+            'reason' => 'Emergency support.',
+            'payment_method' => 'transfer',
+            'payment_provider' => 'Private provider',
+            'payment_account_holder' => 'Private account holder',
+            'payment_account_number' => 'PRIVATE-ACCOUNT-NUMBER',
+            'disbursed_at' => '2026-05-04 14:30:00',
+        ]);
+        $unpaidApplication = FinancialAssistanceApplication::query()->create([
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $approvedStatus->getKey(),
+            'requested_amount' => '700.00',
+            'approved_amount' => '500.00',
+            'contact_phone' => '+1 555 0100',
+            'home_address' => '1 Example Road',
+            'family_member_count' => 2,
+            'reason' => 'Emergency support.',
+        ]);
+        $assistanceAdmin = User::factory()->create();
+        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
+
+        $this->actingAs($assistanceAdmin)
+            ->get(route('role.financial-assistance-applications.show', [
+                'roleSlug' => 'assistance-admin',
+                'id' => $paidApplication->getKey(),
+            ]))
+            ->assertOk()
+                ->assertSee('Applicant details')
+                ->assertSee('Approved amount')
+                ->assertDontSee('Payment and receipt')
+                ->assertDontSee('Disbursement status')
+            ->assertDontSee('PRIVATE-ACCOUNT-NUMBER')
+            ->assertDontSee('Private account holder');
+
+        $this->get(route('role.financial-assistance-applications.show', [
+            'roleSlug' => 'assistance-admin',
+            'id' => $unpaidApplication->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee('Applicant details')
+            ->assertDontSee('Payment and receipt')
+            ->assertDontSee('Awaiting payment');
+
+        $this->get(route('role.donations.index', ['roleSlug' => 'assistance-admin']))
+            ->assertForbidden();
+        $this->get(route('role.donations.show', [
+            'roleSlug' => 'assistance-admin',
+            'id' => 1,
+        ]))->assertForbidden();
+        $this->patch(route('role.donations.payments.verify', [
+            'roleSlug' => 'assistance-admin',
+            'payment' => 1,
+        ]))->assertForbidden();
+        $this->patch(route('role.donations.payments.reject', [
+            'roleSlug' => 'assistance-admin',
+            'payment' => 1,
+        ]), ['review_note' => 'Not authorized.'])->assertForbidden();
+
+        try {
+            app(Donations::class)->verifyPayment(1, $assistanceAdmin);
+            $this->fail('Assistance Admin must not verify donation payments.');
+        } catch (AuthorizationException $exception) {
+            $this->assertSame('This action is unauthorized.', $exception->getMessage());
+        }
+
+        try {
+            app(Donations::class)->rejectPayment(1, $assistanceAdmin, 'Not authorized.');
+            $this->fail('Assistance Admin must not reject donation payments.');
+        } catch (AuthorizationException $exception) {
+            $this->assertSame('This action is unauthorized.', $exception->getMessage());
+        }
+
+        $this->assertTrue($assistanceAdmin->can('review assistance applications'));
+        $this->assertFalse($assistanceAdmin->can('view payments'));
+        $this->assertFalse($assistanceAdmin->can('verify payments'));
+        $this->assertFalse($assistanceAdmin->can('manage disbursements'));
     }
 }

@@ -20,9 +20,13 @@
 </head>
 <body>
     <h1>Financial Report</h1>
-    <p>Current verified income and assistance balances across all projects.</p>
-    <p class="meta">Generated {{ $generatedAt }}. Overall fund balance is not date-filtered.</p>
+    <p>Current fund snapshot and financial activity for the selected date range.</p>
+    <p class="meta">
+        Generated {{ $generatedAt }}. Selected period: {{ $filters['from_date'] ?? 'Beginning' }} to {{ $filters['to_date'] ?? 'Today' }}.
+        Current snapshot totals are all-time and are not date-filtered.
+    </p>
 
+    <h2>Current Fund Snapshot (All Time)</h2>
     <table>
         <thead>
             <tr><th>Metric</th><th>Description</th><th style="text-align:right">Amount</th></tr>
@@ -40,6 +44,26 @@
                     <td>{{ $label }}</td>
                     <td>{{ $description }}</td>
                     <td class="amount">{{ $currency->format($summary[$key], 0) }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+    <h2>Selected-Period Activity</h2>
+    <table>
+        <thead>
+            <tr><th>Metric</th><th>Description</th><th style="text-align:right">Amount</th></tr>
+        </thead>
+        <tbody>
+            @foreach ([
+                ['Selected-period income', 'Donations verified within the selected dates.', 'income'],
+                ['Selected-period outflow', 'Assistance paid within the selected dates.', 'outflow'],
+                ['Selected-period net activity', 'Selected-period income less selected-period outflow.', 'net_activity'],
+            ] as [$label, $description, $key])
+                <tr>
+                    <td>{{ $label }}</td>
+                    <td>{{ $description }}</td>
+                    <td class="amount">{{ $currency->format($financialDetails['period_summary'][$key], 0) }}</td>
                 </tr>
             @endforeach
         </tbody>

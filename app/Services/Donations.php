@@ -8,10 +8,12 @@ use App\Models\DonationPayment;
 use App\Models\DonationReview;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\AdminDashboardAccess;
 use App\Notifications\AdminResponseNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -24,7 +26,9 @@ class Donations extends Common
         private readonly DonationInterface $donations,
         private readonly DonationPaymentInterface $payments,
         private readonly ActivityLogService $activityLogs,
-        private readonly DonationCertificateService $certificates
+        private readonly DonationCertificateService $certificates,
+        private readonly ProjectFundTotals $fundTotals,
+        private readonly NotificationRecipientService $notificationRecipients
     ) {
         parent::__construct($donations);
     }
@@ -42,9 +46,11 @@ class Donations extends Common
     public function getIndexData(): array
     {
         $filters = request()->query();
+        $summary = $this->donations->indexSummary();
+        $summary['funds_received'] = (float) $this->fundTotals->globalSummary()['income'];
 
         return [
-            'summary' => $this->donations->indexSummary(),
+            'summary' => $summary,
             'paymentMethods' => DonationPayment::METHODS,
             'filters' => [
                 'search' => is_string($filters['search'] ?? null) ? $filters['search'] : '',
@@ -52,11 +58,56 @@ class Donations extends Common
                     && array_key_exists($filters['method'], DonationPayment::METHODS)
                         ? $filters['method']
                         : '',
-                'status' => in_array($filters['status'] ?? null, ['received', 'pending', 'failed'], true)
+                'status' => in_array($filters['status'] ?? null, ['received', 'pending'], true)
                     ? $filters['status']
                     : '',
+                'legacy_missing_payment' => ($filters['legacy_missing_payment'] ?? null) === '1' ? '1' : '',
             ],
         ];
+    }
+
+    public function paymentVerificationData(array $filters): array
+    {
+        Gate::authorize('verify payments');
+        Gate::authorize('view payments');
+
+        $status = in_array($filters['status'] ?? null, ['pending', 'verified', 'rejected', 'all'], true)
+            ? $filters['status']
+            : 'pending';
+        $method = is_string($filters['method'] ?? null)
+            && array_key_exists($filters['method'], DonationPayment::METHODS)
+                ? $filters['method']
+                : '';
+        $search = is_string($filters['search'] ?? null) ? trim($filters['search']) : '';
+
+        return [
+            'payments' => $this->payments->searchForVerification([
+                'status' => $status,
+                'method' => $method,
+                'search' => $search,
+            ]),
+            'summary' => $this->payments->verificationSummary(),
+            'filters' => [
+                'status' => $status,
+                'method' => $method,
+                'search' => $search,
+            ],
+        ];
+    }
+
+    public function findPaymentForReview(int $paymentId): DonationPayment
+    {
+        Gate::authorize('verify payments');
+        Gate::authorize('view payments');
+
+        return $this->payments->findForReview($paymentId);
+    }
+
+    public function verifiedPaymentAmountForDonation(int $donationId): float
+    {
+        return (float) $this->payments->verifiedPaymentsBetween(null, null)
+            ->where('donation_id', $donationId)
+            ->sum('amount');
     }
 
     public function exportCsv(array $filters): StreamedResponse
@@ -90,6 +141,10 @@ class Donations extends Common
 
             $query->chunkById(500, static function ($donations) use ($output, $safeCsvText): void {
                 foreach ($donations as $donation) {
+                    $donationStatus = $donation->status?->key === 'received'
+                        ? ($donation->status?->label ?? $donation->status?->value ?? 'Received')
+                        : 'Pending';
+
                     fputcsv($output, [
                         $safeCsvText($donation->donation_code),
                         $safeCsvText($donation->user?->name),
@@ -98,7 +153,7 @@ class Donations extends Common
                         $donation->amount,
                         $safeCsvText($donation->latestPayment?->method_label),
                         $safeCsvText($donation->latestPayment?->status_label),
-                        $safeCsvText($donation->status?->label ?? $donation->status?->value),
+                        $safeCsvText($donationStatus),
                         $donation->donated_at?->format('Y-m-d H:i:s') ?? '',
                         $safeCsvText($donation->latestPayment?->transaction_reference),
                     ]);
@@ -113,6 +168,8 @@ class Donations extends Common
 
     public function forUser(User $user): LengthAwarePaginator
     {
+        abort_if(AdminDashboardAccess::isStaffRole($user), 403);
+
         return $this->donations->forUser((int) $user->id);
     }
 
@@ -128,6 +185,8 @@ class Donations extends Common
 
     public function store(User $user, Project $project, array $data): Donation
     {
+        abort_if(AdminDashboardAccess::isStaffRole($user), 403);
+
         abort_unless($project->isDonationOpen(), 403, 'Donations are closed for this project.');
 
         return $this->withScreenshotRollback(function (array &$storedPaths) use ($user, $project, $data): Donation {
@@ -172,6 +231,8 @@ class Donations extends Common
                     ]
                 );
 
+                $this->notifyPaymentReviewers($payment, $user);
+
                 return $donation;
             });
         });
@@ -179,8 +240,11 @@ class Donations extends Common
 
     public function resubmit(Donation $donation, array $data): Donation
     {
-        return $this->withScreenshotRollback(function (array &$storedPaths) use ($donation, $data): Donation {
-            return DB::transaction(function () use ($donation, $data, &$storedPaths): Donation {
+        $actor = auth()->user();
+        abort_if($actor instanceof User && AdminDashboardAccess::isStaffRole($actor), 403);
+
+        return $this->withScreenshotRollback(function (array &$storedPaths) use ($donation, $data, $actor): Donation {
+            return DB::transaction(function () use ($donation, $data, $actor, &$storedPaths): Donation {
                 $donation = $this->donations->findForUpdate($donation->id);
                 $this->ensureRejected($donation);
 
@@ -210,7 +274,7 @@ class Donations extends Common
                     $updatedDonation,
                     [
                         'amount' => $updatedDonation->amount,
-                        'previous_status' => 'rejected',
+                        'previous_status' => $donation->status?->key ?? 'pending',
                         'new_status' => 'pending',
                         'project_id' => $updatedDonation->project_id,
                     ]
@@ -229,6 +293,12 @@ class Donations extends Common
                     ]
                 );
 
+                $this->notifyPaymentReviewers(
+                    $payment,
+                    $actor instanceof User ? $actor : null,
+                    resubmitted: true
+                );
+
                 return $updatedDonation;
             });
         });
@@ -236,6 +306,8 @@ class Donations extends Common
 
     public function verifyPayment(int $paymentId, User $reviewer, ?string $note = null): DonationPayment
     {
+        Gate::forUser($reviewer)->authorize('verify payments');
+
         $certificatePath = null;
 
         try {
@@ -295,14 +367,11 @@ class Donations extends Common
                 $projectName = $donation->project?->name ?? 'your project';
                 $message = "Your donation payment for {$projectName} was verified and accepted. Your certificate is now available in My donations.";
 
-                if (filled($note)) {
-                    $message .= ' Administrator response: '.$note;
-                }
-
                 $this->notifyDonor(
                     $donation,
                     'Donation payment verified',
-                    $message
+                    $message,
+                    'donation_payment.verified'
                 );
 
                 $approvedDonation = $donation->refresh();
@@ -328,6 +397,8 @@ class Donations extends Common
 
     public function rejectPayment(int $paymentId, User $reviewer, string $note): DonationPayment
     {
+        Gate::forUser($reviewer)->authorize('verify payments');
+
         return DB::transaction(function () use ($paymentId, $reviewer, $note): DonationPayment {
             $payment = $this->payments->findForUpdate($paymentId);
             $donation = $this->donations->findForUpdate((int) $payment->donation_id);
@@ -339,7 +410,7 @@ class Donations extends Common
                 'verified_at' => null,
             ]);
             $this->donations->update((int) $donation->getKey(), [
-                'status_id' => $this->donations->statusId('rejected'),
+                'status_id' => $this->donations->statusId('pending'),
                 'confirmed_at' => null,
                 'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => $reviewedAt,
@@ -372,21 +443,54 @@ class Donations extends Common
             $this->notifyDonor(
                 $donation,
                 'Donation payment rejected',
-                "Your donation payment for {$projectName} was rejected. Administrator response: {$note}"
+                "Your donation payment for {$projectName} was rejected. View My Donations for details.",
+                'donation_payment.rejected'
             );
 
             return $rejectedPayment;
         });
     }
 
-    private function notifyDonor(Donation $donation, string $title, string $message): void
+    private function notifyDonor(
+        Donation $donation,
+        string $title,
+        string $message,
+        string $event
+    ): void
     {
         $donation->loadMissing('user');
-        $donation->user->notify(new AdminResponseNotification(
-            $title,
-            $message,
-            route('donations.mine')
-        ));
+        $this->notificationRecipients->notifyAfterCommit(
+            $donation->user,
+            new AdminResponseNotification(
+                $title,
+                $message,
+                route('donations.mine'),
+                $event
+            )
+        );
+    }
+
+    private function notifyPaymentReviewers(
+        DonationPayment $payment,
+        ?User $actor,
+        bool $resubmitted = false
+    ): void {
+        $this->notificationRecipients->notifyUsersWithPermission(
+            'verify payments',
+            fn (User $recipient): AdminResponseNotification => new AdminResponseNotification(
+                $resubmitted ? 'Donation payment resubmitted' : 'Donation payment submitted',
+                'A donation payment is awaiting verification.',
+                $this->notificationRecipients->workspaceRoute(
+                    $recipient,
+                    'verify payments',
+                    'role.donations.payments.verification'
+                ),
+                'donation_payment.submitted',
+                (int) $payment->getKey()
+            ),
+            $actor,
+            static fn (User $recipient): bool => $recipient->can('view payments')
+        );
     }
 
     private function ensurePendingPayment(DonationPayment $payment, Donation $donation): void
@@ -403,9 +507,14 @@ class Donations extends Common
 
     private function ensureRejected(Donation $donation): void
     {
-        if ((int) $donation->status_id !== $this->donations->statusId('rejected')) {
+        $latestPayment = $donation->latestPayment()->with('status')->first();
+
+        if (
+            ! in_array($donation->status?->key, ['pending', 'rejected'], true)
+            || $latestPayment?->status?->key !== 'rejected'
+        ) {
             throw ValidationException::withMessages([
-                'donation' => 'Only rejected donations can be resubmitted.',
+                'donation' => 'Only a donation with a rejected latest payment attempt can be resubmitted.',
             ]);
         }
     }

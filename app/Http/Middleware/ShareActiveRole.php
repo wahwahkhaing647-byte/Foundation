@@ -15,16 +15,12 @@ class ShareActiveRole
         if ($user = $request->user()) {
             $user->loadMissing('media');
             $roles = $request->attributes->get('availableRoles') ?? AdminDashboardAccess::assignedRoles($user);
-            $selectedRoleId = $request->session()->get('active_role_id');
-            $activeRole = $roles->firstWhere('id', $selectedRoleId) ?? $roles->first();
+            $activeRole = $request->attributes->get('activeRole') ?? $roles->first();
             $roleSlugs = $request->attributes->get('roleSlugs')
                 ?? AdminDashboardAccess::slugsForRoles($roles);
 
             if ($activeRole) {
-                $request->session()->put('active_role_id', $activeRole->id);
                 URL::defaults(['roleSlug' => $roleSlugs[$activeRole->id]]);
-            } else {
-                $request->session()->forget('active_role_id');
             }
 
             view()->share('activeRole', $activeRole);

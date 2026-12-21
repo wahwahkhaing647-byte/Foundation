@@ -624,7 +624,6 @@ class ProjectManagementTest extends TestCase
         $viewer = User::factory()->create();
         $viewer->assignRole($viewerRole);
         $this->actingAs($viewer)
-            ->withSession(['active_role_id' => $viewerRole->id])
             ->put(route('role.projects.update', [
                 'roleSlug' => AdminDashboardAccess::slugFor($viewerRole),
                 'id' => $project->id,
@@ -738,10 +737,6 @@ class ProjectManagementTest extends TestCase
             ->assertDontSee('Archived');
 
         $user->markEmailAsVerified();
-        $user->givePermissionTo(Permission::query()->firstOrCreate([
-            'name'       => 'access-admin-dashboard',
-            'guard_name' => 'web',
-        ]));
         $this->get(route('role.dashboard', ['roleSlug' => $roleSlug]))
             ->assertOk()
             ->assertSee('Project Management')
@@ -850,10 +845,24 @@ class ProjectManagementTest extends TestCase
             ->assertNotFound();
 
         $regularUser = User::factory()->create();
-        $regularUser->assignRole(Role::query()->create([
+        $regularMemberRole = Role::query()->create([
             'name'       => 'public-member',
             'guard_name' => 'web',
-        ]));
+        ]);
+        $regularMemberRole->givePermissionTo(
+            collect([
+                'donate',
+                'view own donations',
+                'submit assistance applications',
+                'view own assistance applications',
+                'view own payments',
+            ])
+                ->map(fn (string $name) => Permission::query()->firstOrCreate([
+                    'name' => $name,
+                    'guard_name' => 'web',
+                ]))
+        );
+        $regularUser->assignRole($regularMemberRole);
 
         $this->actingAs($regularUser)
             ->get(route('home'))
@@ -950,10 +959,15 @@ class ProjectManagementTest extends TestCase
             ->assertRedirect(route('login'));
 
         $applicant = User::factory()->create();
-        $applicant->givePermissionTo(Permission::query()->firstOrCreate([
+        $applicantRole = Role::query()->firstOrCreate([
+            'name' => 'assistance-applicant',
+            'guard_name' => 'web',
+        ]);
+        $applicantRole->givePermissionTo(Permission::query()->firstOrCreate([
             'name'       => 'submit assistance applications',
             'guard_name' => 'web',
         ]));
+        $applicant->assignRole($applicantRole);
 
         $this->actingAs($applicant)
             ->get($applicationUrl)
@@ -1014,10 +1028,15 @@ class ProjectManagementTest extends TestCase
         );
 
         $donor = User::factory()->create();
-        $donor->givePermissionTo(Permission::query()->firstOrCreate([
+        $donorRole = Role::query()->firstOrCreate([
+            'name' => 'donor',
+            'guard_name' => 'web',
+        ]);
+        $donorRole->givePermissionTo(Permission::query()->firstOrCreate([
             'name'       => 'donate',
             'guard_name' => 'web',
         ]));
+        $donor->assignRole($donorRole);
 
         config([
             'donations.payment_details.kpay' => [
@@ -1071,22 +1090,18 @@ class ProjectManagementTest extends TestCase
         $this->seed(MessageSeeder::class);
 
         [$admin, $roleSlug] = $this->projectManager();
-        $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name'       => 'view donations',
-            'guard_name' => 'web',
-        ]));
-        $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name'       => 'manage donations',
-            'guard_name' => 'web',
-        ]));
-        $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name'       => 'view payments',
-            'guard_name' => 'web',
-        ]));
-        $admin->givePermissionTo(Permission::query()->firstOrCreate([
-            'name'       => 'verify payments',
-            'guard_name' => 'web',
-        ]));
+        $admin->roles()->firstOrFail()->givePermissionTo(
+            collect([
+                'view donations',
+                'manage donations',
+                'view payments',
+                'verify payments',
+            ])
+                ->map(fn (string $name) => Permission::query()->firstOrCreate([
+                    'name' => $name,
+                    'guard_name' => 'web',
+                ]))
+        );
 
         [$active] = $this->statusItems();
         $category = $this->category($admin, $active, 'Education');
@@ -1120,14 +1135,18 @@ class ProjectManagementTest extends TestCase
         );
 
         $donor = User::factory()->create();
-        $donor->givePermissionTo(Permission::query()->firstOrCreate([
-            'name'       => 'donate',
+        $donorRole = Role::query()->firstOrCreate([
+            'name' => 'donor',
             'guard_name' => 'web',
-        ]));
-        $donor->givePermissionTo(Permission::query()->firstOrCreate([
-            'name'       => 'view own donations',
-            'guard_name' => 'web',
-        ]));
+        ]);
+        $donorRole->givePermissionTo(
+            collect(['donate', 'view own donations'])
+                ->map(fn (string $name) => Permission::query()->firstOrCreate([
+                    'name' => $name,
+                    'guard_name' => 'web',
+                ]))
+        );
+        $donor->assignRole($donorRole);
 
         $this->actingAs($donor)
             ->post(route('donations.pledge', $project), [
@@ -1138,6 +1157,15 @@ class ProjectManagementTest extends TestCase
             ])
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status');
+
+        $submissionNotification = $admin->notifications()->firstOrFail();
+        $this->assertSame('donation_payment.submitted', $submissionNotification->data['event']);
+        $this->assertSame(
+            route('role.donations.payments.verification', ['roleSlug' => $roleSlug]),
+            $submissionNotification->data['action_url']
+        );
+        $this->assertStringNotContainsString('kpay-proof.png', json_encode($submissionNotification->data));
+        $this->assertStringNotContainsString($donor->email, json_encode($submissionNotification->data));
 
         $donation     = Donation::query()->with('status', 'payments.status', 'payments.media')->firstOrFail();
         $firstPayment = $donation->payments->firstOrFail();
@@ -1167,8 +1195,7 @@ class ProjectManagementTest extends TestCase
             ->assertSee('href="' . route('public.projects.index') . '"', false)
             ->assertSee('My Donations')
             ->assertSee('KPay')
-            ->assertSee('Awaiting admin review')
-            ->assertSee('Certificate will be available after donation verification.');
+            ->assertSee('Awaiting admin review');
         $this->get(route('donations.certificate', $donation))
             ->assertNotFound();
         $this->get(route('donations.certificate.view', $donation))
@@ -1179,42 +1206,58 @@ class ProjectManagementTest extends TestCase
             'roleSlug' => $roleSlug,
             'id'       => $donation->id,
         ]);
+        $reviewUrl = route('role.donations.payments.review', [
+            'roleSlug' => $roleSlug,
+            'payment' => $firstPayment->id,
+        ]);
+        $this->actingAs($admin)
+            ->get(route('role.donations.payments.verification', ['roleSlug' => $roleSlug]))
+            ->assertOk()
+            ->assertSee('Payment Verification')
+            ->assertSee('PAY-'.$firstPayment->id);
+        $this->get($reviewUrl)
+            ->assertOk()
+            ->assertSee('Payment review')
+            ->assertSee('Verify Payment')
+            ->assertSee('Reject Payment');
         $this->actingAs($admin)
             ->get(route('role.donations.index', ['roleSlug' => $roleSlug]))
             ->assertOk()
-            ->assertSee('Donation submissions')
-            ->assertSee($donation->donation_code)
-            ->assertSee('Review');
+            ->assertSee('Donation Records')
+            ->assertSee($project->project_code)
+            ->assertSee('View Details');
 
         $this->actingAs($admin)
             ->get($detailUrl)
             ->assertOk()
             ->assertSee('aria-label="Back to donations"', false)
             ->assertSee('href="' . route('role.donations.index', ['roleSlug' => $roleSlug]) . '"', false)
+            ->assertSee($donation->donation_code)
             ->assertSee('KP-TEST-123')
             ->assertSee('Payment attempts')
             ->assertDontSee('Testing workflow only')
-            ->assertSee('Verify full payment')
-            ->assertSee('Reject this attempt');
+            ->assertSee('Open payment review')
+            ->assertDontSee('Verify Payment')
+            ->assertDontSee('Reject Payment');
 
-        $this->from($detailUrl)
+        $this->from($reviewUrl)
             ->patch(route('role.donations.payments.reject', [
                 'roleSlug' => $roleSlug,
                 'payment'  => $firstPayment,
             ]))
-            ->assertRedirect($detailUrl)
+            ->assertRedirect($reviewUrl)
             ->assertSessionHasErrors('review_note');
 
         $rejectionNote = 'Please provide a matching transaction reference.';
-        $this->from($detailUrl)
+        $this->from($reviewUrl)
             ->patch(route('role.donations.payments.reject', [
                 'roleSlug' => $roleSlug,
                 'payment'  => $firstPayment,
             ]), ['review_note' => $rejectionNote])
-            ->assertRedirect($detailUrl);
+            ->assertRedirect($reviewUrl);
 
         $donation->refresh()->load('status', 'payments.status');
-        $this->assertSame('rejected', $donation->status?->key);
+        $this->assertSame('pending', $donation->status?->key);
         $this->assertSame('rejected', $donation->payments->firstOrFail()->status?->key);
         $this->assertSame($admin->id, $donation->reviewed_by);
         $this->assertNotNull($donation->reviewed_at);
@@ -1234,9 +1277,10 @@ class ProjectManagementTest extends TestCase
         ]);
         $rejectionNotification = $donor->notifications()->firstOrFail();
         $this->assertSame('Donation payment rejected', $rejectionNotification->data['title']);
-        $this->assertStringContainsString(
-            'Administrator response: '.$rejectionNote,
-            $rejectionNotification->data['message']
+        $this->assertSame('donation_payment.rejected', $rejectionNotification->data['event']);
+        $this->assertStringNotContainsString(
+            $rejectionNote,
+            json_encode($rejectionNotification->data)
         );
         $this->assertSame(route('donations.mine'), $rejectionNotification->data['action_url']);
 
@@ -1264,6 +1308,10 @@ class ProjectManagementTest extends TestCase
         ])
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status');
+        $resubmissionNotifications = $admin->notifications()
+            ->where('data->event', 'donation_payment.submitted')
+            ->get();
+        $this->assertCount(2, $resubmissionNotifications);
 
         $donation->refresh()->load('status', 'payments.status', 'payments.media');
         $latestPayment = $donation->payments->sortByDesc('id')->firstOrFail();
@@ -1355,6 +1403,14 @@ class ProjectManagementTest extends TestCase
         $this->assertSame($approvalNote, $donation->review_note);
         $this->assertSame($admin->id, $latestPayment->fresh()->verified_by);
         $this->assertSame(2, $donation->reviews()->count());
+        $verificationNotification = $donor->notifications()
+            ->where('data->title', 'Donation payment verified')
+            ->firstOrFail();
+        $this->assertSame('donation_payment.verified', $verificationNotification->data['event']);
+        $this->assertStringNotContainsString(
+            $approvalNote,
+            json_encode($verificationNotification->data)
+        );
         $this->assertDatabaseHas('donation_reviews', [
             'donation_id' => $donation->id,
             'decision'    => 'approved',
@@ -1422,8 +1478,6 @@ class ProjectManagementTest extends TestCase
         $this->actingAs($donor)
             ->get(route('donations.mine'))
             ->assertOk()
-            ->assertSee('Certificate ready')
-            ->assertSee('View certificate')
             ->assertSee('Download PDF');
         $this->assertSame(2, $donor->notifications()->count());
         $this->actingAs($donor)
@@ -1431,8 +1485,8 @@ class ProjectManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Donation payment rejected')
             ->assertSee('Donation payment verified')
-            ->assertSee($rejectionNote)
-            ->assertSee($approvalNote);
+            ->assertDontSee($rejectionNote)
+            ->assertDontSee($approvalNote);
         $this->actingAs($admin)
             ->patch(route('role.donations.payments.verify', [
                 'roleSlug' => $roleSlug,
@@ -1505,7 +1559,13 @@ class ProjectManagementTest extends TestCase
         ]);
 
         $role->givePermissionTo(
-            collect(['view categories', 'manage categories', 'view projects', 'manage projects'])
+            collect([
+                'view categories',
+                'manage categories',
+                'view projects',
+                'manage projects',
+                'access-admin-dashboard',
+            ])
                 ->map(fn(string $name) => Permission::query()->firstOrCreate([
                     'name'       => $name,
                     'guard_name' => 'web',

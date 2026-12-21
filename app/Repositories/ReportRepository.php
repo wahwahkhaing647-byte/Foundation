@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Contracts\DonationPaymentInterface;
 use App\Contracts\ReportInterface;
 use App\Models\Category;
 use App\Models\Donation;
@@ -13,11 +14,12 @@ use App\Models\Project;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
 class ReportRepository implements ReportInterface
 {
+    public function __construct(private readonly DonationPaymentInterface $payments) {}
+
     public function hasFinancialRecords(): bool
     {
         return Donation::query()->exists()
@@ -34,22 +36,71 @@ class ReportRepository implements ReportInterface
             ? CarbonImmutable::parse($filters['to_date'])->endOfDay()
             : null;
 
-        $activity = $this->financialActivity($fromDate, $toDate);
+        if ($fromDate === null && $toDate === null) {
+            $fromDate = $today->startOfMonth();
+            $toDate = $today->endOfDay();
+        }
+
+        return $this->financialActivity($fromDate, $toDate, $today);
+    }
+
+    private function financialActivity(
+        ?CarbonImmutable $fromDate,
+        ?CarbonImmutable $toDate,
+        CarbonImmutable $today
+    ): array
+    {
+        $donations = $this->verifiedDonationsBetween($fromDate, $toDate)->get();
+        $applications = $this->paidAssistanceBetween($fromDate, $toDate)->get();
+        $incomeCents = $donations->sum(fn ($donation): int => $this->financialAmountToCents($donation->amount));
+        $outflowCents = $applications->sum(fn ($application): int => $this->financialAmountToCents($application->approved_amount));
 
         return [
-            'monthly_trend' => $this->monthlyFinancialTrend($today),
-            ...$activity,
+            'period_summary' => [
+                'income' => $incomeCents / 100,
+                'outflow' => $outflowCents / 100,
+                'net_activity' => ($incomeCents - $outflowCents) / 100,
+            ],
+            'monthly_trend' => $this->monthlyFinancialTrend(
+                $donations,
+                $applications,
+                $fromDate,
+                $toDate,
+                $today
+            ),
+            'outflow_by_category' => $this->financialOutflowByCategory($applications),
+            'recent_transactions' => $this->financialTransactions($donations, $applications),
         ];
     }
 
-    private function monthlyFinancialTrend(CarbonImmutable $today): Collection
-    {
-        $trendStart = $today->startOfMonth()->subMonths(3);
-        $trendEnd = $today->endOfDay();
+    private function monthlyFinancialTrend(
+        Collection $donations,
+        Collection $applications,
+        ?CarbonImmutable $fromDate,
+        ?CarbonImmutable $toDate,
+        CarbonImmutable $today
+    ): Collection {
+        $eventDates = collect();
+
+        foreach ($donations as $donation) {
+            if ($date = $donation->payments->first()?->verified_at) {
+                $eventDates->push(CarbonImmutable::instance($date));
+            }
+        }
+
+        foreach ($applications as $application) {
+            if ($application->disbursed_at !== null) {
+                $eventDates->push(CarbonImmutable::instance($application->disbursed_at));
+            }
+        }
+
+        $earliestEvent = $eventDates->sortBy(static fn (CarbonImmutable $date): int => $date->getTimestamp())->first();
+        $latestEvent = $eventDates->sortByDesc(static fn (CarbonImmutable $date): int => $date->getTimestamp())->first();
+        $startMonth = ($fromDate ?? $earliestEvent ?? $toDate ?? $today)->startOfMonth();
+        $endMonth = ($toDate ?? $latestEvent ?? $today)->startOfMonth();
         $monthlyTotals = [];
 
-        for ($offset = 3; $offset >= 0; $offset--) {
-            $month = $today->startOfMonth()->subMonths($offset);
+        for ($month = $startMonth; $month->lessThanOrEqualTo($endMonth); $month = $month->addMonth()) {
             $monthlyTotals[$month->format('Y-m')] = [
                 'label' => $month->format('M'),
                 'income_cents' => 0,
@@ -57,20 +108,15 @@ class ReportRepository implements ReportInterface
             ];
         }
 
-        $trendDonations = $this->verifiedDonationsBetween($trendStart, $trendEnd)->get();
-        $trendApplications = $this->paidAssistanceBetween($trendStart, $trendEnd)->get();
-
-        foreach ($trendDonations as $donation) {
-            $payment = $donation->payments->first();
-            $verifiedAt = $payment?->verified_at;
-            $monthKey = $verifiedAt?->format('Y-m');
+        foreach ($donations as $donation) {
+            $monthKey = $donation->payments->first()?->verified_at?->format('Y-m');
 
             if ($monthKey !== null && isset($monthlyTotals[$monthKey])) {
                 $monthlyTotals[$monthKey]['income_cents'] += $this->financialAmountToCents($donation->amount);
             }
         }
 
-        foreach ($trendApplications as $application) {
+        foreach ($applications as $application) {
             $monthKey = $application->disbursed_at?->format('Y-m');
 
             if ($monthKey !== null && isset($monthlyTotals[$monthKey])) {
@@ -78,28 +124,13 @@ class ReportRepository implements ReportInterface
             }
         }
 
-        $monthlyTrend = collect($monthlyTotals)
-            ->map(static function (array $month): array {
-                return [
-                    'label' => $month['label'],
-                    'income' => $month['income_cents'] / 100,
-                    'outflow' => $month['outflow_cents'] / 100,
-                ];
-            })
+        return collect($monthlyTotals)
+            ->map(static fn (array $month): array => [
+                'label' => $month['label'],
+                'income' => $month['income_cents'] / 100,
+                'outflow' => $month['outflow_cents'] / 100,
+            ])
             ->values();
-
-        return $monthlyTrend;
-    }
-
-    private function financialActivity(?CarbonImmutable $fromDate, ?CarbonImmutable $toDate): array
-    {
-        $donations = $this->verifiedDonationsBetween($fromDate, $toDate)->get();
-        $applications = $this->paidAssistanceBetween($fromDate, $toDate)->get();
-
-        return [
-            'outflow_by_category' => $this->financialOutflowByCategory($applications),
-            'recent_transactions' => $this->financialTransactions($donations, $applications),
-        ];
     }
 
     private function financialOutflowByCategory(Collection $applications): Collection
@@ -170,40 +201,11 @@ class ReportRepository implements ReportInterface
 
     private function verifiedDonationsBetween(?CarbonImmutable $fromDate, ?CarbonImmutable $toDate): Builder
     {
-        $receivedPaymentFilter = function (Builder|Relation $query) use ($fromDate, $toDate): void {
-            $this->constrainReceivedPayments($query, $fromDate, $toDate);
-        };
-
-        return Donation::query()
-            ->whereHas('payments', $receivedPaymentFilter)
+        return $this->payments->verifiedDonationsBetween($fromDate, $toDate)
             ->with([
-                'payments' => function (Builder|Relation $query) use ($fromDate, $toDate): void {
-                    $this->constrainReceivedPayments($query, $fromDate, $toDate);
-                    $query->orderBy('verified_at')->orderBy('id');
-                },
                 'project:id,name,category_id',
                 'project.category:id,name',
             ]);
-    }
-
-    private function constrainReceivedPayments(
-        Builder|Relation $query,
-        ?CarbonImmutable $fromDate,
-        ?CarbonImmutable $toDate
-    ): void {
-        $query->whereHas('status', static fn (Builder $status): Builder => $status
-            ->where('key', 'received')
-            ->whereHas('category', static fn (Builder $category): Builder => $category
-                ->where('key', 'payment-status')));
-
-        if ($fromDate !== null) {
-            $query->where('verified_at', '>=', $fromDate);
-        }
-
-        if ($toDate !== null) {
-            $query->where('verified_at', '<=', $toDate);
-        }
-
     }
 
     private function paidAssistanceBetween(?CarbonImmutable $fromDate, ?CarbonImmutable $toDate): Builder
@@ -260,17 +262,9 @@ class ReportRepository implements ReportInterface
 
     public function donationsByPaymentMethod(array $filters): Collection
     {
-        $verifiedPaymentIds = $this->paymentQueryForStatuses(['received'])
+        $verifiedPaymentIds = $this->verifiedPaymentQuery($filters)
             ->select('donation_payments.donation_id')
             ->selectRaw('MIN(donation_payments.id) as id')
-            ->when(
-                $this->hasDateFilters($filters),
-                fn (Builder $query): Builder => $this->applyDateRange(
-                    $query,
-                    'donation_payments.verified_at',
-                    $filters
-                )
-            )
             ->groupBy('donation_payments.donation_id');
 
         return Donation::query()
@@ -355,9 +349,17 @@ class ReportRepository implements ReportInterface
     public function approvedApplicationPaymentCounts(array $filters): array
     {
         $approvedApplications = $this->assistanceApplicationsForStatus('approved', $filters);
+        $paidApplications = $this->assistanceApplicationsForStatus('approved', []);
+        $paidApplications->whereNotNull('disbursed_at');
+        if (filled($filters['from_date'] ?? null)) {
+            $paidApplications->whereDate('disbursed_at', '>=', $filters['from_date']);
+        }
+        if (filled($filters['to_date'] ?? null)) {
+            $paidApplications->whereDate('disbursed_at', '<=', $filters['to_date']);
+        }
 
         return [
-            'paid_count' => (clone $approvedApplications)->whereNotNull('disbursed_at')->count(),
+            'paid_count' => $paidApplications->count(),
             'unpaid_count' => (clone $approvedApplications)->whereNull('disbursed_at')->count(),
         ];
     }
@@ -375,30 +377,73 @@ class ReportRepository implements ReportInterface
 
     public function assistanceApplicationsByProject(array $filters): Collection
     {
-        $applications = FinancialAssistanceApplication::query()
-            ->join('projects', 'projects.id', '=', 'financial_assistance_applications.project_id')
+        $applicationTotals = FinancialAssistanceApplication::query()
             ->join('master_data_items as application_status', 'application_status.id', '=', 'financial_assistance_applications.status_id')
             ->join('master_data_categories as status_category', 'status_category.id', '=', 'application_status.master_data_category_id')
             ->where('status_category.key', 'financial-assistance-application-status');
-        $this->applyAssistanceDateRange($applications, $filters);
-
-        return $applications
-            ->select([
-                'projects.id',
-                'projects.name',
-            ])
+        $this->applyAssistanceDateRange($applicationTotals, $filters);
+        $applicationTotals
+            ->select('financial_assistance_applications.project_id')
             ->selectRaw(
                 'COUNT(financial_assistance_applications.id) as application_count, '.
                 'COUNT(DISTINCT financial_assistance_applications.user_id) as beneficiary_count, '.
                 'SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as approved_count, '.
                 'SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as pending_count, '.
                 'SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as rejected_count, '.
-                'COALESCE(SUM(CASE WHEN application_status.key = ? THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as approved_amount, '.
-                'COALESCE(SUM(CASE WHEN application_status.key = ? AND financial_assistance_applications.disbursed_at IS NOT NULL THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as paid_amount, '.
-                'SUM(CASE WHEN application_status.key = ? AND financial_assistance_applications.disbursed_at IS NOT NULL THEN 1 ELSE 0 END) as paid_count',
-                ['approved', 'pending', 'rejected', 'approved', 'approved', 'approved']
+                'COALESCE(SUM(CASE WHEN application_status.key = ? THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as approved_amount',
+                ['approved', 'pending', 'rejected', 'approved']
             )
-            ->groupBy('projects.id', 'projects.name')
+            ->groupBy('financial_assistance_applications.project_id');
+
+        $paidApplications = FinancialAssistanceApplication::query()
+            ->join('master_data_items as paid_status', 'paid_status.id', '=', 'financial_assistance_applications.status_id')
+            ->join('master_data_categories as paid_status_category', 'paid_status_category.id', '=', 'paid_status.master_data_category_id')
+            ->where('paid_status_category.key', 'financial-assistance-application-status')
+            ->where('paid_status.key', 'approved')
+            ->whereNotNull('financial_assistance_applications.disbursed_at')
+            ->whereNotNull('financial_assistance_applications.approved_amount');
+
+        if (filled($filters['from_date'] ?? null)) {
+            $paidApplications->whereDate('financial_assistance_applications.disbursed_at', '>=', $filters['from_date']);
+        }
+        if (filled($filters['to_date'] ?? null)) {
+            $paidApplications->whereDate('financial_assistance_applications.disbursed_at', '<=', $filters['to_date']);
+        }
+
+        $paidApplications
+            ->select('financial_assistance_applications.project_id')
+            ->selectRaw('COUNT(financial_assistance_applications.id) as paid_count')
+            ->selectRaw('COALESCE(SUM(financial_assistance_applications.approved_amount), 0) as paid_amount')
+            ->groupBy('financial_assistance_applications.project_id');
+
+        $projectIds = (clone $applicationTotals)
+            ->select('financial_assistance_applications.project_id')
+            ->union(
+                (clone $paidApplications)->select('financial_assistance_applications.project_id')
+            );
+
+        return Project::query()
+            ->whereIn('projects.id', $projectIds)
+            ->leftJoinSub($applicationTotals, 'application_totals', static function ($join): void {
+                $join->on('application_totals.project_id', '=', 'projects.id');
+            })
+            ->leftJoinSub($paidApplications, 'paid_totals', static function ($join): void {
+                $join->on('paid_totals.project_id', '=', 'projects.id');
+            })
+            ->select([
+                'projects.id',
+                'projects.name',
+            ])
+            ->selectRaw(
+                'COALESCE(application_totals.application_count, 0) as application_count, '.
+                'COALESCE(application_totals.beneficiary_count, 0) as beneficiary_count, '.
+                'COALESCE(application_totals.approved_count, 0) as approved_count, '.
+                'COALESCE(application_totals.pending_count, 0) as pending_count, '.
+                'COALESCE(application_totals.rejected_count, 0) as rejected_count, '.
+                'COALESCE(application_totals.approved_amount, 0) as approved_amount, '.
+                'COALESCE(paid_totals.paid_amount, 0) as paid_amount, '.
+                'COALESCE(paid_totals.paid_count, 0) as paid_count'
+            )
             ->orderByDesc('application_count')
             ->orderBy('projects.name')
             ->get();
@@ -507,14 +552,31 @@ class ReportRepository implements ReportInterface
 
     private function verifiedDonationQuery(array $filters): Builder
     {
-        return Donation::query()
-            ->whereHas('payments', function (Builder $query) use ($filters): void {
-                $this->filterPaymentStatuses($query, ['received']);
+        [$fromDate, $toDate] = $this->verifiedPaymentDateRange($filters);
 
-                if ($this->hasDateFilters($filters)) {
-                    $this->applyDateRange($query, 'donation_payments.verified_at', $filters);
-                }
-            });
+        return $this->payments->verifiedDonationsBetween($fromDate, $toDate);
+    }
+
+    private function verifiedPaymentQuery(array $filters): Builder
+    {
+        [$fromDate, $toDate] = $this->verifiedPaymentDateRange($filters);
+
+        return $this->payments->verifiedPaymentsBetween($fromDate, $toDate);
+    }
+
+    /**
+     * @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable}
+     */
+    private function verifiedPaymentDateRange(array $filters): array
+    {
+        return [
+            filled($filters['from_date'] ?? null)
+                ? CarbonImmutable::parse($filters['from_date'])->startOfDay()
+                : null,
+            filled($filters['to_date'] ?? null)
+                ? CarbonImmutable::parse($filters['to_date'])->endOfDay()
+                : null,
+        ];
     }
 
     private function paymentQueryForStatuses(array $statuses): Builder

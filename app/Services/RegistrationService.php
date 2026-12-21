@@ -258,13 +258,19 @@ class RegistrationService extends Common
 
         Redis::del("register:{$email}");
 
-        $user = $this->userRepository->create([
-            'first_name'  => $data['first_name'],
-            'middle_name' => $data['middle_name'] ?? null,
-            'last_name'   => $data['last_name'],
-            'email'       => $data['email'],
-            'password'    => $data['password'],
-        ]);
+        $user = DB::transaction(function () use ($data): User {
+            $user = $this->userRepository->create([
+                'first_name'  => $data['first_name'],
+                'middle_name' => $data['middle_name'] ?? null,
+                'last_name'   => $data['last_name'],
+                'email'       => $data['email'],
+                'password'    => $data['password'],
+            ]);
+
+            $this->roleAssignment->assignDefaultRole($user);
+
+            return $user;
+        });
 
         if (! empty($data['image'])) {
             $this->handleMedia($user, $data['image']);

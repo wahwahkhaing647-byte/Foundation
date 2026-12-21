@@ -31,7 +31,10 @@ class RolePolicy
         }
 
         return AdminDashboardAccess::isSuperAdmin($user)
-            || array_diff($role->permissions->modelKeys(), $user->getAllPermissions()->modelKeys()) === [];
+            || array_diff(
+                $role->permissions->modelKeys(),
+                AdminDashboardAccess::rolePermissions($user)->modelKeys()
+            ) === [];
     }
 
     public function delete(User $user, Role $role): bool

@@ -80,6 +80,7 @@
                         $latestPayment = $paymentAttempts->first();
                         $paymentStatus = $latestPayment?->status?->key;
                         $donationStatus = $donation->status?->key;
+                        $overallStatus = $donationStatus === 'received' ? 'received' : 'pending';
                         @endphp
                         <tr class="transition hover:bg-emerald-50/40">
                             <td class="whitespace-nowrap px-5 py-4 sm:px-6">
@@ -117,8 +118,8 @@
                                 @endif
                             </td>
                             <td class="whitespace-nowrap px-4 py-4">
-                                <x-donations.status-badge :status="$donationStatus"
-                                    :label="$donation->status?->label ?? $donation->status?->value ?? '—'" />
+                                <x-donations.status-badge :status="$overallStatus"
+                                    :label="$overallStatus === 'received' ? ($donation->status?->label ?? $donation->status?->value ?? 'Received') : 'Pending'" />
                             </td>
                             <td class="max-w-64 px-4 py-4">
                                 @if ($donation->reviews->isNotEmpty())
@@ -172,7 +173,7 @@
                                         Download PDF
                                     </a>
                                 </div>
-                                @elseif ($donationStatus === 'rejected')
+                                @elseif ($paymentStatus === 'rejected')
                                 <a href="{{ route('donations.resubmit.create', $donation) }}"
                                     class="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#1F4730] px-3 text-sm font-semibold text-white transition hover:bg-[#163923] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
                                     Resubmit

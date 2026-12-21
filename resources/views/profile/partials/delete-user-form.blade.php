@@ -30,6 +30,7 @@
             </p>
 
             <div class="mt-6">
+                <x-input-error :messages="$errors->userDeletion->get('deletion')" class="mb-3" />
                 <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
 
                 <x-text-input id="password" name="password" type="password" class="mt-1 block w-3/4"

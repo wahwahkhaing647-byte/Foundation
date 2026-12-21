@@ -29,7 +29,7 @@
         {{-- Main Content --}}
         <main class="flex-1">
             @unless (request()->routeIs('public.contact'))
-            @if (session('success'))
+            @if (session('success') && ! request()->routeIs('role-applications.index'))
             <div role="status" data-success-notice
                 class="mx-auto mt-6 flex max-w-7xl items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 transition-opacity duration-300 sm:px-6 lg:px-8">
                 <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />

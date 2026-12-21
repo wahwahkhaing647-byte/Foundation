@@ -88,6 +88,46 @@ class DonationController extends Controller
             ->with('status', $this->donationMessage('DONATION_RESUBMITTED'));
     }
 
+    public function show($id)
+    {
+        $id = request()->route('id') ?? $id;
+        $donation = $this->donations->findForReview((int) $id);
+        $this->authorize('view', $donation);
+
+        return view($this->getBladePath(), [
+            'data' => $donation,
+            'verifiedAmount' => $this->donations->verifiedPaymentAmountForDonation(
+                (int) $donation->getKey()
+            ),
+        ]);
+    }
+
+    public function paymentVerificationIndex(Request $request): View
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,verified,rejected,all'],
+            'method' => ['nullable', 'in:kpay,wavepay,bank_transfer,cash'],
+        ]);
+
+        $data = $this->donations->paymentVerificationData($filters);
+
+        return view('admin.donations.payment-verification', $data);
+    }
+
+    public function paymentReview($payment): View
+    {
+        $paymentId = request()->route('payment') ?? $payment;
+        $payment = $this->donations->findPaymentForReview((int) $paymentId);
+
+        return view('admin.donations.payment-review', [
+            'payment' => $payment,
+            'verifiedAmount' => $this->donations->verifiedPaymentAmountForDonation(
+                (int) $payment->donation_id
+            ),
+        ]);
+    }
+
     public function verifyPayment(
         DonationPaymentReviewRequest $request,
         string $roleSlug,
@@ -125,7 +165,8 @@ class DonationController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'method' => ['nullable', 'in:kpay,wavepay,bank_transfer,cash'],
-            'status' => ['nullable', 'in:received,pending,failed'],
+            'status' => ['nullable', 'in:received,pending'],
+            'legacy_missing_payment' => ['nullable', 'in:1'],
         ]);
 
         return $this->donations->exportCsv($filters);

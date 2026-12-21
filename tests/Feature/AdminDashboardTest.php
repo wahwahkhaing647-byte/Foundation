@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
+use App\Models\Category;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Permission;
+use App\Models\Project;
 use App\Models\Role;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
@@ -68,6 +71,8 @@ class AdminDashboardTest extends TestCase
             ->get(route('role-applications.create'))
             ->assertOk()
             ->assertSee('Requested role')
+            ->assertSee('value="assistance-admin"', false)
+            ->assertSee('Assistant Admin')
             ->assertSee('Reason for applying')
             ->assertSee('name="role"', false)
             ->assertSee('name="request_reason"', false)
@@ -183,21 +188,69 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Approve');
     }
 
-    public function test_dashboard_shows_financial_totals_to_donation_managers(): void
+    public function test_super_admin_dashboard_links_to_the_separate_fund_overview(): void
     {
         $user = $this->createAdminUser();
         $user->roles()->firstOrFail()->givePermissionTo(
             Permission::create(['name' => 'view funds', 'guard_name' => 'web'])
         );
+        Project::factory()
+            ->for(Category::factory())
+            ->withStatus('active')
+            ->create(['name' => 'Hidden Super Admin Fund Project']);
 
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertSee('Total Income')
-            ->assertSee('Assistance Paid')
+            ->assertSee('Fund Overview')
+            ->assertDontSee('Verified Donation Income')
+            ->assertDontSee('Project Fund Summaries')
+            ->assertDontSee('Hidden Super Admin Fund Project')
+            ->assertSee(route('role.fund-overview', ['roleSlug' => 'super-admin']), false);
+
+        $this->get(route('role.fund-overview', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertSee('Verified Donation Income')
+            ->assertSee('Assistance Disbursed')
             ->assertSee('Fund Balance')
-            ->assertSee('Reserved Amount')
-            ->assertSee('Available for Approvals');
+            ->assertSee('Reserved for Approved Assistance')
+            ->assertSee('Available for New Approvals')
+            ->assertDontSee('Project Fund Summaries')
+            ->assertDontSee('Hidden Super Admin Fund Project')
+            ->assertViewHas('fundOverviewProjects', []);
+    }
+
+    public function test_fund_overview_shows_project_fund_summaries_only_when_project_access_is_granted(): void
+    {
+        $user = $this->createAdminUser();
+        $user->roles()->firstOrFail()->givePermissionTo([
+            Permission::create(['name' => 'view funds', 'guard_name' => 'web']),
+            Permission::create(['name' => 'view projects', 'guard_name' => 'web']),
+        ]);
+        $project = Project::factory()
+            ->for(Category::factory())
+            ->withStatus('active')
+            ->create(['name' => 'Super Admin Fund Overview Project']);
+
+        $this->actingAs($user)
+            ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertDontSee('Project Fund Summaries')
+            ->assertDontSee('Super Admin Fund Overview Project');
+
+        $this->get(route('role.fund-overview', ['roleSlug' => 'super-admin']))
+            ->assertOk()
+            ->assertSee('Project Fund Summaries')
+            ->assertSee('Super Admin Fund Overview Project')
+            ->assertViewHas('fundOverviewProjects', function (array $projects): bool {
+                $this->assertCount(1, $projects);
+                $this->assertSame('0.00', $projects[0]['donation_amount']);
+                $this->assertSame('0.00', $projects[0]['paid_assistance']);
+                $this->assertSame('0.00', $projects[0]['reserved_assistance']);
+                $this->assertSame('0.00', $projects[0]['available_balance']);
+
+                return true;
+            });
     }
 
     public function test_dashboard_only_shows_statistics_allowed_by_the_users_permissions(): void
@@ -238,10 +291,11 @@ class AdminDashboardTest extends TestCase
             ->assertSee('xl:grid-cols-4', false);
     }
 
-    public function test_user_management_requires_its_permission_and_assigns_roles(): void
+    public function test_only_super_admin_can_assign_roles_during_user_management(): void
     {
         $manager = $this->createUserManager();
         Role::create(['name' => 'super-admin', 'guard_name' => 'web']);
+        $defaultRole = Role::create(['name' => 'user', 'guard_name' => 'web']);
         $role = Role::create(['name' => 'editor', 'guard_name' => 'web']);
 
         $this->actingAs(User::factory()->create())
@@ -251,7 +305,7 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($manager)
             ->get($this->roleRoute('role.users.create', 'user-manager'))
             ->assertOk()
-            ->assertSee('Role assignment');
+            ->assertDontSee('Role assignment');
 
         $this->actingAs($manager)
             ->post($this->roleRoute('role.users.store', 'user-manager'), [
@@ -264,11 +318,23 @@ class AdminDashboardTest extends TestCase
                 'roles_present' => '1',
                 'roles' => [$role->id],
             ])
+            ->assertForbidden();
+
+        $this->actingAs($manager)
+            ->post($this->roleRoute('role.users.store', 'user-manager'), [
+                'first_name' => 'Riley',
+                'middle_name' => '',
+                'last_name' => 'Taylor',
+                'email' => 'riley@example.com',
+                'password' => 'password-123',
+                'password_confirmation' => 'password-123',
+            ])
             ->assertRedirect($this->roleRoute('role.users.index', 'user-manager'))
             ->assertSessionHasNoErrors();
 
         $created = User::query()->where('email', 'riley@example.com')->firstOrFail();
-        $this->assertTrue($created->hasRole($role));
+        $this->assertTrue($created->hasRole($defaultRole));
+        $this->assertCount(1, $created->roles);
         $this->assertDatabaseHas('activity_logs', [
             'user_id' => $manager->getKey(),
             'action' => 'User Created',
@@ -288,22 +354,58 @@ class AdminDashboardTest extends TestCase
             ->get($this->roleRoute('role.users.show', 'user-manager', ['user' => $created]))
             ->assertOk()
             ->assertSee('Effective permissions')
-            ->assertSee('Assigned roles');
+            ->assertSee('Current role');
 
         $this->get($this->roleRoute('role.users.edit', 'user-manager', ['user' => $created]))
             ->assertOk()
-            ->assertSee('Save changes');
+            ->assertSee('Save changes')
+            ->assertDontSee('name="roles[]"', false);
     }
 
-    public function test_user_role_assignments_can_be_cleared(): void
+    public function test_users_list_does_not_show_add_user_action(): void
     {
-        $manager = $this->createUserManager();
-        $role = Role::create(['name' => 'editor', 'guard_name' => 'web']);
-        $user = User::factory()->create();
-        $user->assignRole($role);
+        $this->actingAs($this->createAdminUser())
+            ->get('/super-admin/users')
+            ->assertOk()
+            ->assertDontSee('Add user')
+            ->assertDontSee('Add New User');
+    }
 
-        $this->actingAs($manager)
-            ->put($this->roleRoute('role.users.update', 'user-manager', ['user' => $user]), [
+    public function test_super_admin_cannot_create_users_from_user_management(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $this->actingAs($admin)
+            ->get($this->roleRoute('role.users.create', 'super-admin'))
+            ->assertForbidden();
+
+        $this->post($this->roleRoute('role.users.store', 'super-admin'), [
+            'first_name' => 'Blocked',
+            'last_name' => 'Account',
+            'email' => 'blocked@example.com',
+            'password' => 'password-123',
+            'password_confirmation' => 'password-123',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'blocked@example.com']);
+    }
+
+    public function test_super_admin_replaces_a_users_role_and_effective_permissions(): void
+    {
+        $admin = $this->createAdminUser();
+        $admin->roles()->firstOrFail()->givePermissionTo(Permission::create([
+            'name' => 'view activity logs',
+            'guard_name' => 'web',
+        ]));
+        $userRole = Role::create(['name' => 'user', 'guard_name' => 'web']);
+        $manageProjects = Permission::create(['name' => 'manage projects', 'guard_name' => 'web']);
+        $staffRole = Role::create(['name' => 'project-manager', 'guard_name' => 'web']);
+        $staffRole->givePermissionTo($manageProjects);
+        $user = User::factory()->create();
+        $user->assignRole($userRole);
+
+        $this->actingAs($admin)
+            ->put($this->roleRoute('role.users.update', 'super-admin', ['user' => $user]), [
                 'first_name' => $user->first_name,
                 'middle_name' => $user->middle_name,
                 'last_name' => $user->last_name,
@@ -312,46 +414,232 @@ class AdminDashboardTest extends TestCase
                 'password_confirmation' => '',
                 'roles_present' => '1',
             ])
-            ->assertRedirect($this->roleRoute('role.users.show', 'user-manager', ['user' => $user]))
+            ->assertSessionHasErrors('roles');
+
+        $this->assertTrue($user->fresh()->hasRole($userRole));
+
+        $this->actingAs($admin)
+            ->put($this->roleRoute('role.users.update', 'super-admin', ['user' => $user]), [
+                'first_name' => $user->first_name,
+                'middle_name' => $user->middle_name,
+                'last_name' => $user->last_name,
+                'email' => $user->email,
+                'password' => '',
+                'password_confirmation' => '',
+                'roles_present' => '1',
+                'roles' => [$staffRole->id],
+            ])
+            ->assertRedirect($this->roleRoute('role.users.show', 'super-admin', ['user' => $user]))
             ->assertSessionHasNoErrors();
 
-        $this->assertSame([], $user->fresh()->roles()->pluck('id')->all());
+        $updatedUser = $user->fresh();
+        $this->assertSame([$staffRole->id], $updatedUser->roles()->pluck('roles.id')->all());
+        $this->assertFalse($updatedUser->hasRole($userRole));
+        $this->assertTrue($updatedUser->can('manage projects'));
+        $this->assertRoleChangeLogged($user, $admin, $userRole, $staffRole);
+
+        $newPermission = Permission::create(['name' => 'manage donations', 'guard_name' => 'web']);
+        $newRole = Role::create(['name' => 'fund-manager', 'guard_name' => 'web']);
+        $newRole->givePermissionTo($newPermission);
+
+        $this->put($this->roleRoute('role.users.update', 'super-admin', ['user' => $user]), [
+            'first_name' => $user->first_name,
+            'middle_name' => $user->middle_name,
+            'last_name' => $user->last_name,
+            'email' => $user->email,
+            'password' => '',
+            'password_confirmation' => '',
+            'roles_present' => '1',
+            'roles' => [$newRole->id],
+        ])->assertRedirect();
+
+        $updatedUser = $user->fresh();
+        $this->assertTrue($updatedUser->hasRole($newRole));
+        $this->assertFalse($updatedUser->hasRole($staffRole));
+        $this->assertFalse($updatedUser->can('manage projects'));
+        $this->assertTrue($updatedUser->can('manage donations'));
+        $this->assertRoleChangeLogged($user, $admin, $staffRole, $newRole);
+
+        $this->actingAs($admin)
+            ->get($this->roleRoute('role.users.show', 'super-admin', ['user' => $user]))
+            ->assertOk()
+            ->assertSee('Current role')
+            ->assertSee('Fund Manager')
+            ->assertSee('Role history')
+            ->assertSee('Project Manager');
     }
 
-    public function test_role_dashboard_requires_the_matching_assigned_role_and_selects_roles_explicitly(): void
+    public function test_super_admin_can_replace_fund_manager_with_assistance_admin(): void
+    {
+        $admin = $this->createAdminUser();
+        $fundManagerRole = Role::query()->firstOrCreate([
+            'name' => 'fund-manager',
+            'guard_name' => 'web',
+        ]);
+        $assistantAdminRole = Role::query()->firstOrCreate([
+            'name' => 'assistance-admin',
+            'guard_name' => 'web',
+        ]);
+        $fundsPermission = Permission::create(['name' => 'view funds', 'guard_name' => 'web']);
+        $assistancePermission = Permission::create([
+            'name' => 'review assistance applications',
+            'guard_name' => 'web',
+        ]);
+        $fundManagerRole->givePermissionTo($fundsPermission);
+        $assistantAdminRole->syncPermissions($assistancePermission);
+        $user = User::factory()->create();
+        $user->assignRole($fundManagerRole);
+
+        $this->actingAs($admin)
+            ->put($this->roleRoute('role.users.update', 'super-admin', ['user' => $user]), [
+                'first_name' => $user->first_name,
+                'middle_name' => $user->middle_name,
+                'last_name' => $user->last_name,
+                'email' => $user->email,
+                'password' => '',
+                'password_confirmation' => '',
+                'roles_present' => '1',
+                'roles' => [$assistantAdminRole->getKey()],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $updatedUser = $user->fresh();
+        $this->assertSame([$assistantAdminRole->getKey()], $updatedUser->roles()->pluck('roles.id')->all());
+        $this->assertFalse($updatedUser->hasRole($fundManagerRole));
+        $this->assertFalse($updatedUser->can('view funds'));
+        $this->assertTrue($updatedUser->can('review assistance applications'));
+        $this->assertRoleChangeLogged($user, $admin, $fundManagerRole, $assistantAdminRole);
+    }
+
+    public function test_super_admin_can_change_fund_manager_and_assistant_admin_back_to_user(): void
+    {
+        $admin = $this->createAdminUser();
+        $userRole = Role::query()->firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
+
+        foreach (['fund-manager', 'assistance-admin'] as $roleName) {
+            $staffRole = Role::query()->firstOrCreate([
+                'name' => $roleName,
+                'guard_name' => 'web',
+            ]);
+            $account = User::factory()->create();
+            $account->assignRole($staffRole);
+
+            $this->actingAs($admin)
+                ->put($this->roleRoute('role.users.update', 'super-admin', ['user' => $account]), [
+                    'first_name' => $account->first_name,
+                    'middle_name' => $account->middle_name,
+                    'last_name' => $account->last_name,
+                    'email' => $account->email,
+                    'password' => '',
+                    'password_confirmation' => '',
+                    'roles_present' => '1',
+                    'roles' => [$userRole->getKey()],
+                ])
+                ->assertRedirect()
+                ->assertSessionHasNoErrors();
+
+            $updatedAccount = $account->fresh();
+            $this->assertTrue($updatedAccount->hasRole($userRole));
+            $this->assertFalse($updatedAccount->hasRole($staffRole));
+            $this->assertCount(1, $updatedAccount->roles);
+            $this->assertRoleChangeLogged($account, $admin, $staffRole, $userRole);
+        }
+    }
+
+    public function test_regular_user_cannot_change_their_own_role(): void
+    {
+        $userRole = Role::create(['name' => 'user', 'guard_name' => 'web']);
+        $staffRole = Role::create(['name' => 'fund-manager', 'guard_name' => 'web']);
+        $user = User::factory()->create();
+        $user->assignRole($userRole);
+
+        $this->actingAs($user)
+            ->put($this->roleRoute('role.users.update', 'user', ['user' => $user]), [
+                'first_name' => $user->first_name,
+                'middle_name' => $user->middle_name,
+                'last_name' => $user->last_name,
+                'email' => $user->email,
+                'password' => '',
+                'password_confirmation' => '',
+                'roles_present' => '1',
+                'roles' => [$staffRole->getKey()],
+            ])
+            ->assertForbidden();
+
+        $this->assertTrue($user->fresh()->hasRole($userRole));
+        $this->assertCount(1, $user->fresh()->roles);
+    }
+
+    public function test_role_dashboard_allows_switching_between_assigned_roles(): void
     {
         $user = $this->createAdminUser();
         $secondRole = Role::create(['name' => 'user-administrator', 'guard_name' => 'web']);
+        $secondRole->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'view funds',
+            'guard_name' => 'web',
+        ]));
         $user->assignRole($secondRole);
 
         $this->actingAs($user)
             ->get('/super-admin/dashboard')
             ->assertOk()
-            ->assertSee('Active role');
+            ->assertSee('Super Admin Control Center')
+            ->assertSee('action="'.route('active-role.update').'"', false)
+            ->assertSee('name="role_id" value="'.$secondRole->getKey().'"', false);
 
-        $this->get('/user-administrator/dashboard')->assertForbidden();
-        $this->post(route('active-role.update'), ['role_id' => $secondRole->id])
-            ->assertRedirect('/user-administrator/dashboard');
-        $this->get('/user-administrator/dashboard')->assertOk();
-        Role::create(['name' => 'restricted-role', 'guard_name' => 'web']);
+        $this->post(route('active-role.update'), ['role_id' => $secondRole->getKey()])
+            ->assertRedirect(route('role.dashboard', ['roleSlug' => 'user-administrator']))
+            ->assertSessionHas('active_role_id', $secondRole->getKey());
+
+        $this->get('/user-administrator/dashboard')
+            ->assertOk()
+            ->assertSee('Switch workspace');
+
+        $this->get('/super-admin/dashboard')->assertForbidden();
+        $restrictedRole = Role::create(['name' => 'restricted-role', 'guard_name' => 'web']);
+        $this->post(route('active-role.update'), ['role_id' => $restrictedRole->getKey()])
+            ->assertForbidden()
+            ->assertSessionHas('active_role_id', $secondRole->getKey());
         $this->get('/restricted-role/dashboard')->assertForbidden();
         $duplicateRoleA = Role::create(['name' => 'duplicate slug', 'guard_name' => 'web']);
         $duplicateRoleB = Role::create(['name' => 'duplicate-slug', 'guard_name' => 'web']);
-        $user->assignRole([$duplicateRoleA, $duplicateRoleB]);
         $slugA = AdminDashboardAccess::slugFor($duplicateRoleA);
         $slugB = AdminDashboardAccess::slugFor($duplicateRoleB);
         $this->assertNotSame($slugA, $slugB);
         $this->get(route('role.dashboard', ['roleSlug' => $slugA]))->assertForbidden();
-        $this->post(route('active-role.update'), ['role_id' => $duplicateRoleA->id])
-            ->assertRedirect(route('role.dashboard', ['roleSlug' => $slugA]));
-        $this->get(route('role.dashboard', ['roleSlug' => $slugA]))->assertOk();
-        $this->post(route('active-role.update'), ['role_id' => $duplicateRoleB->id])
-            ->assertRedirect(route('role.dashboard', ['roleSlug' => $slugB]));
-        $this->get(route('role.dashboard', ['roleSlug' => $slugB]))->assertOk();
+        $this->get(route('role.dashboard', ['roleSlug' => $slugB]))->assertForbidden();
         $this->get('/unknown-role/dashboard')->assertNotFound();
 
         $this->get(route('dashboard'))
-            ->assertRedirect(route('role.dashboard', ['roleSlug' => $slugB]));
+            ->assertRedirect(route('role.dashboard', ['roleSlug' => 'super-admin']));
+    }
+
+    public function test_super_admin_cannot_assign_multiple_roles_at_once(): void
+    {
+        $admin = $this->createAdminUser();
+        $userRole = Role::create(['name' => 'user', 'guard_name' => 'web']);
+        $fundManagerRole = Role::create(['name' => 'fund-manager', 'guard_name' => 'web']);
+        $user = User::factory()->create();
+        $user->assignRole($userRole);
+
+        $this->actingAs($admin)
+            ->put($this->roleRoute('role.users.update', 'super-admin', ['user' => $user]), [
+                'first_name' => $user->first_name,
+                'middle_name' => $user->middle_name,
+                'last_name' => $user->last_name,
+                'email' => $user->email,
+                'password' => '',
+                'password_confirmation' => '',
+                'roles_present' => '1',
+                'roles' => [$userRole->getKey(), $fundManagerRole->getKey()],
+            ])
+            ->assertSessionHasErrors('roles');
+
+        $updatedUser = $user->fresh();
+        $this->assertTrue($updatedUser->hasRole($userRole));
+        $this->assertFalse($updatedUser->hasRole($fundManagerRole));
+        $this->assertCount(1, $updatedUser->roles);
     }
 
     public function test_staff_workspace_hides_personal_history_links_without_records(): void
@@ -376,7 +664,7 @@ class AdminDashboardTest extends TestCase
         ]);
 
         $user = User::factory()->create();
-        $user->assignRole([$memberRole, $fundManagerRole]);
+        $user->assignRole($fundManagerRole);
 
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'fund-manager']))
@@ -384,8 +672,8 @@ class AdminDashboardTest extends TestCase
             ->assertDontSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
             ->assertDontSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false);
 
-        $this->assertTrue($user->fresh()->hasRole('user'));
         $this->assertTrue($user->fresh()->hasRole('fund-manager'));
+        $this->assertCount(1, $user->fresh()->roles);
     }
 
     public function test_personal_histories_stay_in_the_selected_staff_workspace(): void
@@ -588,6 +876,23 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Showing 16–18 of 18');
     }
 
+    private function assertRoleChangeLogged(User $subject, User $actor, Role $oldRole, Role $newRole): void
+    {
+        $log = ActivityLog::query()
+            ->where('subject_type', $subject->getMorphClass())
+            ->where('subject_id', $subject->getKey())
+            ->where('action', 'Role Assigned')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame($actor->getKey(), $log->user_id);
+        $this->assertSame($oldRole->getKey(), $log->properties['old_role_id']);
+        $this->assertSame($oldRole->name, $log->properties['old_role_name']);
+        $this->assertSame($newRole->getKey(), $log->properties['new_role_id']);
+        $this->assertSame($newRole->name, $log->properties['new_role_name']);
+        $this->assertSame(ActivityLog::ROLE_CHANGE_DIRECT_ASSIGNMENT, $log->properties['change_type']);
+    }
+
     private function createUserManager(): User
     {
         $permission = Permission::create([
@@ -634,6 +939,7 @@ class AdminDashboardTest extends TestCase
             'manage users',
             'manage roles',
             'manage permissions',
+            'manage system permissions',
         ])->map(fn (string $name) => Permission::create([
             'name' => $name,
             'guard_name' => 'web',

@@ -29,6 +29,7 @@ class ReportExportService
             fputcsv($output, ['From Date', $data['filters']['from_date'] ?? 'Any']);
             fputcsv($output, ['To Date', $data['filters']['to_date'] ?? 'Any']);
             fputcsv($output, []);
+            fputcsv($output, ['Current Fund Snapshot (All Time)']);
             fputcsv($output, ['Metric', 'Amount']);
 
             foreach ([
@@ -42,6 +43,11 @@ class ReportExportService
                 fputcsv($output, [$label, $data['summary'][$key]]);
             }
 
+            fputcsv($output, []);
+            fputcsv($output, ['Selected-Period Activity']);
+            fputcsv($output, ['Selected-period income', $data['financialDetails']['period_summary']['income']]);
+            fputcsv($output, ['Selected-period outflow', $data['financialDetails']['period_summary']['outflow']]);
+            fputcsv($output, ['Selected-period net activity', $data['financialDetails']['period_summary']['net_activity']]);
             fputcsv($output, []);
             fputcsv($output, ['Date', 'Project', 'Transaction Type', 'Amount', 'Method', 'Status']);
 

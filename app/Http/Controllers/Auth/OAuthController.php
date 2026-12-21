@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Contracts\RoleAssignmentInterface;
 use App\Models\User;
 use App\Support\AdminDashboardAccess;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -13,6 +15,10 @@ use Throwable;
 
 class OAuthController extends Controller
 {
+    public function __construct(
+        private readonly RoleAssignmentInterface $roleAssignment
+    ) {}
+
     // -------------------
     // Google OAuth
     // -------------------
@@ -74,12 +80,18 @@ class OAuthController extends Controller
             $action = 'login';
         } else {
             // New user → register
-            $user = User::create([
-                'name' => $providerUser->name ?? $providerUser->nickname,
-                'email' => $providerUser->email,
-                'password' => Hash::make(Str::random(40)),
-                'email_verified_at' => now(),
-            ]);
+            $user = DB::transaction(function () use ($providerUser): User {
+                $user = User::create([
+                    'name' => $providerUser->name ?? $providerUser->nickname,
+                    'email' => $providerUser->email,
+                    'password' => Hash::make(Str::random(40)),
+                    'email_verified_at' => now(),
+                ]);
+
+                $this->roleAssignment->assignDefaultRole($user);
+
+                return $user;
+            });
 
             $action = 'register';
 

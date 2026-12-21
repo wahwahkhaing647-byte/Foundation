@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Contracts\RoleAssignmentInterface;
+use App\Models\ActivityLog;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Repositories\roleRepository;
+use App\Support\AdminDashboardAccess;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -23,12 +27,23 @@ class roles extends common
     // Role-specific logic, not CRUD
     public function assignRoleToUser($userId, $roleId)
     {
-        $user = User::find($userId);
-        $role = Role::find($roleId);
+        $user = User::findOrFail($userId);
+        $role = Role::query()
+            ->where('guard_name', 'web')
+            ->findOrFail($roleId);
 
-        if ($user && $role) {
-            $user->assignRole($role);
+        $actor = auth()->user();
+
+        if (! $actor instanceof User || ! AdminDashboardAccess::isSuperAdmin($actor)) {
+            throw new AuthorizationException('Only a Super Admin can assign or change roles.');
         }
+
+        app(RoleAssignmentInterface::class)->assignRole(
+            $user,
+            $role,
+            ActivityLog::ROLE_CHANGE_DIRECT_ASSIGNMENT,
+            $actor
+        );
 
         return $user;
     }
@@ -48,7 +63,7 @@ class roles extends common
                 ->orderBy('permissions.name')])
             ->withCount(['users', 'permissions']);
 
-        if (! empty($filters['search'])) {
+        if (filled($filters['search'] ?? null)) {
             $term = trim($filters['search']);
             $query->where(function ($query) use ($term): void {
                 $query->where('name', 'like', "%{$term}%")
@@ -78,7 +93,10 @@ class roles extends common
                 'guard_name' => 'web',
             ]);
 
-            $role->syncPermissions($this->resolveWebPermissions($data['permissions'] ?? []));
+            $role->syncPermissions($this->resolveWebPermissions(
+                $data['permissions'] ?? [],
+                $role->name
+            ));
 
             return $role;
         });
@@ -89,7 +107,10 @@ class roles extends common
         return DB::transaction(function () use ($role, $data) {
             $this->ensureWebGuard($role);
             $role->update(['name' => $data['name']]);
-            $role->syncPermissions($this->resolveWebPermissions($data['permissions'] ?? []));
+            $role->syncPermissions($this->resolveWebPermissions(
+                $data['permissions'] ?? [],
+                $role->name
+            ));
 
             return $role->refresh()->load('permissions');
         });
@@ -99,7 +120,7 @@ class roles extends common
      * @param  array<int, int|string|Permission>  $permissionIds
      * @return array<int, Permission>
      */
-    private function resolveWebPermissions(array $permissionIds): array
+    private function resolveWebPermissions(array $permissionIds, string $roleName): array
     {
         $ids = collect($permissionIds)->map(function ($permission): int {
             if ($permission instanceof Permission) {
@@ -139,6 +160,17 @@ class roles extends common
             ]);
         }
 
+        if ($permissions->contains(
+            fn (Permission $permission): bool => ! AdminDashboardAccess::canAssignRolePermission(
+                $roleName,
+                $permission->name
+            )
+        )) {
+            throw ValidationException::withMessages([
+                'permissions' => 'Manage disbursements can only be assigned to Super Admin and Fund Manager roles.',
+            ]);
+        }
+
         return $ids->map(fn (int $id): Permission => $permissions->get($id))->all();
     }
 
@@ -153,6 +185,29 @@ class roles extends common
 
     public function deleteRole(Role $role): void
     {
-        $role->delete();
+        DB::transaction(function () use ($role): void {
+            $lockedRole = Role::query()
+                ->lockForUpdate()
+                ->findOrFail($role->getKey());
+
+            $this->ensureWebGuard($lockedRole);
+
+            if ($lockedRole->name === config('foundation.roles.default', 'user')) {
+                throw ValidationException::withMessages([
+                    'role' => 'The configured default role cannot be deleted.',
+                ]);
+            }
+
+            if (
+                $lockedRole->users()->exists()
+                || $lockedRole->roleApplications()->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'role' => 'This role is assigned to accounts or referenced by role applications and cannot be deleted.',
+                ]);
+            }
+
+            $lockedRole->delete();
+        });
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Role;
+use App\Support\AdminDashboardAccess;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -18,7 +19,14 @@ class UserManagementRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->can('manage users') ?? false;
+        $actor = $this->user();
+
+        if (! $actor?->can('manage users')) {
+            return false;
+        }
+
+        return (! $this->exists('roles') && ! $this->exists('roles_present'))
+            || AdminDashboardAccess::isSuperAdmin($actor);
     }
 
     public function rules(): array
@@ -44,7 +52,7 @@ class UserManagementRequest extends FormRequest
                 'confirmed',
             ],
             'roles_present' => ['sometimes', 'boolean'],
-            'roles' => ['sometimes', 'array'],
+            'roles' => ['sometimes', 'array', 'min:1', 'max:1'],
             'roles.*' => [
                 'integer',
                 'distinct',
@@ -65,7 +73,11 @@ class UserManagementRequest extends FormRequest
                 return;
             }
 
-            $allowedPermissionIds = $this->user()->getAllPermissions()->modelKeys();
+            if (AdminDashboardAccess::isSuperAdmin($this->user())) {
+                return;
+            }
+
+            $allowedPermissionIds = AdminDashboardAccess::rolePermissions($this->user())->modelKeys();
             $hasUnmanageablePermissions = Role::query()
                 ->with('permissions')
                 ->whereIn('id', $roleIds)

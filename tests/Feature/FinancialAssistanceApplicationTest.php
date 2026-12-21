@@ -129,6 +129,36 @@ class FinancialAssistanceApplicationTest extends TestCase
             ->assertDontSee('MMK 1,250.00');
     }
 
+    public function test_assistance_submission_notifies_only_authorized_reviewers_without_applicant_details(): void
+    {
+        [$project] = $this->projectFixture();
+        $applicant = $this->userWithPermission('submit assistance applications');
+        $reviewer = $this->userWithPermission('review assistance applications');
+
+        $this->actingAs($applicant)
+            ->post(route('financial-assistance-applications.store', $project), [
+                ...$this->validApplication(),
+                'reason' => 'Sensitive applicant circumstances.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $notification = $reviewer->notifications()->firstOrFail();
+        $this->assertSame('assistance_application.submitted', $notification->data['event']);
+        $this->assertSame(
+            route('role.financial-assistance-applications.review', [
+                'roleSlug' => 'test-review-assistance-applications',
+                'status' => 'pending',
+            ]),
+            $notification->data['action_url']
+        );
+        $this->assertStringNotContainsString($applicant->email, json_encode($notification->data));
+        $this->assertStringNotContainsString(
+            'Sensitive applicant circumstances.',
+            json_encode($notification->data)
+        );
+    }
+
     public function test_applicants_can_only_view_their_own_application_and_authorized_reviewers_can_review_it(): void
     {
         [$project, $statuses] = $this->projectFixture();
@@ -177,8 +207,13 @@ class FinancialAssistanceApplicationTest extends TestCase
         $approvalNotification = $applicant->notifications()->firstOrFail();
         $this->assertSame('Financial assistance application approved', $approvalNotification->data['title']);
         $this->assertStringContainsString(
-            'Administrator response: Approved after reviewing the request.',
-            $approvalNotification->data['message']
+            'approved',
+            strtolower($approvalNotification->data['message'])
+        );
+        $this->assertSame('assistance_application.approved', $approvalNotification->data['event']);
+        $this->assertStringNotContainsString(
+            'Approved after reviewing the request.',
+            json_encode($approvalNotification->data)
         );
         $this->assertSame(
             route('financial-assistance-applications.show', ['id' => $application->id]),
@@ -188,7 +223,7 @@ class FinancialAssistanceApplicationTest extends TestCase
             ->get(route('notifications.index'))
             ->assertOk()
             ->assertSee('Financial assistance application approved')
-            ->assertSee('Approved after reviewing the request.');
+            ->assertDontSee('Approved after reviewing the request.');
 
         $secondApplicant = $this->userWithPermission('submit assistance applications');
         $secondApplication = FinancialAssistanceApplication::query()->create([
@@ -210,8 +245,13 @@ class FinancialAssistanceApplicationTest extends TestCase
         $rejectionNotification = $secondApplicant->notifications()->firstOrFail();
         $this->assertSame('Financial assistance application rejected', $rejectionNotification->data['title']);
         $this->assertStringContainsString(
-            'Administrator response: The submitted information is incomplete.',
-            $rejectionNotification->data['message']
+            'rejected',
+            strtolower($rejectionNotification->data['message'])
+        );
+        $this->assertSame('assistance_application.rejected', $rejectionNotification->data['event']);
+        $this->assertStringNotContainsString(
+            'The submitted information is incomplete.',
+            json_encode($rejectionNotification->data)
         );
 
         $this->actingAs($reviewer)
@@ -248,8 +288,14 @@ class FinancialAssistanceApplicationTest extends TestCase
     public function test_successful_assistance_reviews_and_disbursements_are_logged_without_sensitive_notes(): void
     {
         [$project, $statuses] = $this->projectFixture();
-        $reviewer = User::factory()->create();
+        $reviewer = $this->userWithPermission('review assistance applications');
+        $reviewer->roles()->firstOrFail()->givePermissionTo(Permission::query()->firstOrCreate([
+            'name' => 'manage disbursements',
+            'guard_name' => 'web',
+        ]));
         $this->actingAs($reviewer);
+        $this->assertTrue($reviewer->can('review assistance applications'));
+        $this->assertTrue($reviewer->can('manage disbursements'));
         $approvedApplicant = User::factory()->create();
 
         $approvedApplication = FinancialAssistanceApplication::query()->create([
@@ -271,6 +317,17 @@ class FinancialAssistanceApplicationTest extends TestCase
             'contact_phone' => '+1 555 0100',
         ]);
         $service->markPaid($approvedApplication, $reviewer);
+        $disbursementNotification = $approvedApplicant->notifications()
+            ->where('data->title', 'Financial assistance payment sent')
+            ->firstOrFail();
+        $this->assertSame(
+            'assistance_disbursement.recorded',
+            $disbursementNotification->data['event']
+        );
+        $this->assertStringNotContainsString(
+            '+1 555 0100',
+            json_encode($disbursementNotification->data)
+        );
         $this->assertSame(2, $approvedApplicant->notifications()->count());
         $this->assertSame(
             1,
@@ -335,7 +392,7 @@ class FinancialAssistanceApplicationTest extends TestCase
     public function test_assistance_operation_rolls_back_when_activity_logging_fails(): void
     {
         [$project, $statuses] = $this->projectFixture();
-        $reviewer = User::factory()->create();
+        $reviewer = $this->userWithPermission('review assistance applications');
         $application = FinancialAssistanceApplication::query()->create([
             'project_id' => $project->id,
             'user_id' => User::factory()->create()->id,
@@ -445,12 +502,7 @@ class FinancialAssistanceApplicationTest extends TestCase
 
         $this->actingAs($staff)
             ->get(route('role.my-donations', ['roleSlug' => 'fund-manager']))
-            ->assertOk()
-            ->assertSee('DON-STAFF-HISTORY')
-            ->assertDontSee('DON-OTHER-HISTORY')
-            ->assertSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
-            ->assertDontSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false)
-            ->assertSee('FOUNDATION');
+            ->assertForbidden();
 
         FinancialAssistanceApplication::query()->create([
             'project_id' => $project->id,
@@ -467,12 +519,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         ]);
 
         $this->get(route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']))
-            ->assertOk()
-            ->assertSee('MMK 1,250.00')
-            ->assertDontSee('MMK 2,250.00')
-            ->assertSee('href="'.route('role.my-donations', ['roleSlug' => 'fund-manager']).'"', false)
-            ->assertSee('href="'.route('role.my-assistance-applications', ['roleSlug' => 'fund-manager']).'"', false)
-            ->assertSee('FOUNDATION');
+            ->assertForbidden();
     }
 
     public function test_closed_project_cannot_accept_an_assistance_application(): void
@@ -583,8 +630,13 @@ class FinancialAssistanceApplicationTest extends TestCase
             'name' => $permissionName,
             'guard_name' => 'web',
         ]);
+        $role = Role::query()->firstOrCreate([
+            'name' => 'test-'.$permissionName,
+            'guard_name' => 'web',
+        ]);
+        $role->givePermissionTo($permission);
         $user = User::factory()->create();
-        $user->givePermissionTo($permission);
+        $user->assignRole($role);
 
         return $user;
     }

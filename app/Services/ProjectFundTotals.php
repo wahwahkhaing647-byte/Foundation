@@ -92,18 +92,35 @@ class ProjectFundTotals
             $approvedByProject = $this->applications
                 ->approvedAmountsByProjectIds($projectIdChunk)
                 ->keyBy('project_id');
+            $paidByProject = $this->applications
+                ->paidApprovedAmountsByProjectIds($projectIdChunk)
+                ->keyBy('project_id');
             $chunkProjectIds = $incomeByProject->keys()
                 ->merge($approvedByProject->keys())
+                ->merge($paidByProject->keys())
                 ->unique();
 
             foreach ($chunkProjectIds as $projectId) {
+                $income = $this->fromCents($this->toCents(
+                    $incomeByProject->get($projectId)?->income
+                ));
+                $approved = $this->fromCents($this->toCents(
+                    $approvedByProject->get($projectId)?->approved_amount
+                ));
+                $paid = $this->fromCents($this->toCents(
+                    $paidByProject->get($projectId)?->paid_amount
+                ));
+
                 $summaries->put((int) $projectId, [
-                    'income' => $this->fromCents($this->toCents(
-                        $incomeByProject->get($projectId)?->income
-                    )),
-                    'approved_assistance' => $this->fromCents($this->toCents(
-                        $approvedByProject->get($projectId)?->approved_amount
-                    )),
+                    'income' => $income,
+                    'approved_assistance' => $approved,
+                    'paid_assistance' => $paid,
+                    'reserved_assistance' => $this->fromCents(
+                        $this->toCents($approved) - $this->toCents($paid)
+                    ),
+                    'available_balance' => $this->fromCents(
+                        $this->toCents($income) - $this->toCents($approved)
+                    ),
                 ]);
             }
         }

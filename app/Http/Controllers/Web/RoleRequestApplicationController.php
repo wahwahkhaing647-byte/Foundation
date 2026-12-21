@@ -3,6 +3,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RoleRequestApplicationServiceRequest;
+use App\Models\Media;
 use App\Services\RoleRequestApplicationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,6 +74,35 @@ class RoleRequestApplicationController extends Controller
 
     public function downloadDocument(Request $request): StreamedResponse
     {
+        $media = $this->documentForRequest($request);
+
+        return Storage::disk('private')->download(
+            $media->url,
+            $media->original_filename ?? basename($media->url),
+            [
+                'Content-Type'           => $media->mime_type ?? 'application/octet-stream',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
+    }
+
+    public function viewDocument(Request $request): StreamedResponse
+    {
+        $media = $this->documentForRequest($request);
+
+        return Storage::disk('private')->response(
+            $media->url,
+            $media->original_filename,
+            [
+                'Content-Type' => $media->mime_type ?? 'application/octet-stream',
+                'Content-Disposition' => 'inline',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
+    }
+
+    private function documentForRequest(Request $request): Media
+    {
         $application = $this->roleRequestApplicationService->findById(
             (int) $request->route('roleRequestApplication')
         );
@@ -83,13 +113,6 @@ class RoleRequestApplicationController extends Controller
 
         abort_unless(Storage::disk('private')->exists($media->url), 404);
 
-        return Storage::disk('private')->download(
-            $media->url,
-            $media->original_filename ?? basename($media->url),
-            [
-                'Content-Type'           => $media->mime_type ?? 'application/octet-stream',
-                'X-Content-Type-Options' => 'nosniff',
-            ]
-        );
+        return $media;
     }
 }

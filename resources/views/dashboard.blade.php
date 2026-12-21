@@ -1,16 +1,188 @@
     @extends('layouts.app')
-@inject('currency', 'App\Services\CurrencyService')
 
 @section('title', \Illuminate\Support\Str::headline($activeRole->name ?? 'Admin') . ' Dashboard')
 @section('description', ($activeRole?->name ?? null) === 'fund-manager'
-    ? 'Financial overview and live project activity.'
+    ? 'Project oversight and operational activity.'
     : ((($activeRole?->name ?? null) === 'super-admin')
         ? 'System-wide administrative control, real-time metrics, user roles, and platform activity.'
         : 'System-wide overview and administrative control.'))
 
 @section('content')
 @if (($activeRole?->name ?? null) === 'fund-manager')
-    @include('dashboard-fund-manager')
+    @php
+        $roleSlug = request()->route('roleSlug');
+        $projectsUrl = route('role.projects.index', ['roleSlug' => $roleSlug]);
+        $quickActionUrl = auth()->user()->can('create', \App\Models\Project::class)
+            && \Illuminate\Support\Facades\Route::has('role.projects.create')
+                ? route('role.projects.create', ['roleSlug' => $roleSlug])
+                : $projectsUrl;
+        $activeRingPercent = (int) floor($fundManagerDashboard['active_percent']);
+    @endphp
+
+    <div class="-mx-4 -my-4 min-h-[calc(100vh-4.5rem)] space-y-4 bg-[#f4f7f5] p-4 sm:-mx-6 sm:-my-5 sm:p-5 lg:-mx-8 lg:px-8">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-lg font-semibold tracking-tight text-slate-900">Quick Overview</h2>
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($canViewFunds && \Illuminate\Support\Facades\Route::has('role.fund-overview'))
+                    <a href="{{ route('role.fund-overview', ['roleSlug' => $roleSlug]) }}"
+                        class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3.5 text-xs font-semibold text-emerald-900 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                        <x-icon name="wallet" class="h-4 w-4" />
+                        Fund Overview
+                    </a>
+                @endif
+                @if ($fundManagerDashboard['can_view_projects'])
+                    <a href="{{ $quickActionUrl }}"
+                        class="inline-flex min-h-9 items-center gap-2 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                        <x-icon name="plus" class="h-4 w-4" />
+                        Quick Action
+                    </a>
+                @endif
+                <button type="button"
+                    @click="window.print()"
+                    class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
+                    <x-icon name="download" class="h-4 w-4" />
+                    Export Summary
+                </button>
+            </div>
+        </div>
+
+        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Quick overview metrics">
+            @if ($fundManagerDashboard['can_view_projects'])
+                <article class="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm shadow-slate-900/[0.03]">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-medium text-slate-600">Total Projects</p>
+                            <p class="mt-1 text-2xl font-semibold leading-none tracking-tight text-slate-900 tabular-nums">
+                                {{ number_format($fundManagerDashboard['total_projects']) }}
+                            </p>
+                        </div>
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-100">
+                            <x-icon name="layout-dashboard" class="h-5 w-5" />
+                        </span>
+                    </div>
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span class="rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-800">
+                            {{ number_format($fundManagerDashboard['active_projects']) }} Active
+                        </span>
+                        <span class="rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-800">
+                            {{ number_format($fundManagerDashboard['pending_projects']) }} Pending
+                        </span>
+                        <span class="rounded-full bg-emerald-100/70 px-2 py-1 font-medium text-emerald-900">
+                            +{{ number_format($fundManagerDashboard['new_projects_this_month']) }} new this month
+                        </span>
+                    </div>
+                </article>
+            @endif
+
+            @if ($fundManagerDashboard['can_view_projects'])
+                <article class="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm shadow-slate-900/[0.03]">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-medium text-slate-600">Active Projects</p>
+                            <p class="mt-1 text-2xl font-semibold leading-none tracking-tight text-slate-900 tabular-nums">
+                                {{ number_format($fundManagerDashboard['active_projects']) }}
+                            </p>
+                            <p class="mt-2 text-[10px] text-slate-500">Current system total</p>
+                        </div>
+                        <div class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full"
+                            style="background: conic-gradient(#10b981 0% {{ $activeRingPercent }}%, #e2e8f0 {{ $activeRingPercent }}% 100%)"
+                            role="img"
+                            aria-label="{{ $activeRingPercent }} percent of projects are active">
+                            <div class="flex h-11 w-11 flex-col items-center justify-center rounded-full bg-white">
+                                <span class="text-xs font-bold leading-none text-emerald-800">{{ $activeRingPercent }}%</span>
+                                <span class="mt-0.5 text-[8px] text-slate-500">active</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            @endif
+
+        </section>
+
+        <div class="grid gap-3 xl:grid-cols-12">
+            @if ($fundManagerDashboard['can_view_projects'])
+                <section class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-900/[0.03] xl:col-span-3"
+                    aria-labelledby="project-status-heading">
+                    <h3 id="project-status-heading" class="text-sm font-semibold text-slate-900">Project Status &amp; Activity</h3>
+                    <div class="mt-3 flex flex-wrap items-center justify-center gap-4">
+                        <div class="relative flex h-32 w-32 shrink-0 items-center justify-center rounded-full"
+                            style="background: {{ $fundManagerDashboard['project_status_gradient'] }}"
+                            role="img"
+                            aria-label="{{ $fundManagerDashboard['total_projects'] }} projects by status">
+                            <div class="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-white">
+                                <span class="text-2xl font-semibold leading-none tabular-nums text-slate-900">
+                                    {{ number_format($fundManagerDashboard['total_projects']) }}
+                                </span>
+                                <span class="mt-1 text-[9px] font-medium uppercase tracking-wide text-slate-500">Projects</span>
+                            </div>
+                        </div>
+                        <dl class="min-w-32 flex-1 space-y-2">
+                            @forelse ($fundManagerDashboard['project_statuses'] as $status)
+                                <div class="flex items-center gap-2 text-[11px]">
+                                    <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background-color: {{ $status['color'] }}"></span>
+                                    <dt class="min-w-0 truncate text-slate-600">{{ $status['count'] }} {{ $status['label'] }}</dt>
+                                    <dd class="ml-auto font-semibold tabular-nums text-slate-800">{{ number_format($status['percent'], 1) }}%</dd>
+                                </div>
+                            @empty
+                                <div class="text-xs text-slate-500"><dt>No projects yet.</dt></div>
+                            @endforelse
+                        </dl>
+                    </div>
+                </section>
+            @endif
+
+            @if ($fundManagerDashboard['quick_stats'] !== [])
+                <section class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-900/[0.03] xl:col-span-7"
+                    aria-labelledby="quick-stats-heading">
+                    <h3 id="quick-stats-heading" class="text-sm font-semibold text-slate-900">System Activity &amp; Quick Stats</h3>
+                    <div class="mt-3 space-y-3">
+                        @foreach ($fundManagerDashboard['quick_stats'] as $metric)
+                            <div>
+                                <div class="mb-1 flex items-center justify-between gap-3 text-[11px]">
+                                    <span class="truncate text-slate-700">{{ $metric['label'] }}</span>
+                                    <span class="font-semibold tabular-nums text-slate-900">{{ $metric['percent'] }}%</span>
+                                </div>
+                                <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                                    <span class="block h-full rounded-full {{ $metric['color'] }}"
+                                        style="width: {{ $metric['percent'] }}%"></span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+        </div>
+
+        @if ($fundManagerDashboard['can_view_projects'])
+            <section class="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.03]"
+                aria-labelledby="live-initiatives-heading">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5">
+                    <h3 id="live-initiatives-heading" class="text-sm font-semibold text-slate-900">Project Activity &amp; Operations</h3>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($fundManagerDashboard['can_view_categories'] && \Illuminate\Support\Facades\Route::has('role.categories.index'))
+                            <a href="{{ route('role.categories.index', ['roleSlug' => $roleSlug]) }}"
+                                class="inline-flex min-h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50">
+                                Manage Categories
+                            </a>
+                        @endif
+                        <a href="{{ $projectsUrl }}"
+                            class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50">
+                            All Projects
+                            <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                        </a>
+                    </div>
+                </div>
+
+                <x-fund-project-overview
+                    :projects="$fundManagerDashboard['project_initiatives']"
+                    :show-funds="false"
+                    :show-activity="true"
+                    :can-view-donations="$fundManagerDashboard['can_view_donations']"
+                    :can-view-assistance="$fundManagerDashboard['can_view_assistance']"
+                />
+            </section>
+        @endif
+    </div>
 @elseif (($activeRole?->name ?? null) === 'super-admin')
 @php
     $cardsByLabel = collect($summaryCards)->keyBy('label');
@@ -55,51 +227,15 @@
             'tone' => 'violet',
         ],
     ];
-    $roleColors = ['#16966b', '#3999a3', '#7666d7', '#efa92f'];
-    $roleAssignments = (int) collect($roleOverview)->sum('users_count');
-    $roleCursor = 0.0;
-    $roleDistribution = collect($roleOverview)
-        ->filter(fn ($role) => (int) $role->users_count > 0)
-        ->values()
-        ->map(function ($role, $index) use (&$roleCursor, $roleAssignments, $roleColors) {
-            $start = $roleCursor;
-            $percent = $roleAssignments > 0 ? ((int) $role->users_count / $roleAssignments) * 100 : 0;
-            $roleCursor += $percent;
-
-            return [
-                'name' => \Illuminate\Support\Str::headline($role->name),
-                'count' => (int) $role->users_count,
-                'percent' => $percent,
-                'start' => $start,
-                'end' => $roleCursor,
-                'color' => $roleColors[$index % count($roleColors)],
-            ];
-        });
-    $roleGradient = $roleDistribution->isNotEmpty()
-        ? $roleDistribution->flatMap(fn ($role) => [
-            $role['color'].' '.$role['start'].'%',
-            $role['color'].' '.$role['end'].'%',
-        ])->implode(', ')
-        : '#e2e8f0 0% 100%';
-    $trendMonths = collect($superAdminFinancialTrend)->values();
-    $flowMaximum = max(1, (float) ($trendMonths
-        ->flatMap(fn ($month) => [$month['income'], $month['outflow']])
-        ->max() ?? 0));
-    $projectMaximum = max(1, (int) ($trendMonths->max('project_count') ?? 0));
-    $trendPoints = $trendMonths->map(fn ($month, $index) => [
-        'x' => 90 + ($index * 165),
-        'y' => 210 - (((int) $month['project_count'] / $projectMaximum) * 170),
-    ])->all();
-    $projectLinePoints = implode(' ', array_map(
-        fn ($point) => $point['x'].','.$point['y'],
-        $trendPoints
-    ));
-    $compactFlow = fn (float $value) => $value >= 1000000
-        ? number_format($value / 1000000, 1).'m'
-        : ($value >= 1000 ? number_format($value / 1000, 0).'k' : number_format($value, 0));
-    $income = (float) data_get($financialSummary, 'income', 0);
-    $paidAssistance = (float) data_get($financialSummary, 'paid_assistance', 0);
-    $spentPercentage = $income > 0 ? min(100, ($paidAssistance / $income) * 100) : 0;
+    if ($canViewContactMessages) {
+        $metricCards[] = [
+            'label' => 'Messages Awaiting Review',
+            'value' => $contactMessagesAwaitingReview ?? 0,
+            'detail' => 'New or in-progress contact messages',
+            'icon' => 'mail',
+            'tone' => 'blue',
+        ];
+    }
     $overviewItems = array_merge($systemOverview, [
         ['label' => 'Application status', 'value' => 'Online', 'status' => true],
     ]);
@@ -112,14 +248,14 @@
                 Live workspace
             </div>
             <h2 id="super-admin-heading" class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Super Admin Control Center</h2>
-            <p class="mt-1 text-sm text-slate-500">A real-time overview of platform activity, finances, and access.</p>
+            <p class="mt-1 text-sm text-slate-500">System administration, users, staff roles, projects, and review queues.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            @if ($canManageUsers && \Illuminate\Support\Facades\Route::has('role.users.create'))
-                <a href="{{ route('role.users.create', ['roleSlug' => request()->route('roleSlug')]) }}"
-                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
-                    <x-icon name="plus" class="h-4 w-4" />
-                    Add New User
+            @if ($canViewFunds && \Illuminate\Support\Facades\Route::has('role.fund-overview'))
+                <a href="{{ route('role.fund-overview', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    class="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-emerald-900 shadow-sm transition hover:bg-emerald-50/50">
+                    <x-icon name="wallet" class="h-4 w-4" />
+                    Fund Overview
                 </a>
             @endif
             @if (auth()->user()->can('view activity logs') && \Illuminate\Support\Facades\Route::has('role.activity-logs.index'))
@@ -127,6 +263,20 @@
                     class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50/50">
                     <x-icon name="activity" class="h-4 w-4 text-slate-500" />
                     System Logs
+                </a>
+            @endif
+            @if ($canViewContactMessages && \Illuminate\Support\Facades\Route::has('role.contact-messages.index'))
+                <a href="{{ route('role.contact-messages.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50/50">
+                    <x-icon name="mail" class="h-4 w-4 text-slate-500" />
+                    Contact Messages
+                </a>
+            @endif
+            @if ($canManageUsers && \Illuminate\Support\Facades\Route::has('role.users.create'))
+                <a href="{{ route('role.users.create', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800">
+                    <x-icon name="user-plus" class="h-4 w-4" />
+                    Add New User
                 </a>
             @endif
             <button type="button" onclick="window.print()"
@@ -137,7 +287,7 @@
         </div>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key platform metrics">
+    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Key platform metrics">
         @foreach ($metricCards as $card)
             <article class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
                 <div @class([
@@ -167,135 +317,46 @@
         @endforeach
     </section>
 
-    <section class="grid min-w-0 gap-4 xl:grid-cols-12" aria-label="Financial and role overview">
-        <article class="surface-card min-w-0 p-5 sm:p-6 xl:col-span-3">
-            <div class="mb-4 flex items-start justify-between gap-3">
-                <div>
-                    <h3 class="text-sm font-semibold text-slate-900">Financial Overview</h3>
-                    <p class="mt-1 text-xs text-slate-500">Verified funds across all projects</p>
-                </div>
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
-                    <x-icon name="wallet" class="h-4 w-4" />
-                </span>
-            </div>
-            @if ($financialSummary)
-                <dl class="space-y-3">
-                    @foreach ([
-                        ['label' => 'Total Income', 'value' => $financialSummary['income'], 'tone' => 'text-emerald-700'],
-                        ['label' => 'Assistance Paid', 'value' => $financialSummary['paid_assistance'], 'tone' => 'text-slate-900'],
-                        ['label' => 'Fund Balance', 'value' => $financialSummary['fund_balance'], 'tone' => 'text-slate-900'],
-                        ['label' => 'Reserved Amount', 'value' => $financialSummary['awaiting_payment'], 'tone' => 'text-amber-700'],
-                        ['label' => 'Available for Approvals', 'value' => $financialSummary['available_balance'], 'tone' => 'text-emerald-700'],
-                    ] as $fundMetric)
-                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2.5 last:border-0 last:pb-0">
-                            <dt class="text-xs text-slate-500">{{ $fundMetric['label'] }}</dt>
-                            <dd @class(['whitespace-nowrap text-sm font-semibold tabular-nums', $fundMetric['tone']])>{{ $currency->format($fundMetric['value']) }}</dd>
-                        </div>
-                    @endforeach
-                </dl>
-                <div class="mt-5 border-t border-slate-100 pt-4">
-                    <div class="mb-2 flex items-center justify-between gap-3 text-[11px]">
-                        <span class="font-medium text-slate-600">Disbursed from income</span>
-                        <span class="font-semibold tabular-nums text-slate-700">{{ number_format($spentPercentage, 1) }}%</span>
-                    </div>
-                    <div class="h-2 overflow-hidden rounded-full bg-slate-100">
-                        <div class="h-full rounded-full bg-emerald-600 transition-all" style="width: {{ $spentPercentage }}%"></div>
-                    </div>
-                </div>
-            @else
-                <p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Financial totals are unavailable for this account.</p>
-            @endif
-        </article>
-
-        <article class="surface-card min-w-0 p-5 sm:p-6 xl:col-span-6">
+    @php
+        $staffRoleMaximum = max(1, (int) collect($roleOverview)->max('users_count'));
+    @endphp
+    <section class="grid min-w-0 gap-4 xl:grid-cols-12" aria-label="Administrative overview">
+        <article class="surface-card min-w-0 p-5 sm:p-6 xl:col-span-12">
             <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 class="text-sm font-semibold text-slate-900">Monthly Inflow vs Outflow Trend</h3>
-                    <p class="mt-1 text-xs text-slate-500">Verified donations, assistance disbursed, and cumulative projects</p>
+                    <h3 class="text-sm font-semibold text-slate-900">Staff Accounts by Role</h3>
+                    <p class="mt-1 text-xs text-slate-500">Accounts assigned to administrative and finance roles.</p>
                 </div>
-                <span class="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">Last 4 months · MMK</span>
+                @if ($canManageRoles && \Illuminate\Support\Facades\Route::has('role.roles.index'))
+                    <a href="{{ route('role.roles.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                        class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950">
+                        Manage roles
+                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                    </a>
+                @endif
             </div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2 text-[11px] text-slate-600" aria-label="Chart legend">
-                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-600"></span>Inflow</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-amber-400"></span>Outflow</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-3 bg-indigo-500"></span>Projects</span>
-            </div>
-            <div class="w-full overflow-hidden">
-                <svg class="h-56 w-full" viewBox="0 0 640 260" role="img" aria-labelledby="financial-trend-title financial-trend-description">
-                    <title id="financial-trend-title">Monthly income, assistance outflow, and project trend</title>
-                    <desc id="financial-trend-description">Four monthly bars compare received donations and disbursed assistance. The line shows cumulative projects.</desc>
-                    @foreach (range(0, 4) as $tick)
-                        @php
-                            $gridY = 210 - ($tick * 42.5);
-                            $axisValue = $flowMaximum * ($tick / 4);
-                        @endphp
-                        <line x1="58" y1="{{ $gridY }}" x2="592" y2="{{ $gridY }}" stroke="#e8edf0" stroke-width="1" />
-                        <text x="52" y="{{ $gridY + 3 }}" text-anchor="end" fill="#94a3b8" font-size="9">{{ $compactFlow($axisValue) }}</text>
-                    @endforeach
-                    <text x="8" y="18" fill="#94a3b8" font-size="9">MMK</text>
-                    <text x="608" y="42" fill="#94a3b8" font-size="9">{{ $projectMaximum }}</text>
-                    <text x="608" y="213" fill="#94a3b8" font-size="9">0</text>
-                    @foreach ($trendMonths as $index => $month)
-                        @php
-                            $plotX = 90 + ($index * 165);
-                            $incomeHeight = ((float) $month['income'] / $flowMaximum) * 180;
-                            $outflowHeight = ((float) $month['outflow'] / $flowMaximum) * 180;
-                        @endphp
-                        <rect x="{{ $plotX - 25 }}" y="{{ 210 - $incomeHeight }}" width="22" height="{{ $incomeHeight }}" rx="3" fill="#16845f">
-                            <title>{{ $month['label'] }} inflow: {{ $currency->format($month['income']) }}</title>
-                        </rect>
-                        <rect x="{{ $plotX + 3 }}" y="{{ 210 - $outflowHeight }}" width="22" height="{{ $outflowHeight }}" rx="3" fill="#f3bd4d">
-                            <title>{{ $month['label'] }} outflow: {{ $currency->format($month['outflow']) }}</title>
-                        </rect>
-                        <text x="{{ $plotX }}" y="238" text-anchor="middle" fill="#64748b" font-size="10">{{ $month['label'] }}</text>
-                    @endforeach
-                    @if (count($trendPoints) > 1)
-                        <polyline points="{{ $projectLinePoints }}" fill="none" stroke="#6366c9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                    @endif
-                    @foreach ($trendPoints as $index => $point)
-                        <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="4" fill="white" stroke="#6366c9" stroke-width="2">
-                            <title>{{ $trendMonths[$index]['label'] }} projects: {{ $trendMonths[$index]['project_count'] }}</title>
-                        </circle>
-                    @endforeach
-                </svg>
+            <div class="space-y-4">
+                @forelse ($roleOverview as $role)
+                    @php
+                        $roleWidth = min(100, (int) round($role->users_count / $staffRoleMaximum * 100));
+                    @endphp
+                    <div>
+                        <div class="mb-1.5 flex items-center justify-between gap-3 text-xs">
+                            <span class="truncate font-medium text-slate-700">{{ \Illuminate\Support\Str::headline($role->name) }}</span>
+                            <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ number_format($role->users_count) }}</span>
+                        </div>
+                        <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                            <span class="block h-full rounded-full bg-emerald-600" style="width: {{ $roleWidth }}%"></span>
+                        </div>
+                    </div>
+                @empty
+                    <p class="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+                        No administrative roles are configured.
+                    </p>
+                @endforelse
             </div>
         </article>
 
-        <article class="surface-card min-w-0 p-5 sm:p-6 xl:col-span-3">
-            <div class="mb-4">
-                <h3 class="text-sm font-semibold text-slate-900">Role Distribution</h3>
-                <p class="mt-1 text-xs text-slate-500">Users assigned to the top four roles</p>
-            </div>
-            <div class="flex items-center justify-center py-2">
-                <div class="relative h-36 w-36 rounded-full"
-                    role="img"
-                    aria-label="{{ number_format($roleAssignments) }} role assignments across {{ $roleDistribution->count() }} roles"
-                    style="background: conic-gradient({{ $roleGradient }})">
-                    <div class="absolute inset-3 flex flex-col items-center justify-center rounded-full bg-white text-center">
-                        <span class="text-2xl font-bold tabular-nums text-slate-900">{{ number_format($roleAssignments) }}</span>
-                        <span class="mt-0.5 text-[10px] text-slate-500">assignments</span>
-                    </div>
-                </div>
-            </div>
-            <ul class="mt-3 space-y-2.5">
-                @forelse ($roleDistribution as $role)
-                    <li class="flex items-center gap-2.5 text-xs">
-                        <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background-color: {{ $role['color'] }}"></span>
-                        <span class="min-w-0 flex-1 truncate text-slate-600">{{ $role['name'] }}</span>
-                        <span class="font-semibold tabular-nums text-slate-800">{{ number_format($role['percent'], 1) }}%</span>
-                    </li>
-                @empty
-                    <li class="py-2 text-center text-xs text-slate-500">No role assignments to display.</li>
-                @endforelse
-            </ul>
-            @if ($canManageRoles && \Illuminate\Support\Facades\Route::has('role.roles.index'))
-                <a href="{{ route('role.roles.index', ['roleSlug' => request()->route('roleSlug')]) }}"
-                    class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950">
-                    Manage roles
-                    <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                </a>
-            @endif
-        </article>
     </section>
 
     <section class="grid min-w-0 gap-4 xl:grid-cols-12" aria-label="Platform activity">
@@ -408,6 +469,46 @@
         </article>
     </section>
 
+    @if ($canViewActivityLogs)
+        <section class="surface-card overflow-hidden" aria-labelledby="recent-admin-activity-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 id="recent-admin-activity-heading" class="text-sm font-semibold text-slate-900">Recent Administrative Activity</h2>
+                    <p class="mt-1 text-xs text-slate-500">Latest recorded changes across administrative modules.</p>
+                </div>
+                @if (\Illuminate\Support\Facades\Route::has('role.activity-logs.index'))
+                    <a href="{{ route('role.activity-logs.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                        class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950">
+                        View activity log
+                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                    </a>
+                @endif
+            </div>
+            <ul class="divide-y divide-slate-100 px-5 sm:px-6">
+                @forelse ($recentAdministrativeActivities as $activity)
+                    <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3.5">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800">
+                                <x-icon name="activity" class="h-4 w-4" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-slate-800">{{ $activity->action }}</p>
+                                <p class="truncate text-xs text-slate-500">
+                                    {{ $activity->module }} · {{ $activity->actor?->name ?? 'System' }}
+                                </p>
+                            </div>
+                        </div>
+                        <time class="shrink-0 text-xs text-slate-500" datetime="{{ $activity->created_at?->toIso8601String() }}">
+                            {{ $activity->created_at?->diffForHumans() }}
+                        </time>
+                    </li>
+                @empty
+                    <li class="py-8 text-center text-sm text-slate-500">No administrative activity has been recorded yet.</li>
+                @endforelse
+            </ul>
+        </section>
+    @endif
+
     @if (auth()->user()->can('viewAny', \App\Models\Category::class)
         || auth()->user()->can('viewAny', \App\Models\Project::class)
         || auth()->user()->can('create', \App\Models\Project::class))
@@ -501,46 +602,6 @@
             </article>
         @endforeach
     </section>
-
-    @if ($financialSummary)
-        <section class="order-5 surface-card p-5 sm:p-6" aria-labelledby="fund-summary-heading">
-            <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h2 id="fund-summary-heading" class="text-sm font-semibold text-slate-900">Fund overview</h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Verified donation income and assistance payouts across all projects. Expenses are not included.
-                    </p>
-                </div>
-                @if (\Illuminate\Support\Facades\Route::has('role.donations.index'))
-                    <a href="{{ route('role.donations.index', ['roleSlug' => request()->route('roleSlug')]) }}"
-                        class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950">
-                        Review donations
-                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                    </a>
-                @endif
-            </div>
-            <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                @foreach ([
-                    ['label' => 'Total Income', 'value' => $financialSummary['income'], 'tone' => 'emerald'],
-                    ['label' => 'Assistance Paid', 'value' => $financialSummary['paid_assistance'], 'tone' => 'amber'],
-                    ['label' => 'Fund Balance', 'value' => $financialSummary['fund_balance'], 'tone' => 'blue'],
-                    ['label' => 'Reserved Amount', 'value' => $financialSummary['approved_assistance'], 'tone' => 'amber'],
-                    ['label' => 'Available for Approvals', 'value' => $financialSummary['available_balance'], 'tone' => 'violet'],
-                ] as $fundCard)
-                    <div @class([
-                        'rounded-xl p-4',
-                        'bg-emerald-50' => $fundCard['tone'] === 'emerald',
-                        'bg-amber-50' => $fundCard['tone'] === 'amber',
-                        'bg-sky-50' => $fundCard['tone'] === 'blue',
-                        'bg-violet-50' => $fundCard['tone'] === 'violet',
-                    ])>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-600">{{ $fundCard['label'] }}</dt>
-                        <dd class="mt-2 text-xl font-bold tabular-nums text-slate-950">{{ $currency->format($fundCard['value']) }}</dd>
-                    </div>
-                @endforeach
-            </dl>
-        </section>
-    @endif
 
     <section class="order-6 grid gap-4 xl:grid-cols-5" aria-label="Dashboard charts">
         <article class="surface-card p-5 sm:p-6 xl:col-span-3">

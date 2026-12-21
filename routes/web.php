@@ -23,10 +23,10 @@ use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
-use App\Models\FinancialAssistanceApplication;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rule;
 
 Route::get('/', PublicHomeController::class)->name('home');
 Route::view('/about', 'pages.about')->name('public.about');
@@ -49,6 +49,8 @@ Route::get('/projects/{id}', [ProjectController::class, 'show'])
 Route::middleware('auth')->group(function () {
     Route::get('/notifications', [InAppNotificationController::class, 'index'])
         ->name('notifications.index');
+    Route::patch('/notifications/read-all', [InAppNotificationController::class, 'markAllAsRead'])
+        ->name('notifications.read-all');
     Route::patch('/notifications/{notification}/read', [InAppNotificationController::class, 'markAsRead'])
         ->whereUuid('notification')
         ->name('notifications.read');
@@ -99,22 +101,37 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('document')
         ->name('role-applications.documents.download');
 
+    Route::get(
+        '/role-applications/{roleRequestApplication}/documents/{document}/view',
+        [RoleRequestApplicationController::class, 'viewDocument']
+    )
+        ->whereNumber('roleRequestApplication')
+        ->whereNumber('document')
+        ->name('role-applications.documents.view');
+
     Route::prefix('financial-assistance-applications')
         ->name('financial-assistance-applications.')
         ->controller(FinancialAssistanceApplicationController::class)
         ->group(function () {
+            Route::get('/disbursements', [AssistancePayoutController::class, 'disbursementIndex'])
+                ->middleware('can:manage disbursements')
+                ->name('disbursements.index');
+            Route::get('/disbursements/{id}', [AssistancePayoutController::class, 'show'])
+                ->whereNumber('id')
+                ->middleware('can:manage disbursements')
+                ->name('disbursements.show');
             Route::get('/', 'index')
                 ->defaults('blade_view', 'user.financial-assistance-applications.index')
                 ->name('index');
             Route::get('/review', 'index')
-                ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                ->middleware('can:review assistance applications')
                 ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                 ->name('review');
             Route::get('/review/export', 'exportReview')
-                ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                ->middleware('can:review assistance applications')
                 ->name('review.export');
             Route::get('/review/{id}', 'show')
-                ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                ->middleware('can:review assistance applications')
                 ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                 ->name('review.show');
             Route::get('/{id}/edit', 'editPage')
@@ -128,10 +145,12 @@ Route::middleware('auth')->group(function () {
                 ->name('confirm-receipt');
             Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                 ->name('documents.download');
-            Route::patch('/{application}/approve', 'approve')->name('approve');
-            Route::patch('/{application}/reject', 'reject')->name('reject');
+            Route::patch('/{application}/approve', 'approve')
+                ->middleware('can:review assistance applications')->name('approve');
+            Route::patch('/{application}/reject', 'reject')
+                ->middleware('can:review assistance applications')->name('reject');
             Route::patch('/{application}/mark-paid', [AssistancePayoutController::class, 'markPaid'])
-                ->middleware('can:review,application')
+                ->middleware('can:manage disbursements')
                 ->name('mark-paid');
             Route::get('/{id}', 'show')
                 ->defaults('blade_view', 'user.financial-assistance-applications.show')
@@ -149,7 +168,11 @@ Route::get('/dashboard', DashboardController::class)
 
 Route::post('/active-role', function (Request $request) {
     $validated = $request->validate([
-        'role_id' => ['required', 'integer'],
+        'role_id' => [
+            'required',
+            'integer',
+            Rule::exists('roles', 'id')->where('guard_name', 'web'),
+        ],
     ]);
 
     $role = AdminDashboardAccess::assignedRoles($request->user())
@@ -173,6 +196,18 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
         Route::get('/dashboard', DashboardController::class)
             ->middleware('verified')
             ->name('dashboard');
+
+        Route::get('/fund-overview', [DashboardController::class, 'fundOverview'])
+            ->middleware('can:view funds')
+            ->name('fund-overview');
+
+        Route::get('/notifications', [InAppNotificationController::class, 'index'])
+            ->name('notifications.index');
+        Route::patch('/notifications/read-all', [InAppNotificationController::class, 'markAllAsRead'])
+            ->name('notifications.read-all');
+        Route::patch('/notifications/{notification}/read', [InAppNotificationController::class, 'markAsRead'])
+            ->whereUuid('notification')
+            ->name('notifications.read');
 
         Route::get('/my-donations', [DonationController::class, 'userDonationHistory'])
             ->middleware('can:viewAny,App\Models\Donation')
@@ -323,6 +358,11 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('donations.')
             ->controller(DonationController::class)
             ->group(function () {
+                Route::get('/payments/verification', 'paymentVerificationIndex')
+                    ->middleware(['can:view payments', 'can:verify payments'])
+                    ->name('payments.verification');
+                Route::get('/payments/{payment}', 'paymentReview')->whereNumber('payment')
+                    ->middleware(['can:view payments', 'can:verify payments'])->name('payments.review');
                 Route::get('/', 'index')->middleware('can:view payments')
                     ->defaults('blade_view', 'admin.donations.index')->name('index');
                 Route::get('/export', 'export')->middleware('can:view payments')->name('export');
@@ -401,23 +441,32 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('financial-assistance-applications.')
             ->controller(FinancialAssistanceApplicationController::class)
             ->group(function () {
+                Route::get('/disbursements', [AssistancePayoutController::class, 'disbursementIndex'])
+                    ->middleware('can:manage disbursements')
+                    ->name('disbursements.index');
+                Route::get('/disbursements/{id}', [AssistancePayoutController::class, 'show'])
+                    ->whereNumber('id')
+                    ->middleware('can:manage disbursements')
+                    ->name('disbursements.show');
                 Route::get('/review', 'index')
-                    ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                    ->middleware('can:review assistance applications')
                     ->defaults('blade_view', 'admin.financial-assistance-applications.review')
                     ->name('review');
                 Route::get('/review/export', 'exportReview')
-                    ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                    ->middleware('can:review assistance applications')
                     ->name('review.export');
                 Route::get('/review/{id}', 'show')
-                    ->middleware('can:reviewAny,'.FinancialAssistanceApplication::class)
+                    ->middleware('can:review assistance applications')
                     ->defaults('blade_view', 'admin.financial-assistance-applications.show')
                     ->name('review.show');
                 Route::get('/{application}/documents/{document}/download', 'downloadDocument')
                     ->name('documents.download');
-                Route::patch('/{application}/approve', 'approveForRole')->name('approve');
-                Route::patch('/{application}/reject', 'reject')->name('reject');
+                Route::patch('/{application}/approve', 'approveForRole')
+                    ->middleware('can:review assistance applications')->name('approve');
+                Route::patch('/{application}/reject', 'reject')
+                    ->middleware('can:review assistance applications')->name('reject');
                 Route::patch('/{application}/mark-paid', [AssistancePayoutController::class, 'markPaidForRole'])
-                    ->middleware('can:review,application')
+                    ->middleware('can:manage disbursements')
                     ->name('mark-paid');
                 Route::get('/{id}', 'show')
                     ->defaults('blade_view', 'admin.financial-assistance-applications.show')

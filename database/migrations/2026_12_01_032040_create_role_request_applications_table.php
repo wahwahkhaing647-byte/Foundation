@@ -16,7 +16,7 @@ return new class extends Migration
                 ->constrained('users')
                 ->cascadeOnDelete();
 
-            // Requested role: assistance-admin or fund-manager
+            // Requested web role
             $table->foreignId('requested_role_id')
                 ->constrained('roles')
                 ->restrictOnDelete();

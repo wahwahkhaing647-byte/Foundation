@@ -8,6 +8,7 @@ use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Permission;
 use App\Models\Project;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,10 +20,15 @@ class FinancialAssistanceReviewDesignTest extends TestCase
     public function test_review_page_shows_summary_server_filters_and_filtered_csv_export(): void
     {
         $reviewer = User::factory()->create();
-        $reviewer->givePermissionTo(Permission::query()->create([
+        $reviewerRole = Role::query()->create([
+            'name' => 'assistance-reviewer',
+            'guard_name' => 'web',
+        ]);
+        $reviewerRole->givePermissionTo(Permission::query()->create([
             'name' => 'review assistance applications',
             'guard_name' => 'web',
         ]));
+        $reviewer->assignRole($reviewerRole);
         $category = Category::factory()->create(['name' => 'Education Assistance']);
         $project = Project::factory()->for($category)->create([
             'name' => 'Rural School Supplies Program',

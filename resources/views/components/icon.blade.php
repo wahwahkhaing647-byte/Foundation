@@ -92,6 +92,9 @@
         @case('check')
             <path d="m5 12 4 4L19 6"/>
             @break
+        @case('eye')
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+            @break
         @case('graduation-cap')
             <path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 11.5v5c2.7 2 7.3 2 10 0v-5"/><path d="M21 9v6"/>
             @break

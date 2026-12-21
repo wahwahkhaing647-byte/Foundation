@@ -56,10 +56,15 @@ class FinancialReportTest extends TestCase
             ->assertViewHas('financialDetails', static fn (array $details): bool =>
                 (float) $details['monthly_trend']->last()['income'] === 1000.0
                 && (float) $details['monthly_trend']->last()['outflow'] === 250.0
-                && (float) $details['monthly_trend']->last()['balance'] === 750.0
+                && (float) $details['period_summary']['income'] === 1000.0
+                && (float) $details['period_summary']['outflow'] === 250.0
+                && (float) $details['period_summary']['net_activity'] === 750.0
                 && $details['outflow_by_category']->first()['name'] === 'Education'
                 && $details['recent_transactions']->count() === 2
             )
+            ->assertSee('Current Fund Snapshot')
+            ->assertSee('Selected-Period Activity')
+            ->assertSee('Selected-period net activity')
             ->assertSeeInOrder([
                 'Total Income',
                 'Total Outflow',
@@ -68,7 +73,7 @@ class FinancialReportTest extends TestCase
                 'Reserved Amount',
                 'Available for Approvals',
             ])
-            ->assertSee('Monthly Cash Flow &amp; Funds Trend', false)
+            ->assertSee('Monthly Cash Flow in Selected Period')
             ->assertSee('Outflow Breakdown by Project Category')
             ->assertSee('Recent Financial Transactions &amp; Disbursals', false)
             ->assertSee('Date Range:')
@@ -104,12 +109,122 @@ class FinancialReportTest extends TestCase
                 && (float) $data['summary']['approved_assistance'] === 600.0
                 && (float) $data['summary']['fund_balance'] === 750.0
                 && (float) $data['summary']['available_balance'] === 400.0
+                && (float) $data['financialDetails']['period_summary']['net_activity'] === 750.0
             ))
             ->andReturn(response('%PDF-test'));
         $this->app->instance(ReportExportService::class, $exporter);
 
         $this->actingAs($admin)
             ->get(route('role.reports.financial.pdf', ['roleSlug' => 'report-admin']))
+            ->assertOk();
+    }
+
+    public function test_financial_report_filters_activity_by_verification_and_disbursement_dates_only(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-19 12:00:00'));
+        $this->addCurrency();
+        $admin = $this->reportUser();
+        $statuses = $this->financialStatuses();
+        $project = $this->project($statuses);
+        $donor = User::factory()->create();
+
+        $inPeriodDonation = Donation::query()->create([
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '100.00',
+            'status_id' => $statuses['received']->getKey(),
+            'donated_at' => '2026-12-01 09:00:00',
+        ]);
+        foreach (['2026-12-06 09:00:00', '2026-12-07 09:00:00'] as $verifiedAt) {
+            DonationPayment::query()->create([
+                'donation_id' => $inPeriodDonation->getKey(),
+                'amount' => '100.00',
+                'method' => 'kpay',
+                'status_id' => $statuses['received']->getKey(),
+                'verified_at' => $verifiedAt,
+            ]);
+        }
+
+        $outOfPeriodDonation = Donation::query()->create([
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '200.00',
+            'status_id' => $statuses['received']->getKey(),
+            'donated_at' => '2026-12-06 09:00:00',
+        ]);
+        DonationPayment::query()->create([
+            'donation_id' => $outOfPeriodDonation->getKey(),
+            'amount' => '200.00',
+            'method' => 'wavepay',
+            'status_id' => $statuses['received']->getKey(),
+            'verified_at' => '2026-12-12 09:00:00',
+        ]);
+
+        $this->application($project, $statuses['approved'], '50.00', '2026-12-09 09:00:00');
+        $this->application($project, $statuses['approved'], '75.00', '2026-12-12 09:00:00');
+        $this->application($project, $statuses['approved'], '50.00');
+
+        $filters = [
+            'roleSlug' => 'report-admin',
+            'from_date' => '2026-12-05',
+            'to_date' => '2026-12-10',
+        ];
+
+        $this->actingAs($admin)
+            ->get(route('role.reports.financial', $filters))
+            ->assertOk()
+            ->assertViewHas('summary', static fn (array $summary): bool =>
+                (float) $summary['income'] === 300.0
+                && (float) $summary['paid_assistance'] === 125.0
+                && (float) $summary['approved_assistance'] === 175.0
+                && (float) $summary['fund_balance'] === 175.0
+                && (float) $summary['awaiting_payment'] === 50.0
+                && (float) $summary['available_balance'] === 125.0
+            )
+            ->assertViewHas('financialDetails', function (array $details): bool {
+                $this->assertEquals(100.0, $details['period_summary']['income']);
+                $this->assertEquals(50.0, $details['period_summary']['outflow']);
+                $this->assertEquals(50.0, $details['period_summary']['net_activity']);
+                $this->assertSame(1, $details['monthly_trend']->count());
+                $this->assertEquals(100.0, $details['monthly_trend']->first()['income']);
+                $this->assertEquals(50.0, $details['monthly_trend']->first()['outflow']);
+                $this->assertEquals(50.0, $details['outflow_by_category']->first()['amount']);
+                $this->assertSame(2, $details['recent_transactions']->count());
+
+                return true;
+            })
+            ->assertSee('Current Fund Snapshot')
+            ->assertSee('Selected-Period Activity')
+            ->assertSee('MMK 300')
+            ->assertSee('MMK 125')
+            ->assertSee('MMK 100')
+            ->assertSee('MMK 50');
+
+        $csv = $this->actingAs($admin)
+            ->get(route('role.reports.financial.csv', $filters));
+        $csv->assertOk();
+        ob_start();
+        $csv->baseResponse->sendContent();
+        $csvContent = ob_get_clean();
+        $this->assertStringContainsString('Selected-Period Activity', $csvContent);
+        $this->assertStringContainsString('"Selected-period income",100', $csvContent);
+        $this->assertStringContainsString('"Selected-period outflow",50', $csvContent);
+        $this->assertStringContainsString('"Selected-period net activity",50', $csvContent);
+
+        $exporter = \Mockery::mock(ReportExportService::class);
+        $exporter->shouldReceive('financial')
+            ->once()
+            ->with(\Mockery::on(static fn (array $data): bool =>
+                (float) $data['summary']['fund_balance'] === 175.0
+                && (float) $data['financialDetails']['period_summary']['income'] === 100.0
+                && (float) $data['financialDetails']['period_summary']['outflow'] === 50.0
+                && (float) $data['financialDetails']['period_summary']['net_activity'] === 50.0
+            ))
+            ->andReturn(response('%PDF-test'));
+        $this->app->instance(ReportExportService::class, $exporter);
+
+        $this->actingAs($admin)
+            ->get(route('role.reports.financial.pdf', $filters))
             ->assertOk();
     }
 
@@ -143,10 +258,13 @@ class FinancialReportTest extends TestCase
     {
         $this->seed(FoundationRbacSeeder::class);
 
-        foreach (['super-admin', 'assistance-admin', 'fund-manager'] as $roleName) {
+        foreach (['super-admin', 'fund-manager'] as $roleName) {
             $role = Role::query()->where('name', $roleName)->firstOrFail();
             $this->assertTrue($role->hasPermissionTo('view reports'));
         }
+        $assistanceAdmin = Role::query()->where('name', 'assistance-admin')->firstOrFail();
+        $this->assertFalse($assistanceAdmin->hasPermissionTo('view reports'));
+        $this->assertTrue($assistanceAdmin->hasPermissionTo('view assistance reports'));
 
         $this->addCurrency();
         $adminRole = Role::query()->where('name', 'super-admin')->firstOrFail();

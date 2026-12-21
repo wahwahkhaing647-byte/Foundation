@@ -25,4 +25,5 @@ interface ProjectInterface extends BaseInterface
         ?int $projectId = null,
         bool $lock = false
     ): bool;
+
 }

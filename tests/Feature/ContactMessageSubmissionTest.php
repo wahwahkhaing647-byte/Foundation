@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\ContactMessage;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
+use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\FoundationRbacSeeder;
 use Database\Seeders\MasterDataCategorySeeder;
 use Database\Seeders\MasterDataItemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +42,35 @@ class ContactMessageSubmissionTest extends TestCase
         $this->assertSame('Guest Visitor', $message->visitor_name);
         $this->assertSame('guest@example.test', $message->visitor_email);
         $this->assertSame('new', $message->status->key);
+    }
+
+    public function test_contact_submission_notifies_authorized_staff_without_message_content(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+        $staffRole = Role::query()->where('name', 'super-admin')->firstOrFail();
+        $staff = User::factory()->create();
+        $staff->assignRole($staffRole);
+        $body = 'Sensitive contact message body.';
+
+        $this->post(route('public.contact.store'), [
+            'visitor_name' => 'Guest Visitor',
+            'visitor_email' => 'guest@example.test',
+            'message' => $body,
+        ])
+            ->assertRedirect(route('public.contact'))
+            ->assertSessionHas('success');
+
+        $message = ContactMessage::query()->firstOrFail();
+        $notification = $staff->notifications()->firstOrFail();
+        $this->assertSame('contact_message.submitted', $notification->data['event']);
+        $this->assertSame(
+            route('role.contact-messages.show', [
+                'roleSlug' => 'super-admin',
+                'contactMessage' => $message->getKey(),
+            ]),
+            $notification->data['action_url']
+        );
+        $this->assertStringNotContainsString($body, json_encode($notification->data));
     }
 
     public function test_contact_form_does_not_render_a_subject_field(): void

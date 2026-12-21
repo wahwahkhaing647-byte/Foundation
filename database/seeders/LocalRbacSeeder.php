@@ -45,6 +45,7 @@ class LocalRbacSeeder extends Seeder
             'role-administrator' => ['manage roles'],
             'permission-administrator' => ['manage permissions'],
         ];
+        $roleDefinitions[config('foundation.roles.default')] ??= [];
         $roles = [];
         $createdRoles = [];
 
@@ -71,7 +72,7 @@ class LocalRbacSeeder extends Seeder
             ['users.rbac1331@gmail.com', 'User', 'Administrator', 'user-administrator'],
             ['roles.rbac1331@gmail.com', 'Role', 'Administrator', 'role-administrator'],
             ['permissions.rbac1331@gmail.com', 'Permission', 'Administrator', 'permission-administrator'],
-            ['member.rbac1331@gmail.com', 'Sample', 'Member', null],
+            ['member.rbac1331@gmail.com', 'Sample', 'Member', config('foundation.roles.default')],
         ];
 
         foreach ($accounts as [$email, $firstName, $lastName, $roleName]) {
@@ -85,9 +86,7 @@ class LocalRbacSeeder extends Seeder
                 ]
             );
 
-            if ($roleName !== null) {
-                $user->assignRole($roles[$roleName]);
-            }
+            $user->syncRoles([$roles[$roleName]]);
         }
     }
 }

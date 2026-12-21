@@ -126,22 +126,22 @@ class AuthenticationTest extends TestCase
         );
     }
 
-    public function test_two_factor_routes_follow_the_active_role_and_reject_cross_role_requests(): void
+    public function test_two_factor_routes_follow_the_single_assigned_role_and_cannot_be_switched(): void
     {
         $roles = collect(['quality reviewer', 'content manager'])
             ->map(fn (string $name) => Role::create(['name' => $name, 'guard_name' => 'web']));
         $user = User::factory()->create();
-        $user->assignRole($roles);
+        $firstRole = $roles->first();
+        $secondRole = $roles->last();
+        $user->assignRole($firstRole);
         $slugs = $roles->mapWithKeys(fn (Role $role) => [
             $role->id => AdminDashboardAccess::slugFor($role),
         ]);
-        $firstRole = $roles->first();
-        $secondRole = $roles->last();
         $firstSlug = $slugs[$firstRole->id];
         $secondSlug = $slugs[$secondRole->id];
 
         $this->actingAs($user)
-            ->withSession(['active_role_id' => $firstRole->id])
+            ->withSession(['active_role_id' => $secondRole->id])
             ->get(route('role.twofactor.setup', ['roleSlug' => $firstSlug]))
             ->assertOk()
             ->assertSee('action="'.route('role.twofactor.enable', ['roleSlug' => $firstSlug]).'"', false);
@@ -149,6 +149,7 @@ class AuthenticationTest extends TestCase
         $this->get(route('role.twofactor.setup', ['roleSlug' => $secondSlug]))->assertForbidden();
         $this->post(route('role.twofactor.enable', ['roleSlug' => $secondSlug]), ['code' => '000000'])
             ->assertForbidden();
+        $this->post('/active-role', ['role_id' => $secondRole->id])->assertForbidden();
         $this->get(route('twofactor.setup'))
             ->assertStatus(307)
             ->assertRedirect(route('role.twofactor.setup', ['roleSlug' => $firstSlug]));
@@ -159,28 +160,18 @@ class AuthenticationTest extends TestCase
             ->assertStatus(307)
             ->assertRedirect(route('role.twofactor.disable', ['roleSlug' => $firstSlug]));
 
-        foreach ($roles as $role) {
-            $slug = $slugs[$role->id];
+        $code = app('pragmarx.google2fa')->getCurrentOtp($user->fresh()->google2fa_secret);
+        $this->post(route('role.twofactor.enable', ['roleSlug' => $firstSlug]), ['code' => $code])
+            ->assertRedirect(route('role.twofactor.setup', ['roleSlug' => $firstSlug]))
+            ->assertSessionHas('success', 'Two-factor authentication enabled.');
 
-            $this->post(route('active-role.update'), ['role_id' => $role->id])
-                ->assertRedirect(route('role.dashboard', ['roleSlug' => $slug]));
-            $this->get(route('role.twofactor.setup', ['roleSlug' => $slug]))
-                ->assertOk()
-                ->assertSee('action="'.route('role.twofactor.enable', ['roleSlug' => $slug]).'"', false);
+        $this->assertTrue($user->fresh()->two_factor_enabled);
 
-            $code = app('pragmarx.google2fa')->getCurrentOtp($user->fresh()->google2fa_secret);
-            $this->post(route('role.twofactor.enable', ['roleSlug' => $slug]), ['code' => $code])
-                ->assertRedirect(route('role.twofactor.setup', ['roleSlug' => $slug]))
-                ->assertSessionHas('success', 'Two-factor authentication enabled.');
+        $this->post(route('role.twofactor.disable', ['roleSlug' => $firstSlug]))
+            ->assertRedirect(route('role.twofactor.setup', ['roleSlug' => $firstSlug]))
+            ->assertSessionHas('success', 'Two-factor authentication disabled.');
 
-            $this->assertTrue($user->fresh()->two_factor_enabled);
-
-            $this->post(route('role.twofactor.disable', ['roleSlug' => $slug]))
-                ->assertRedirect(route('role.twofactor.setup', ['roleSlug' => $slug]))
-                ->assertSessionHas('success', 'Two-factor authentication disabled.');
-
-            $this->assertFalse($user->fresh()->two_factor_enabled);
-        }
+        $this->assertFalse($user->fresh()->two_factor_enabled);
     }
 
     public function test_api_two_factor_actions_are_not_redirected_to_role_web_routes(): void

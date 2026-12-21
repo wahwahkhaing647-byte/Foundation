@@ -14,7 +14,7 @@ A reusable Laravel 11 backend starter featuring session-based authentication, dy
 - Two-factor authentication
 - User profile management
 - Dynamic role and permission management
-- Multiple roles per user
+- Exactly one active role per account with immutable role-change audit logging
 - Multiple permissions per role
 - Spatie Laravel Permission v6 integration
 - Permission-scoped dashboard reporting for users, roles, and role applications
@@ -149,6 +149,8 @@ php artisan db:seed --force
 These commands run before PHP-FPM starts.
 
 Therefore, you do not need to run migrations and seeders manually after starting or rebuilding the application container.
+
+**RBAC upgrade note:** Accounts may have multiple web-guard roles. Existing role assignments are retained, and role-prefixed workspaces are selected independently; role approvals add the approved role without removing existing roles. Assignment changes are recorded in the existing immutable `activity_logs` table.
 
 **Important:** The `DatabaseSeeder` only creates sample RBAC data when `APP_ENV` is `local` or `testing`. It does not create sample accounts or sample permissions in production or other environments.
 

@@ -19,7 +19,9 @@ class FoundationRbacSeeder extends Seeder
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        DB::transaction(function () {
+        $defaultRoleName = config('foundation.roles.default', 'user');
+
+        DB::transaction(function () use ($defaultRoleName) {
             /*
              * 1. Rename existing roles.
              * Keep existing role IDs and pivot relationships.
@@ -28,7 +30,7 @@ class FoundationRbacSeeder extends Seeder
                 1 => 'super-admin',
                 2 => 'assistance-admin',
                 3 => 'fund-manager',
-                4 => 'user',
+                4 => $defaultRoleName,
             ];
 
             $roles = [];
@@ -142,6 +144,7 @@ class FoundationRbacSeeder extends Seeder
 
                     'view payments',
                     'verify payments',
+                    'manage disbursements',
 
                     'view funds',
                     'view reports',
@@ -161,20 +164,11 @@ class FoundationRbacSeeder extends Seeder
 
                     'view projects',
                     'manage projects',
+                    'manage own profile',
 
                     'view assistance applications',
-                    'view own assistance applications',
                     'review assistance applications',
                     'view assistance reports',
-
-                    'view donations',
-                    'manage donations',
-
-                    'view payments',
-                    'verify payments',
-
-                    'view funds',
-                    'view reports',
                 ],
 
                 'fund-manager'     => [
@@ -183,8 +177,7 @@ class FoundationRbacSeeder extends Seeder
 
                     'view donations',
                     'manage donations',
-
-                    'view own assistance applications',
+                    'manage disbursements',
 
                     'view payments',
                     'verify payments',
@@ -192,9 +185,11 @@ class FoundationRbacSeeder extends Seeder
                     'view funds',
                     'view reports',
                     'view donation reports',
+                    'manage own profile',
+
                 ],
 
-                'user'             => [
+                $defaultRoleName   => [
                     'view projects',
 
                     'submit assistance applications',
@@ -217,6 +212,47 @@ class FoundationRbacSeeder extends Seeder
                 );
             }
 
+            DB::table('role_has_permissions')
+                ->where('permission_id', $permissions['manage disbursements']->getKey())
+                ->whereNotIn('role_id', [
+                    $roles['super-admin']->getKey(),
+                    $roles['fund-manager']->getKey(),
+                ])
+                ->delete();
+
+            $memberPermissionNames = [
+                'donate',
+                'view own donations',
+                'submit assistance applications',
+                'view own assistance applications',
+                'view own payments',
+            ];
+
+            $staffRoleIds = collect([
+                $roles['fund-manager']->getKey(),
+                $roles['assistance-admin']->getKey(),
+            ]);
+            $memberPermissionIds = collect($memberPermissionNames)
+                ->map(fn(string $name): int => (int) $permissions[$name]->getKey());
+            $staffUserIds = DB::table('model_has_roles')
+                ->where('model_type', User::class)
+                ->whereIn('role_id', $staffRoleIds)
+                ->distinct()
+                ->pluck('model_id');
+
+            DB::table('role_has_permissions')
+                ->whereIn('role_id', $staffRoleIds)
+                ->whereIn('permission_id', $memberPermissionIds)
+                ->delete();
+
+            if ($staffUserIds->isNotEmpty()) {
+                DB::table('model_has_permissions')
+                    ->where('model_type', User::class)
+                    ->whereIn('model_id', $staffUserIds)
+                    ->whereIn('permission_id', $memberPermissionIds)
+                    ->delete();
+            }
+
             /*
              * 4. Assign the agreed sample accounts.
              */
@@ -224,8 +260,8 @@ class FoundationRbacSeeder extends Seeder
                 ['admin.rbac1331@gmail.com', 'Local', 'Administrator', 'super-admin'],
                 ['users.rbac1331@gmail.com', 'User', 'Administrator', 'assistance-admin'],
                 ['roles.rbac1331@gmail.com', 'Role', 'Administrator', 'fund-manager'],
-                ['permissions.rbac1331@gmail.com', 'Permissions', 'Administrator', 'user'],
-                ['member.rbac1331@gmail.com', 'Sample', 'Member', 'user'],
+                ['permissions.rbac1331@gmail.com', 'Permissions', 'Administrator', $defaultRoleName],
+                ['member.rbac1331@gmail.com', 'Sample', 'Member', $defaultRoleName],
             ];
 
             foreach ($accounts as [$email, $firstName, $lastName, $roleName]) {

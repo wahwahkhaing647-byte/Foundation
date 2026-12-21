@@ -6,7 +6,7 @@
 @endphp
 
 @section('title', 'Donation ' . $donation->donation_code)
-@section('description', 'Review donation payment attempts and decision history.')
+@section('description', 'View donation details and read-only payment history.')
 @section('nav-back-url', route('role.donations.index', ['roleSlug' => request()->route('roleSlug')]))
 @section('nav-back-label', 'Back to donations')
 @section('content')
@@ -47,8 +47,8 @@
                 </div>
             </div>
             <x-donations.status-badge
-                :status="$donationStatus"
-                :label="$donation->status?->label ?? $donation->status?->value ?? 'Unknown'"
+                :status="$donationStatus === 'received' ? 'received' : 'pending'"
+                :label="$donationStatus === 'received' ? ($donation->status?->label ?? $donation->status?->value ?? 'Received') : 'Pending'"
             />
         </div>
 
@@ -76,6 +76,32 @@
         </dl>
     </section>
 
+    <section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)] sm:px-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <h2 class="text-lg font-extrabold text-slate-950">Payment summary</h2>
+                <p class="mt-1 text-sm text-slate-500">Rejected attempts remain in the history and are not counted as received income.</p>
+            </div>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+                {{ $donationStatus === 'received' ? 'Received' : 'Pending' }}
+            </span>
+        </div>
+        <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <dt class="text-xs font-semibold text-slate-500">Total donation amount</dt>
+                <dd class="mt-1 text-lg font-extrabold text-slate-950">{{ $currency->format($donation->amount) }}</dd>
+            </div>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <dt class="text-xs font-semibold text-emerald-800">Verified payment amount</dt>
+                <dd class="mt-1 text-lg font-extrabold text-emerald-900">{{ $currency->format($verifiedAmount) }}</dd>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <dt class="text-xs font-semibold text-slate-500">Overall donation status</dt>
+                <dd class="mt-1 text-lg font-extrabold text-slate-950">{{ $donationStatus === 'received' ? 'Received' : 'Pending' }}</dd>
+            </div>
+        </dl>
+    </section>
+
     <div class="grid items-start gap-5" style="grid-template-columns: minmax(0, 2fr) minmax(300px, 0.78fr);">
         <section class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
             <div class="flex items-start justify-between gap-4 px-5 py-5 sm:px-6">
@@ -93,7 +119,7 @@
                 <span>Each attempt must pay the full donation amount. Only one verified attempt counts as income.</span>
             </div>
 
-            @forelse ($donation->payments->sortByDesc('id') as $payment)
+            @forelse ($donation->payments->sortBy([['created_at', 'asc'], ['id', 'asc']]) as $payment)
                 <article class="border-t border-slate-100 px-5 py-5 sm:px-6">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="flex min-w-0 items-center gap-3">
@@ -101,7 +127,7 @@
                                 <x-icon name="shield" class="h-5 w-5" />
                             </span>
                             <div class="min-w-0">
-                                <h3 class="font-extrabold text-slate-950">Attempt #{{ $payment->id }} <span class="text-slate-300">·</span> {{ $payment->method_label }}</h3>
+                                <h3 class="font-extrabold text-slate-950">Payment PAY-{{ $payment->id }} <span class="text-slate-300">·</span> {{ $payment->method_label }}</h3>
                                 <p class="mt-1 text-xs text-slate-500">Submitted {{ $payment->created_at?->format('M j, Y g:i A') ?? '—' }}</p>
                             </div>
                         </div>
@@ -180,6 +206,26 @@
                             @if ($payment->verifier) by {{ $payment->verifier->name }} @endif
                         </p>
                     @endif
+                    @php($paymentReview = $donation->reviews->firstWhere('donation_payment_id', $payment->id))
+                    @if ($paymentReview)
+                        <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+                            <p class="text-xs font-bold text-slate-700">
+                                {{ $paymentReview->decision_label }} · {{ $paymentReview->reviewed_at?->format('M j, Y g:i A') ?? 'Date unavailable' }}
+                                @if ($paymentReview->reviewer) by {{ $paymentReview->reviewer->name }} @endif
+                            </p>
+                            @if ($paymentReview->review_note)
+                                <p class="mt-2 whitespace-pre-line text-sm text-slate-600">{{ $paymentReview->review_note }}</p>
+                            @endif
+                        </div>
+                    @endif
+                    @can('verify payments')
+                        @if (in_array($payment->status?->key, ['submitted', 'awaiting_collection'], true))
+                            <a href="{{ route('role.donations.payments.review', ['roleSlug' => request()->route('roleSlug'), 'payment' => $payment->id]) }}"
+                                class="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-emerald-200 px-3 text-xs font-bold text-emerald-800 hover:bg-emerald-50">
+                                Open payment review <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
+                            </a>
+                        @endif
+                    @endcan
                 </article>
             @empty
                 <p class="border-t border-slate-100 px-6 py-10 text-center text-sm text-slate-500">No payment attempts have been submitted.</p>
@@ -187,85 +233,18 @@
         </section>
 
         <aside class="space-y-5">
-            @can('verify payments')
-            <section x-data="{ mode: 'approve' }" class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <h2 class="text-base font-extrabold text-slate-950">Admin Review Decision</h2>
-                        <p class="mt-1 text-xs text-slate-500">Verify or reject Attempt #{{ $latestPayment?->id }}</p>
-                    </div>
-                    <x-icon name="shield" class="h-5 w-5 text-slate-500" />
-                </div>
-
+            <section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <h2 class="text-base font-extrabold text-slate-950">Payment history</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">Payment attempts on this page are read-only. Decisions are made from the dedicated payment review workflow.</p>
                 @if ($latestPayment && in_array($latestPayment->status?->key, ['submitted', 'awaiting_collection'], true))
-                    <div class="mt-5 grid grid-cols-2 gap-2">
-                        <button type="button" @click="mode = 'approve'"
-                            :class="mode === 'approve' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700'"
-                            class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 text-center text-sm font-extrabold leading-5 transition">
-                            <x-icon name="check-circle" class="h-4 w-4" /> Approve &amp; Verify
-                        </button>
-                        <button type="button" @click="mode = 'reject'"
-                            :class="mode === 'reject' ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white text-slate-700'"
-                            class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 text-center text-sm font-extrabold leading-5 transition">
-                            <x-icon name="x" class="h-4 w-4" /> Reject<br class="sm:hidden"> Attempt
-                        </button>
-                    </div>
-
-                    <form x-show="mode === 'approve'" x-cloak method="POST"
-                        action="{{ route('role.donations.payments.verify', [
-                            'roleSlug' => request()->route('roleSlug'),
-                            'payment' => $latestPayment,
-                        ]) }}" class="mt-5">
-                        @csrf
-                        @method('PATCH')
-                        <label for="verify-note-{{ $latestPayment->id }}" class="block text-xs font-bold text-slate-700">
-                            Verification note <span class="font-normal text-slate-400">(optional)</span>
-                        </label>
-                        <textarea id="verify-note-{{ $latestPayment->id }}" name="review_note" rows="3" maxlength="2000"
-                            class="mt-2 h-20 w-full resize-none rounded-xl border border-slate-200 px-3 py-3 text-sm leading-5 text-slate-700 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
-                            placeholder="Add a reconciliation note...">{{ old('review_note') }}</textarea>
-                        <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-                            <p class="grid grid-cols-[16px_minmax(0,1fr)] gap-2 text-xs leading-5 text-emerald-900">
-                                <x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0" />
-                                <span>Verifying credits <strong>{{ $currency->format($latestPayment->amount) }}</strong> immediately to the <strong>education project fund</strong>.</span>
-                            </p>
-                        </div>
-                        <button type="submit" style="background-color:#14532d"
-                            class="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#14532d] px-4 text-sm font-extrabold !text-white shadow-sm transition">
-                            <x-icon name="check-circle" class="h-4 w-4" /> Verify full payment
-                        </button>
-                    </form>
-
-                    <form x-show="mode === 'reject'" x-cloak method="POST"
-                        action="{{ route('role.donations.payments.reject', [
-                            'roleSlug' => request()->route('roleSlug'),
-                            'payment' => $latestPayment,
-                        ]) }}" class="mt-5">
-                        @csrf
-                        @method('PATCH')
-                        <label for="reject-note-{{ $latestPayment->id }}" class="block text-xs font-extrabold text-slate-700">
-                            Rejection reason <span class="text-rose-600">*</span>
-                        </label>
-                        <div class="mt-2 flex flex-wrap gap-2">
-                            @foreach (['Fake or altered receipt', 'Reference ID not found', 'Amount mismatch', 'Blurry screenshot'] as $reason)
-                                <button type="button" @click="$refs.rejectReason.value = '{{ $reason }}'"
-                                    class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-700">
-                                    {{ $reason }}
-                                </button>
-                            @endforeach
-                        </div>
-                        <textarea id="reject-note-{{ $latestPayment->id }}" x-ref="rejectReason" name="review_note" rows="4" minlength="5" maxlength="2000" required
-                            class="mt-3 w-full resize-none rounded-xl border border-slate-200 px-3 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-rose-500 focus:ring-rose-500/20"
-                            placeholder="Explain why this payment attempt is being rejected...">{{ old('review_note') }}</textarea>
-                        <button type="submit" class="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-4 text-sm font-extrabold text-rose-700 transition hover:bg-rose-50">
-                            <x-icon name="x" class="h-4 w-4" /> Reject this attempt
-                        </button>
-                    </form>
-                @else
-                    <p class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">No decision is pending for this donation.</p>
+                    @can('verify payments')
+                        <a href="{{ route('role.donations.payments.review', ['roleSlug' => request()->route('roleSlug'), 'payment' => $latestPayment->id]) }}"
+                            class="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800">
+                            Review latest payment <x-icon name="arrow-up-right" class="h-4 w-4" />
+                        </a>
+                    @endcan
                 @endif
             </section>
-            @endcan
 
             @if ($donation->reviews->isNotEmpty())
                 <section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">

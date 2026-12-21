@@ -10,6 +10,21 @@ use Illuminate\Support\Str;
 
 final class AdminDashboardAccess
 {
+    public const DISBURSEMENT_PERMISSION = 'manage disbursements';
+
+    private const DISBURSEMENT_ROLES = [
+        'super-admin',
+        'fund-manager',
+    ];
+
+    public const MEMBER_ONLY_PERMISSIONS = [
+        'donate',
+        'view own donations',
+        'submit assistance applications',
+        'view own assistance applications',
+        'view own payments',
+    ];
+
     private const DASHBOARD_PERMISSIONS = [
         'access-admin-dashboard',
         'manage users',
@@ -27,7 +42,7 @@ final class AdminDashboardAccess
      */
     public static function allows(User $user): bool
     {
-        return $user->getAllPermissions()
+        return self::rolePermissions($user)
             ->contains(fn ($permission): bool => $permission->guard_name === 'web'
                 && in_array($permission->name, self::DASHBOARD_PERMISSIONS, true));
     }
@@ -38,10 +53,91 @@ final class AdminDashboardAccess
      */
     public static function isSuperAdmin(User $user): bool
     {
-        return $user->getAllPermissions()->contains(
+        return self::rolePermissions($user)->contains(
             fn ($permission): bool => $permission->guard_name === 'web'
             && $permission->name === 'manage system permissions'
         );
+    }
+
+    public static function hasRolePermission(User $user, string $permissionName): bool
+    {
+        return self::rolePermissions($user)->contains(
+            fn ($permission): bool => $permission->guard_name === 'web'
+                && $permission->name === $permissionName
+        );
+    }
+
+    /**
+     * @return EloquentCollection<int, \App\Models\Permission>
+     */
+    public static function rolePermissions(User $user): EloquentCollection
+    {
+        $roles = self::assignedRoles($user);
+
+        if (
+            request()->routeIs('role.*')
+            && request()->user()?->is($user)
+        ) {
+            $activeRole = request()->attributes->get('activeRole');
+
+            if (
+                ! $activeRole instanceof Role
+                || ! $roles->contains('id', $activeRole->getKey())
+            ) {
+                return new EloquentCollection;
+            }
+
+            $roles = new EloquentCollection([$activeRole]);
+        }
+
+        return self::permissionsForRoles($roles);
+    }
+
+    /**
+     * @return EloquentCollection<int, \App\Models\Permission>
+     */
+    public static function assignedRolePermissions(User $user): EloquentCollection
+    {
+        return self::permissionsForRoles(self::assignedRoles($user));
+    }
+
+    private static function permissionsForRoles(EloquentCollection $roles): EloquentCollection
+    {
+        $permissions = $roles
+            ->loadMissing('permissions')
+            ->flatMap(fn (Role $role) => $role->permissions)
+            ->where('guard_name', 'web')
+            ->unique('id')
+            ->values();
+
+        return new EloquentCollection($permissions->all());
+    }
+
+    public static function isStaffRole(User $user): bool
+    {
+        $staffRoles = config('foundation.roles.approval_required', []);
+
+        if (! is_array($staffRoles) || $staffRoles === []) {
+            return false;
+        }
+
+        return self::assignedRoles($user)
+            ->contains(
+                fn (Role $role): bool => in_array($role->name, $staffRoles, true)
+            );
+    }
+
+    public static function isMemberOnlyPermission(string $ability): bool
+    {
+        return in_array($ability, self::MEMBER_ONLY_PERMISSIONS, true);
+    }
+
+    public static function canAssignRolePermission(
+        string $roleName,
+        string $permissionName
+    ): bool {
+        return $permissionName !== self::DISBURSEMENT_PERMISSION
+            || in_array($roleName, self::DISBURSEMENT_ROLES, true);
     }
 
     /**
@@ -55,19 +151,9 @@ final class AdminDashboardAccess
             ->get(['roles.id', 'roles.name', 'roles.guard_name']);
     }
 
-    public static function activeRole(User $user, ?int $preferredRoleId = null): ?Role
+    public static function activeRole(User $user): ?Role
     {
-        $roles = self::assignedRoles($user);
-        $preferredRoleId ??= session('active_role_id');
-        $role = $roles->firstWhere('id', $preferredRoleId) ?? $roles->first();
-
-        if ($role) {
-            session(['active_role_id' => $role->id]);
-        } else {
-            session()->forget('active_role_id');
-        }
-
-        return $role;
+        return self::assignedRoles($user)->first();
     }
 
     public static function dashboardUrlFor(User $user): string

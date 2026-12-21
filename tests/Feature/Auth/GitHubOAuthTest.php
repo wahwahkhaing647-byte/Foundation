@@ -17,6 +17,16 @@ class GitHubOAuthTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Role::query()->firstOrCreate([
+            'name' => config('foundation.roles.default'),
+            'guard_name' => 'web',
+        ]);
+    }
+
     public function test_github_redirects_to_the_authorization_provider(): void
     {
         $authorizationUrl = 'https://github.com/login/oauth/authorize?client_id=test-client';
@@ -74,7 +84,7 @@ class GitHubOAuthTest extends TestCase
 
     public function test_new_github_user_receives_the_configured_default_role(): void
     {
-        $defaultRole = Role::create([
+        $defaultRole = Role::query()->firstOrCreate([
             'name' => config('foundation.roles.default'),
             'guard_name' => 'web',
         ]);

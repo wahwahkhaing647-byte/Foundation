@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Support\AdminDashboardAccess;
 
 class UserPolicy
 {
@@ -13,7 +14,8 @@ class UserPolicy
 
     public function create(User $actor): bool
     {
-        return $actor->can('manage users');
+        return $actor->can('manage users')
+            && ! AdminDashboardAccess::isSuperAdmin($actor);
     }
 
     public function view(User $actor, User $user): bool
@@ -35,9 +37,10 @@ class UserPolicy
 
     private function canManageAccessOf(User $actor, User $user): bool
     {
-        return array_diff(
-            $user->getAllPermissions()->modelKeys(),
-            $actor->getAllPermissions()->modelKeys()
+        return AdminDashboardAccess::isSuperAdmin($actor)
+            || array_diff(
+            AdminDashboardAccess::assignedRolePermissions($user)->modelKeys(),
+            AdminDashboardAccess::rolePermissions($actor)->modelKeys()
         ) === [];
     }
 }

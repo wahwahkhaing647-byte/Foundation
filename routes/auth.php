@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Web\InAppNotificationController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
@@ -88,6 +89,16 @@ Route::middleware('auth')->group(function () {
 
     // 🔓 Logout
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+    Route::get(
+        'role-assignment-refresh/{user}',
+        [InAppNotificationController::class, 'refreshRoleAccess']
+    )->middleware('signed')->name('role-assignment.refresh');
+
+    Route::post(
+        'role-assignment-changes/{roleAssignmentChange}/confirm',
+        [InAppNotificationController::class, 'confirmRoleChange']
+    )->name('role-assignment-changes.confirm');
 });
 
 Route::middleware('guest')->group(function () {
