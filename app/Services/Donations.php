@@ -187,10 +187,20 @@ class Donations extends Common
     {
         abort_if(AdminDashboardAccess::isStaffRole($user), 403);
 
-        abort_unless($project->isDonationOpen(), 403, 'Donations are closed for this project.');
-
         return $this->withScreenshotRollback(function (array &$storedPaths) use ($user, $project, $data): Donation {
             return DB::transaction(function () use ($user, $project, $data, &$storedPaths): Donation {
+                $project = Project::query()
+                    ->lockForUpdate()
+                    ->findOrFail($project->getKey());
+
+                abort_unless($project->isDonationOpen(), 403, 'Donations are closed for this project.');
+
+                if ($this->fundTotals->targetReached($project)) {
+                    throw ValidationException::withMessages([
+                        'project' => 'This project has reached its fundraising target. New donations are closed.',
+                    ]);
+                }
+
                 $donation = $this->donations->create([
                     'user_id' => $user->id,
                     'project_id' => $project->id,
@@ -314,6 +324,9 @@ class Donations extends Common
             return DB::transaction(function () use ($paymentId, $reviewer, $note, &$certificatePath): DonationPayment {
                 $payment = $this->payments->findForUpdate($paymentId);
                 $donation = $this->donations->findForUpdate((int) $payment->donation_id);
+                Project::query()
+                    ->lockForUpdate()
+                    ->findOrFail($donation->project_id);
                 $this->ensurePendingPayment($payment, $donation);
 
                 if ($payment->amount !== $donation->amount) {

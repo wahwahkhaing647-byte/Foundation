@@ -9,6 +9,7 @@ use App\Notifications\AdminResponseNotification;
 use App\Notifications\AssistanceAdminApprovedNotification;
 use App\Notifications\FundManagerApprovedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -335,7 +336,7 @@ class InAppNotificationTest extends TestCase
         $notificationData['action_url'] = route('login');
         unset($notificationData['action_method']);
         $notification->update(['data' => $notificationData]);
-        $refreshUrl = \Illuminate\Support\Facades\URL::signedRoute(
+        $refreshUrl = URL::signedRoute(
             'role-assignment.refresh',
             ['user' => $user->getKey()]
         );
@@ -362,7 +363,7 @@ class InAppNotificationTest extends TestCase
     public function test_assistance_admin_action_reauthenticates_and_lands_on_the_assistance_admin_dashboard(): void
     {
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $assistanceAdminRole->givePermissionTo(Permission::query()->firstOrCreate([
@@ -393,12 +394,12 @@ class InAppNotificationTest extends TestCase
         $this->post(route('login'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistance-admin']));
+        ])->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistant-admin']));
 
         $this->get(route('home'))
-            ->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistance-admin']));
+            ->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistant-admin']));
 
-        $this->get(route('role.dashboard', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.dashboard', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
             ->assertSee('System Overview');
     }

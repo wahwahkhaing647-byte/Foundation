@@ -97,7 +97,7 @@
                     Disbursements
                 </a>
             @endif
-            @if (auth()->user()->can('view reports') && \Illuminate\Support\Facades\Route::has('role.reports.financial'))
+            @if (auth()->user()->can('view financial reports') && \Illuminate\Support\Facades\Route::has('role.reports.financial'))
                 <a href="{{ route('role.reports.financial', ['roleSlug' => $roleSlug]) }}"
                     class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#123f35] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0d332b]">
                     <x-icon name="file-text" class="h-4 w-4" />

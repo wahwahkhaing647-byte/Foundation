@@ -1,5 +1,6 @@
 @php
-$donationsOpen = $project->isDonationOpen();
+$targetReached = $targetReached ?? false;
+$donationsOpen = $project->isDonationOpen() && ! $targetReached;
 $applicationsOpen = $project->isApplicationOpen();
 $projectDescription = $project->description ?: 'More information about this project will be available soon.';
 $cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true));
@@ -125,6 +126,7 @@ $applyUrl = $showProjectActions
                 <div class="grid grid-cols-2 gap-2">
                     <x-donations.form
                         :project="$project"
+                        :target-reached="$targetReached"
                         class="min-h-8 w-full rounded-lg px-2 py-1 text-[11px] sm:text-xs"
                     >
                         Donate

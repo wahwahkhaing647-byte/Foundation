@@ -1,8 +1,13 @@
 @extends('layouts.public')
 
+@inject('fundTotals', 'App\Services\ProjectFundTotals')
+
 @section('title', 'All Projects')
 
 @section('content')
+@php
+    $donationTargetsReached = $fundTotals->targetReachedByProjects($projects->getCollection());
+@endphp
 <section x-data="{ search: '', projectFilter: 'all' }" class="min-h-[calc(100vh-5rem)] bg-emerald-100 py-5 sm:py-7">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
@@ -87,6 +92,7 @@
                 <div class="h-full w-full">
                     @include('user.projects.partials.card', [
                     'project' => $project,
+                    'targetReached' => $donationTargetsReached->get($project->getKey(), false),
                     'showAvailability' => false,
                     'showProjectActions' => true,
                     ])

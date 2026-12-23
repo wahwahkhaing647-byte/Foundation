@@ -14,11 +14,16 @@ use App\Models\Role;
 use App\Models\User;
 use App\Contracts\ActivityLogInterface;
 use App\Services\ActivityLogService;
+use App\Services\AssistanceDisbursementService;
 use App\Services\FinancialAssistanceApplicationService;
+use App\Services\ProjectFundTotals;
+use App\Traits\HasMedia;
 use Database\Seeders\MessageSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -71,6 +76,25 @@ class FinancialAssistanceApplicationTest extends TestCase
             ->assertSee('The contact phone field is required.')
             ->assertSee('border-rose-400 focus:border-rose-600 focus:ring-rose-900/10', false)
             ->assertSee('aria-invalid="true"', false);
+    }
+
+    public function test_reached_donation_target_does_not_close_assistance_applications(): void
+    {
+        [$project] = $this->projectFixture();
+        $this->fundProject($project, User::factory()->create(), '5000.00');
+        $this->assertTrue(app(ProjectFundTotals::class)->targetReached($project));
+
+        $applicant = $this->userWithPermission('submit assistance applications');
+        $this->actingAs($applicant)
+            ->post(route('financial-assistance-applications.store', $project), $this->validApplication())
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Created successfully')
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('financial_assistance_applications', [
+            'project_id' => $project->getKey(),
+            'user_id' => $applicant->getKey(),
+        ]);
     }
 
     public function test_project_application_is_separate_from_role_requests_and_stores_private_media(): void
@@ -166,6 +190,116 @@ class FinancialAssistanceApplicationTest extends TestCase
             ->assertOk()
             ->assertSee('MMK 2,250.00')
             ->assertDontSee('MMK 1,250.00');
+    }
+
+    public function test_only_rejected_applications_allow_a_new_application_for_the_same_project(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+
+        foreach (['pending', 'approved', 'rejected'] as $status) {
+            $applicant = $this->userWithPermission('submit assistance applications');
+            FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => $applicant->getKey(),
+                'status_id' => $statuses[$status]->getKey(),
+                ...$this->validApplication(),
+                'approved_amount' => $status === 'approved' ? '1000.00' : null,
+            ]);
+
+            $response = $this->actingAs($applicant)
+                ->from(route('financial-assistance-applications.create', $project))
+                ->post(route('financial-assistance-applications.store', $project), $this->validApplication());
+
+            if ($status === 'rejected') {
+                $response->assertRedirect();
+                $response->assertSessionHasNoErrors();
+            } else {
+                $response->assertSessionHasErrors('project');
+            }
+        }
+
+        $this->assertDatabaseCount('financial_assistance_applications', 4);
+    }
+
+    public function test_personal_history_loads_project_and_status_without_n_plus_one_queries(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $applicant = $this->userWithPermission('submit assistance applications');
+
+        foreach (['pending', 'approved', 'rejected'] as $status) {
+            FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => $applicant->getKey(),
+                'status_id' => $statuses[$status]->getKey(),
+                ...$this->validApplication(),
+            ]);
+        }
+
+        $applicationQueries = 0;
+        $projectQueries = 0;
+        $statusQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$applicationQueries, &$projectQueries, &$statusQueries): void {
+            $sql = strtolower(str_replace(['"', '`'], '', $query->sql));
+
+            if (str_contains($sql, 'from financial_assistance_applications') && str_contains($sql, 'user_id')) {
+                $applicationQueries++;
+            }
+
+            if (str_contains($sql, 'from projects where projects.id in')) {
+                $projectQueries++;
+            }
+
+            if (str_contains($sql, 'from master_data_items where master_data_items.id in')) {
+                $statusQueries++;
+            }
+        });
+
+        $this->actingAs($applicant)
+            ->get(route('financial-assistance-applications.index'))
+            ->assertOk()
+            ->assertSee($project->name)
+            ->assertSee('Pending')
+            ->assertSee('Approved')
+            ->assertSee('Rejected')
+            ->assertViewHas('applications', function ($applications): bool {
+                return $applications->count() === 3
+                    && $applications->getCollection()->every(
+                        static fn (FinancialAssistanceApplication $application): bool =>
+                            $application->relationLoaded('project')
+                            && $application->relationLoaded('status')
+                    );
+            });
+
+        $this->assertSame(2, $applicationQueries, 'The paginator should issue only its count and records queries.');
+        $this->assertSame(1, $projectQueries, 'Projects should be loaded in one eager-load query.');
+        $this->assertSame(1, $statusQueries, 'Statuses should be loaded in one eager-load query.');
+    }
+
+    public function test_existing_media_cleanup_preserves_a_file_referenced_by_another_record(): void
+    {
+        Storage::fake('private');
+        $path = 'uploads/shared-supporting-document.pdf';
+        Storage::disk('private')->put($path, 'shared file');
+        $owner = User::factory()->create();
+        $owner->media()->create([
+            'url' => $path,
+            'original_filename' => 'shared-supporting-document.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 11,
+            'uploaded_at' => now(),
+        ]);
+        $cleanup = new class {
+            use HasMedia;
+
+            public function removeUnreferencedFiles(array $paths): void
+            {
+                $this->deleteUnreferencedMediaFiles($paths);
+            }
+        };
+
+        $cleanup->removeUnreferencedFiles([$path]);
+
+        Storage::disk('private')->assertExists($path);
     }
 
     public function test_assistance_submission_notifies_only_authorized_reviewers_without_applicant_details(): void
@@ -397,7 +531,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         $approvedApplication->disbursement()->create([
             'payment_method' => 'collection',
         ]);
-        $service->markPaid($approvedApplication, $reviewer);
+        app(AssistanceDisbursementService::class)->markPaid($approvedApplication, $reviewer);
         $disbursementNotification = $approvedApplicant->notifications()
             ->where('data->title', 'Financial assistance payment sent')
             ->firstOrFail();

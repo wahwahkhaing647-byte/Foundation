@@ -6,6 +6,6 @@
     <a href="{{ route('public.projects.show', $project->id) }}" class="mx-auto mb-4 inline-flex max-w-7xl text-sm font-medium text-emerald-800 hover:underline">
         Back to project
     </a>
-    <x-donations.form :project="$project" :show-trigger="false" :auto-open="true" />
+    <x-donations.form :project="$project" :show-trigger="false" :auto-open="true" :target-reached="$targetReached" />
 </section>
 @endsection

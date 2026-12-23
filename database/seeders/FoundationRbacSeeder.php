@@ -1,4 +1,5 @@
 <?php
+
 namespace Database\Seeders;
 
 use App\Models\Permission;
@@ -28,7 +29,7 @@ class FoundationRbacSeeder extends Seeder
              */
             $roleNames = [
                 1 => 'super-admin',
-                2 => 'assistance-admin',
+                2 => 'assistant-admin',
                 3 => 'fund-manager',
                 4 => $defaultRoleName,
             ];
@@ -43,12 +44,12 @@ class FoundationRbacSeeder extends Seeder
 
                     if ($role) {
                         $role->update([
-                            'name'       => $name,
+                            'name' => $name,
                             'guard_name' => 'web',
                         ]);
                     } else {
                         $role = Role::query()->create([
-                            'name'       => $name,
+                            'name' => $name,
                             'guard_name' => 'web',
                         ]);
                     }
@@ -91,7 +92,8 @@ class FoundationRbacSeeder extends Seeder
                 'view own payments',
 
                 'view funds',
-                'view reports',
+                'view financial reports',
+                'view project reports',
                 'view donation reports',
                 'view assistance reports',
                 'manage funds',
@@ -112,7 +114,7 @@ class FoundationRbacSeeder extends Seeder
 
             foreach ($permissionNames as $name) {
                 $permissions[$name] = Permission::query()->firstOrCreate([
-                    'name'       => $name,
+                    'name' => $name,
                     'guard_name' => 'web',
                 ]);
             }
@@ -121,7 +123,7 @@ class FoundationRbacSeeder extends Seeder
              * 3. Define exact role-permission assignments.
              */
             $rolePermissions = [
-                'super-admin'      => [
+                'super-admin' => [
                     'manage users',
                     'manage roles',
                     'manage permissions',
@@ -147,7 +149,8 @@ class FoundationRbacSeeder extends Seeder
                     'manage disbursements',
 
                     'view funds',
-                    'view reports',
+                    'view financial reports',
+                    'view project reports',
                     'view donation reports',
                     'view assistance reports',
 
@@ -156,7 +159,7 @@ class FoundationRbacSeeder extends Seeder
                     'manage contact messages',
                 ],
 
-                'assistance-admin' => [
+                'assistant-admin' => [
                     'manage master data',
 
                     'view categories',
@@ -166,13 +169,14 @@ class FoundationRbacSeeder extends Seeder
                     'manage projects',
                     'manage own profile',
                     'view donations',
+                    'view project reports',
 
                     'view assistance applications',
                     'review assistance applications',
                     'view assistance reports',
                 ],
 
-                'fund-manager'     => [
+                'fund-manager' => [
                     'view categories',
                     'view projects',
 
@@ -186,13 +190,13 @@ class FoundationRbacSeeder extends Seeder
                     'verify payments',
 
                     'view funds',
-                    'view reports',
+                    'view financial reports',
                     'view donation reports',
                     'manage own profile',
 
                 ],
 
-                $defaultRoleName   => [
+                $defaultRoleName => [
                     'view projects',
 
                     'submit assistance applications',
@@ -210,7 +214,7 @@ class FoundationRbacSeeder extends Seeder
             foreach ($rolePermissions as $roleName => $permissionNames) {
                 $roles[$roleName]->syncPermissions(
                     collect($permissionNames)->map(
-                        fn(string $name) => $permissions[$name]
+                        fn (string $name) => $permissions[$name]
                     )
                 );
             }
@@ -233,10 +237,10 @@ class FoundationRbacSeeder extends Seeder
 
             $staffRoleIds = collect([
                 $roles['fund-manager']->getKey(),
-                $roles['assistance-admin']->getKey(),
+                $roles['assistant-admin']->getKey(),
             ]);
             $memberPermissionIds = collect($memberPermissionNames)
-                ->map(fn(string $name): int => (int) $permissions[$name]->getKey());
+                ->map(fn (string $name): int => (int) $permissions[$name]->getKey());
             $staffUserIds = DB::table('model_has_roles')
                 ->where('model_type', User::class)
                 ->whereIn('role_id', $staffRoleIds)
@@ -261,7 +265,7 @@ class FoundationRbacSeeder extends Seeder
              */
             $accounts = [
                 ['admin.rbac1331@gmail.com', 'Local', 'Administrator', 'super-admin'],
-                ['users.rbac1331@gmail.com', 'User', 'Administrator', 'assistance-admin'],
+                ['users.rbac1331@gmail.com', 'User', 'Administrator', 'assistant-admin'],
                 ['roles.rbac1331@gmail.com', 'Role', 'Administrator', 'fund-manager'],
                 ['permissions.rbac1331@gmail.com', 'Permissions', 'Administrator', $defaultRoleName],
                 ['member.rbac1331@gmail.com', 'Sample', 'Member', $defaultRoleName],
@@ -272,8 +276,8 @@ class FoundationRbacSeeder extends Seeder
                     ['email' => $email],
                     [
                         'first_name' => $firstName,
-                        'last_name'  => $lastName,
-                        'password'   => Hash::make(LocalRbacSeeder::PASSWORD),
+                        'last_name' => $lastName,
+                        'password' => Hash::make(LocalRbacSeeder::PASSWORD),
                     ]
                 );
 

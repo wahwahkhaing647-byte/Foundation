@@ -523,7 +523,7 @@ class RoleAssignmentService implements RoleAssignmentInterface
     ): void {
         if (count($addedRoles) === 1 && $addedRoles[0]->is($activeRole)) {
             $notification = match ($activeRole->name) {
-                'assistance-admin' => new AssistanceAdminApprovedNotification(
+                'assistant-admin' => new AssistanceAdminApprovedNotification(
                     directAssignment: true
                 ),
                 'fund-manager' => new FundManagerApprovedNotification(
@@ -566,8 +566,7 @@ class RoleAssignmentService implements RoleAssignmentInterface
         string $changeType,
         ?User $changedBy,
         bool $approvedApplication = false
-    ): ?User
-    {
+    ): ?User {
         if ($role->guard_name !== 'web') {
             throw new InvalidArgumentException('Only web-guard roles can be assigned to accounts.');
         }
@@ -649,8 +648,7 @@ class RoleAssignmentService implements RoleAssignmentInterface
         User $user,
         string $changeType,
         Role|array|null $targetRoles = null
-    ): void
-    {
+    ): void {
         $targets = $targetRoles instanceof Role
             ? [$targetRoles]
             : (array) $targetRoles;

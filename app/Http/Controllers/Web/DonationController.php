@@ -8,6 +8,7 @@ use App\Models\Donation;
 use App\Models\Project;
 use App\Services\DonationCertificateService;
 use App\Services\Donations;
+use App\Services\ProjectFundTotals;
 use App\Services\Projects;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,13 +24,16 @@ class DonationController extends Controller
         parent::__construct($donations);
     }
 
-    public function create(Project $project): View
+    public function create(Project $project, ProjectFundTotals $fundTotals): View
     {
         $this->authorize('create', Donation::class);
         $project = $this->projects->findPubliclyVisible($project->id);
         abort_unless($project && $project->isDonationOpen(), 404);
 
-        return view('user.donations.create', compact('project'));
+        return view('user.donations.create', [
+            'project' => $project,
+            'targetReached' => $fundTotals->targetReached($project),
+        ]);
     }
 
     public function userStore(DonationsRequest $request, Project $project): RedirectResponse

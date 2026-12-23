@@ -402,9 +402,8 @@ class ReportRepository implements ReportInterface
                 'COUNT(DISTINCT financial_assistance_applications.user_id) as beneficiary_count, '.
                 'SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as approved_count, '.
                 'SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as pending_count, '.
-                'SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as rejected_count, '.
-                'COALESCE(SUM(CASE WHEN application_status.key = ? THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as approved_amount',
-                ['approved', 'pending', 'rejected', 'approved']
+                'SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as rejected_count',
+                ['approved', 'pending', 'rejected']
             )
             ->groupBy('financial_assistance_applications.project_id');
 
@@ -432,7 +431,6 @@ class ReportRepository implements ReportInterface
         $paidApplications
             ->select('financial_assistance_applications.project_id')
             ->selectRaw('COUNT(financial_assistance_applications.id) as paid_count')
-            ->selectRaw('COALESCE(SUM(financial_assistance_applications.approved_amount), 0) as paid_amount')
             ->groupBy('financial_assistance_applications.project_id');
 
         $projectIds = (clone $applicationTotals)
@@ -459,8 +457,6 @@ class ReportRepository implements ReportInterface
                 'COALESCE(application_totals.approved_count, 0) as approved_count, '.
                 'COALESCE(application_totals.pending_count, 0) as pending_count, '.
                 'COALESCE(application_totals.rejected_count, 0) as rejected_count, '.
-                'COALESCE(application_totals.approved_amount, 0) as approved_amount, '.
-                'COALESCE(paid_totals.paid_amount, 0) as paid_amount, '.
                 'COALESCE(paid_totals.paid_count, 0) as paid_count'
             )
             ->orderByDesc('application_count')

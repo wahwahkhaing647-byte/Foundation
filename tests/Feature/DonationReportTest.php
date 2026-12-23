@@ -8,7 +8,6 @@ use App\Models\DonationPayment;
 use App\Models\DonationReview;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
-use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
@@ -53,8 +52,7 @@ class DonationReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.donations', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_donations'] === 3
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_donations'] === 3
                 && (float) $summary['total_donation_amount'] === 1800.0
                 && $summary['verified_donations'] === 1
                 && (float) $summary['verified_donation_amount'] === 1000.0
@@ -119,8 +117,7 @@ class DonationReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.donations', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['verified_donations'] === 1
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['verified_donations'] === 1
                 && (float) $summary['verified_donation_amount'] === 800.0
             )
             ->assertViewHas('paymentMethods', function ($methods): bool {
@@ -185,12 +182,10 @@ class DonationReportTest extends TestCase
             ->assertSee('Export Data')
             ->assertDontSee('Record Donation')
             ->assertSee('=Formula Applicant')
-            ->assertViewHas('donations', fn ($donations): bool =>
-                $donations->total() === 1
+            ->assertViewHas('donations', fn ($donations): bool => $donations->total() === 1
                 && $donations->first()->is($receivedDonation)
             )
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_donations'] === 3
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_donations'] === 3
                 && $summary['received_donations'] === 1
                 && $summary['pending_donations'] === 2
                 && $summary['failed_donations'] === 1
@@ -313,8 +308,7 @@ class DonationReportTest extends TestCase
                 'to_date' => '2026-04-15',
             ]))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_donations'] === 1
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_donations'] === 1
                 && (float) $summary['total_donation_amount'] === 200.0
                 && $summary['verified_donations'] === 1
                 && (float) $summary['verified_donation_amount'] === 900.0
@@ -328,16 +322,15 @@ class DonationReportTest extends TestCase
                 'roleSlug' => 'super-admin',
                 'from_date' => '2026-04-15',
                 'to_date' => '2026-04-15',
-                ]));
+            ]));
 
         $exporter = \Mockery::mock(ReportExportService::class);
         $exporter->shouldReceive('donations')
             ->once()
-            ->with(\Mockery::on(static fn (array $data): bool =>
-                $data['filters'] === [
-                    'from_date' => '2026-04-15',
-                    'to_date' => '2026-04-15',
-                ]
+            ->with(\Mockery::on(static fn (array $data): bool => $data['filters'] === [
+                'from_date' => '2026-04-15',
+                'to_date' => '2026-04-15',
+            ]
                 && $data['summary']['total_donations'] === 1
                 && $data['summary']['verified_donations'] === 1
                 && $data['summary']['pending_payments'] === 1
@@ -398,12 +391,12 @@ class DonationReportTest extends TestCase
                 ->assertHeader('content-type', 'application/pdf');
         }
 
-        $assistanceAdmin = $this->userWithRole('assistance-admin');
+        $assistanceAdmin = $this->userWithRole('assistant-admin');
         $this->flushSession();
         $this->actingAs($assistanceAdmin)
-            ->get(route('role.reports.donations', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.reports.donations', ['roleSlug' => 'assistant-admin']))
             ->assertForbidden();
-        $this->get(route('role.reports.donations.pdf', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.reports.donations.pdf', ['roleSlug' => 'assistant-admin']))
             ->assertForbidden();
 
         $user = $this->userWithRole('user');

@@ -11,14 +11,14 @@
     <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] table-fixed divide-y divide-slate-100 text-sm">
             <colgroup>
-                <col class="w-[24%]">
-                <col class="w-[30%]">
+                <col class="w-[22%]">
+                <col class="w-[22%]">
                 @if ($canViewProjects)
                     <col class="w-[14%]">
                 @endif
                 <col class="w-[11%]">
                 <col class="w-[13%]">
-                <col class="w-[8%]">
+                <col class="w-[18%]">
             </colgroup>
             <thead class="bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
@@ -29,7 +29,7 @@
                     @endif
                     <th scope="col" class="px-4 py-2.5">Status</th>
                     <th scope="col" class="whitespace-nowrap px-4 py-2.5">Created On</th>
-                    <th scope="col" class="px-5 py-2.5 text-right sm:px-6">Actions</th>
+                    <th scope="col" class="whitespace-nowrap px-2 py-2.5 text-center">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -76,8 +76,8 @@
                         <td class="whitespace-nowrap px-4 py-2.5 text-slate-500">
                             {{ $category->created_at?->format('M j, Y') ?? '—' }}
                         </td>
-                        <td class="whitespace-nowrap px-5 py-2.5 sm:px-6">
-                            <div class="flex justify-end gap-1">
+                        <td class="whitespace-nowrap px-2 py-2.5">
+                            <div class="flex items-center justify-center gap-1">
                                 @can('view', $category)
                                     <a href="{{ route('role.categories.show', ['roleSlug' => request()->route('roleSlug'), 'id' => $category->id]) }}"
                                         class="icon-button" aria-label="View {{ $category->name }}" title="View details">

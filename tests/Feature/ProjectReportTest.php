@@ -51,8 +51,7 @@ class ProjectReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.projects', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_projects'] === 4
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_projects'] === 4
                 && $summary['active_projects'] === 2
                 && $summary['pending_projects'] === 1
                 && $summary['completed_projects'] === 1
@@ -106,32 +105,30 @@ class ProjectReportTest extends TestCase
         $beneficiary = User::factory()->create();
         $this->donationWithPayment($donor, $health, $statuses['received'], '500.00');
         $this->application($beneficiary, $health, $statuses['assistance_approved'], '200.00');
-        $admin = $this->userWithRole('assistance-admin');
+        $admin = $this->userWithRole('assistant-admin');
 
         $this->actingAs($admin)
             ->get(route('role.reports.projects', [
-                'roleSlug' => 'assistance-admin',
+                'roleSlug' => 'assistant-admin',
                 'project_id' => $health->getKey(),
                 'category_id' => $health->category_id,
                 'status_id' => $statuses['completed']->getKey(),
             ]))
             ->assertOk()
             ->assertSee(route('role.reports.projects.pdf', [
-                'roleSlug' => 'assistance-admin',
+                'roleSlug' => 'assistant-admin',
                 'project_id' => $health->getKey(),
                 'category_id' => $health->category_id,
                 'status_id' => $statuses['completed']->getKey(),
             ]))
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_projects'] === 1
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_projects'] === 1
                 && $summary['active_projects'] === 0
                 && $summary['completed_projects'] === 1
                 && (float) $summary['donations_received'] === 500.0
                 && $summary['assistance_applications'] === 1
                 && (float) $summary['approved_assistance'] === 200.0
             )
-            ->assertViewHas('projects', fn (LengthAwarePaginator $projects): bool =>
-                $projects->count() === 1
+            ->assertViewHas('projects', fn (LengthAwarePaginator $projects): bool => $projects->count() === 1
                 && $projects->getCollection()->first()['name'] === 'Health support'
             );
     }
@@ -166,8 +163,7 @@ class ProjectReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.projects', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['assistance_applications'] === 1
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['assistance_applications'] === 1
             )
             ->assertViewHas('projects', function (LengthAwarePaginator $projects): bool {
                 $project = $projects->getCollection()->first();
@@ -210,8 +206,7 @@ class ProjectReportTest extends TestCase
                 'status_id' => $statuses['active']->getKey(),
             ]))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_projects'] === 12
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_projects'] === 12
                 && $summary['active_projects'] === 12
                 && $summary['assistance_applications'] === 1
                 && (float) $summary['donations_received'] === 100.0
@@ -235,12 +230,10 @@ class ProjectReportTest extends TestCase
                 'page' => 2,
             ]))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_projects'] === 12
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_projects'] === 12
                 && (float) $summary['approved_assistance'] === 250.0
             )
-            ->assertViewHas('projects', fn (LengthAwarePaginator $page): bool =>
-                $page->count() === 2
+            ->assertViewHas('projects', fn (LengthAwarePaginator $page): bool => $page->count() === 2
                 && $page->getCollection()->last()['name'] === 'Pagination project 12'
                 && (float) $page->getCollection()->last()['approved_assistance'] === 250.0
             );
@@ -304,7 +297,7 @@ class ProjectReportTest extends TestCase
             $connection->flushQueryLog();
         }
 
-        $this->assertSame(2, $queryCount);
+        $this->assertSame(3, $queryCount);
         $this->assertSame('100.00', $summaries[$firstProject->getKey()]['income']);
         $this->assertSame('55.00', $summaries[$firstProject->getKey()]['approved_assistance']);
         $this->assertSame('300.00', $summaries[$secondProject->getKey()]['income']);
@@ -331,31 +324,43 @@ class ProjectReportTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $response->getContent());
     }
 
-    public function test_project_report_uses_existing_report_permission(): void
+    public function test_project_report_is_granted_only_to_super_admin_and_assistance_admin(): void
     {
         $this->seed(FoundationRbacSeeder::class);
         $this->addCurrency();
 
-        foreach (['super-admin', 'assistance-admin', 'fund-manager'] as $roleName) {
-            $this->actingAs($this->userWithRole($roleName))
+        foreach (['super-admin', 'assistant-admin'] as $roleName) {
+            $user = $this->userWithRole($roleName);
+            $response = $this->actingAs($user)
                 ->get(route('role.reports.projects', ['roleSlug' => $roleName]))
                 ->assertOk()
                 ->assertSee('Project Report')
                 ->assertSee(route('role.reports.projects', ['roleSlug' => $roleName]), false)
                 ->assertSee('bg-emerald-100 font-semibold text-[#123f35]', false);
+
+            if ($roleName === 'assistant-admin') {
+                $response->assertDontSee('Financial Report');
+            } else {
+                $response->assertSee('Financial Report');
+            }
+
             $this->get(route('role.reports.projects.pdf', ['roleSlug' => $roleName]))
                 ->assertOk()
                 ->assertHeader('content-type', 'application/pdf');
+            $this->get(route('role.reports.projects.csv', ['roleSlug' => $roleName]))
+                ->assertOk();
         }
 
-        $this->flushSession();
-        $this->actingAs($this->userWithRole('user'))
-            ->get(route('role.reports.projects', ['roleSlug' => 'user']))
-            ->assertForbidden();
-        $this->get(route('role.reports.projects.pdf', ['roleSlug' => 'user']))
-            ->assertForbidden();
-        $this->get(route('role.reports.projects.csv', ['roleSlug' => 'user']))
-            ->assertForbidden();
+        foreach (['fund-manager', 'user'] as $roleName) {
+            $this->flushSession();
+            $this->actingAs($this->userWithRole($roleName))
+                ->get(route('role.reports.projects', ['roleSlug' => $roleName]))
+                ->assertForbidden();
+            $this->get(route('role.reports.projects.pdf', ['roleSlug' => $roleName]))
+                ->assertForbidden();
+            $this->get(route('role.reports.projects.csv', ['roleSlug' => $roleName]))
+                ->assertForbidden();
+        }
     }
 
     private function addCurrency(): void

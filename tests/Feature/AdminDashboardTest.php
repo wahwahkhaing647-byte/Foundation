@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\RoleAssignmentInterface;
 use App\Models\ActivityLog;
 use App\Models\Category;
 use App\Models\MasterDataCategory;
@@ -9,6 +10,7 @@ use App\Models\MasterDataItem;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
+use App\Models\RoleAssignmentChange;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
 use App\Support\AdminDashboardAccess;
@@ -33,7 +35,7 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Apply for Fund Manager')
             ->assertSee('Apply for Assistant Admin')
             ->assertSee(route('register', ['role' => 'fund-manager']), false)
-            ->assertSee(route('register', ['role' => 'assistance-admin']), false)
+            ->assertSee(route('register', ['role' => 'assistant-admin']), false)
             ->assertSee('Log in');
 
         $user = User::factory()->create();
@@ -72,7 +74,7 @@ class AdminDashboardTest extends TestCase
             ->get(route('role-applications.create'))
             ->assertOk()
             ->assertSee('Requested role')
-            ->assertSee('value="assistance-admin"', false)
+            ->assertSee('value="assistant-admin"', false)
             ->assertSee('Assistant Admin')
             ->assertSee('Reason for applying')
             ->assertSee('name="role"', false)
@@ -491,7 +493,7 @@ class AdminDashboardTest extends TestCase
             'guard_name' => 'web',
         ]);
         $assistantAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $fundsPermission = Permission::create(['name' => 'view funds', 'guard_name' => 'web']);
@@ -519,11 +521,23 @@ class AdminDashboardTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $updatedUser = $user->fresh();
+        $this->assertSame([$fundManagerRole->getKey()], $updatedUser->roles()->pluck('roles.id')->all());
+        $change = RoleAssignmentChange::query()
+            ->where('user_id', $user->getKey())
+            ->where('status', RoleAssignmentChange::STATUS_PENDING)
+            ->firstOrFail();
+        $this->assertSame($assistantAdminRole->getKey(), (int) $change->target_role_id);
+        $this->assertTrue($updatedUser->can('view funds'));
+        $this->assertFalse($updatedUser->can('review assistance applications'));
+
+        app(RoleAssignmentInterface::class)->confirmRoleAssignmentChange($updatedUser, $change);
+
+        $updatedUser = $user->fresh();
         $this->assertSame([$assistantAdminRole->getKey()], $updatedUser->roles()->pluck('roles.id')->all());
         $this->assertFalse($updatedUser->hasRole($fundManagerRole));
         $this->assertFalse($updatedUser->can('view funds'));
         $this->assertTrue($updatedUser->can('review assistance applications'));
-        $this->assertRoleChangeLogged($user, $admin, $fundManagerRole, $assistantAdminRole);
+        $this->assertSame(RoleAssignmentChange::STATUS_CONFIRMED, $change->fresh()->status);
     }
 
     public function test_super_admin_can_change_fund_manager_and_assistant_admin_back_to_user(): void
@@ -531,7 +545,7 @@ class AdminDashboardTest extends TestCase
         $admin = $this->createAdminUser();
         $userRole = Role::query()->firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
 
-        foreach (['fund-manager', 'assistance-admin'] as $roleName) {
+        foreach (['fund-manager', 'assistant-admin'] as $roleName) {
             $staffRole = Role::query()->firstOrCreate([
                 'name' => $roleName,
                 'guard_name' => 'web',
@@ -554,10 +568,22 @@ class AdminDashboardTest extends TestCase
                 ->assertSessionHasNoErrors();
 
             $updatedAccount = $account->fresh();
+            $this->assertTrue($updatedAccount->hasRole($staffRole));
+            $this->assertFalse($updatedAccount->hasRole($userRole));
+            $this->assertCount(1, $updatedAccount->roles);
+            $change = RoleAssignmentChange::query()
+                ->where('user_id', $account->getKey())
+                ->where('status', RoleAssignmentChange::STATUS_PENDING)
+                ->firstOrFail();
+            $this->assertSame($userRole->getKey(), (int) $change->target_role_id);
+
+            app(RoleAssignmentInterface::class)->confirmRoleAssignmentChange($updatedAccount, $change);
+
+            $updatedAccount = $account->fresh();
             $this->assertTrue($updatedAccount->hasRole($userRole));
             $this->assertFalse($updatedAccount->hasRole($staffRole));
             $this->assertCount(1, $updatedAccount->roles);
-            $this->assertRoleChangeLogged($account, $admin, $staffRole, $userRole);
+            $this->assertSame(RoleAssignmentChange::STATUS_CONFIRMED, $change->fresh()->status);
         }
     }
 

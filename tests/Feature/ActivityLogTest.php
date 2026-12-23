@@ -3,16 +3,15 @@
 namespace Tests\Feature;
 
 use App\Contracts\ActivityLogInterface;
-use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
 use App\Repositories\ActivityLogRepository;
 use App\Services\ActivityLogService;
 use Carbon\CarbonImmutable;
+use Database\Seeders\FoundationRbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Database\Seeders\FoundationRbacSeeder;
 use LogicException;
 use RuntimeException;
 use Tests\TestCase;
@@ -165,7 +164,7 @@ class ActivityLogTest extends TestCase
         $this->seed(FoundationRbacSeeder::class);
         $superAdminRole = Role::query()->where('name', 'super-admin')->firstOrFail();
         $fundManagerRole = Role::query()->where('name', 'fund-manager')->firstOrFail();
-        $assistanceAdminRole = Role::query()->where('name', 'assistance-admin')->firstOrFail();
+        $assistanceAdminRole = Role::query()->where('name', 'assistant-admin')->firstOrFail();
         $userRole = Role::query()->where('name', 'user')->firstOrFail();
         $this->assertTrue($superAdminRole->hasPermissionTo('view activity logs'));
         $this->assertFalse($fundManagerRole->hasPermissionTo('view activity logs'));
@@ -189,19 +188,17 @@ class ActivityLogTest extends TestCase
         $this->get(route('role.activity-logs.index', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSee('Activity History')
-            ->assertSee('name="search"', false)
-            ->assertSee('name="action"', false)
+            ->assertSee('name="module"', false)
+            ->assertSee('name="from"', false)
+            ->assertSee('name="to"', false)
             ->assertSee('Role assigned to user.')
             ->assertSee($superAdmin->name);
 
         $this->get(route('role.activity-logs.index', [
             'roleSlug' => 'super-admin',
-            'user_id' => $superAdmin->getKey(),
             'module' => 'User Management',
-            'action' => 'Role Assigned',
             'from' => today()->toDateString(),
             'to' => today()->toDateString(),
-            'search' => 'Role assigned',
         ]))
             ->assertOk()
             ->assertSee('Role assigned to user.');

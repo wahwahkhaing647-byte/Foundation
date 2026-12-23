@@ -35,7 +35,7 @@ class SuperAdminDashboardDesignTest extends TestCase
             'manage permissions',
             'manage system permissions',
             'view funds',
-        ])->map(static fn (string $name): Permission => Permission::query()->create([
+        ])->map(static fn (string $name): Permission => Permission::query()->firstOrCreate([
             'name' => $name,
             'guard_name' => 'web',
         ]));
@@ -88,7 +88,7 @@ class SuperAdminDashboardDesignTest extends TestCase
             'manage roles',
             'manage permissions',
             'view activity logs',
-            'view reports',
+            'view financial reports',
             'view contact messages',
             'view categories',
             'view projects',
@@ -96,7 +96,7 @@ class SuperAdminDashboardDesignTest extends TestCase
             'view funds',
             'review assistance applications',
             'review role applications',
-        ])->map(static fn (string $name): Permission => Permission::query()->create([
+        ])->map(static fn (string $name): Permission => Permission::query()->firstOrCreate([
             'name' => $name,
             'guard_name' => 'web',
         ]));

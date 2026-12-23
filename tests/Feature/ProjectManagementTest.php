@@ -4,6 +4,7 @@ namespace Tests\Feature;
 use App\Contracts\ActivityLogInterface;
 use App\Models\Category;
 use App\Models\Donation;
+use App\Models\DonationPayment;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Permission;
@@ -864,7 +865,7 @@ class ProjectManagementTest extends TestCase
         );
         $regularUser->assignRole($regularMemberRole);
 
-        $this->actingAs($regularUser)
+        $memberHome = $this->actingAs($regularUser)
             ->get(route('home'))
             ->assertOk()
             ->assertSee('Visible saved project')
@@ -874,6 +875,12 @@ class ProjectManagementTest extends TestCase
             ->assertSee('aria-label="Notifications"', false)
             ->assertDontSee('View Profile')
             ->assertDontSee('Inactive saved project');
+
+        $ctaStart = strpos($memberHome->getContent(), '<section id="cta-banner"');
+        $this->assertNotFalse($ctaStart);
+        $ctaMarkup = explode('</section>', substr($memberHome->getContent(), $ctaStart), 2)[0];
+        $this->assertSame(2, substr_count($ctaMarkup, 'href="'.route('public.projects.index').'"'));
+        $this->assertStringNotContainsString('href="'.route('register').'"', $ctaMarkup);
 
         $this->actingAs($regularUser)
             ->get(route('user.home'))
@@ -1108,6 +1115,12 @@ class ProjectManagementTest extends TestCase
         $project  = Project::query()->create(
             $this->projectData($admin, $category, $active, $active)
         );
+        $project->update([
+            'start_date' => today()->subDay()->toDateString(),
+            'end_date' => today()->addDay()->toDateString(),
+            'application_start_date' => today()->subDay()->toDateString(),
+            'application_deadline' => today()->addDay()->toDateString(),
+        ]);
 
         $paymentStatuses = MasterDataCategory::query()->firstOrCreate(
             ['key' => 'payment-status'],
@@ -1140,7 +1153,7 @@ class ProjectManagementTest extends TestCase
             'guard_name' => 'web',
         ]);
         $donorRole->givePermissionTo(
-            collect(['donate', 'view own donations'])
+            collect(['donate', 'view own donations', 'submit assistance applications'])
                 ->map(fn (string $name) => Permission::query()->firstOrCreate([
                     'name' => $name,
                     'guard_name' => 'web',
@@ -1167,8 +1180,53 @@ class ProjectManagementTest extends TestCase
         $this->assertStringNotContainsString('kpay-proof.png', json_encode($submissionNotification->data));
         $this->assertStringNotContainsString($donor->email, json_encode($submissionNotification->data));
 
-        $donation     = Donation::query()->with('status', 'payments.status', 'payments.media')->firstOrFail();
+        $donation = Donation::query()
+            ->where('user_id', $donor->getKey())
+            ->with('status', 'payments.status', 'payments.media')
+            ->firstOrFail();
         $firstPayment = $donation->payments->firstOrFail();
+        $receivedStatus = MasterDataItem::query()
+            ->where('master_data_category_id', $paymentStatuses->id)
+            ->where('key', 'received')
+            ->firstOrFail();
+        $goalDonation = Donation::query()->create([
+            'user_id' => User::factory()->create()->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '25000.00',
+            'status_id' => $receivedStatus->getKey(),
+            'donated_at' => now(),
+            'confirmed_at' => now(),
+        ]);
+        DonationPayment::query()->create([
+            'donation_id' => $goalDonation->getKey(),
+            'amount' => '25000.00',
+            'method' => 'cash',
+            'status_id' => $receivedStatus->getKey(),
+            'verified_at' => now(),
+        ]);
+        $this->assertTrue(app(\App\Services\ProjectFundTotals::class)->targetReached($project));
+
+        $this->actingAs($donor)
+            ->get(route('public.projects.index'))
+            ->assertOk()
+            ->assertSee('This project has reached its fundraising target. New donations are closed.')
+            ->assertSee('Apply');
+        $this->get(route('public.projects.show', ['id' => $project->getKey()]))
+            ->assertOk()
+            ->assertSee('This project has reached its fundraising target. New donations are closed.')
+            ->assertSee('Apply for Assistance');
+        $this->get(route('donations.create', $project))
+            ->assertOk()
+            ->assertSee('This project has reached its fundraising target. New donations are closed.');
+        $this->from(route('public.projects.show', ['id' => $project->getKey()]))
+            ->post(route('donations.pledge', $project), [
+                'amount' => 1000,
+                'payment_method' => 'cash',
+            ])
+            ->assertRedirect(route('public.projects.show', ['id' => $project->getKey()]))
+            ->assertSessionHasErrors('project');
+        $this->assertSame(2, Donation::query()->where('project_id', $project->getKey())->count());
+
         $this->assertDatabaseHas('activity_logs', [
             'user_id'      => $donor->getKey(),
             'action'       => 'Created',
@@ -1309,6 +1367,7 @@ class ProjectManagementTest extends TestCase
         ])
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status');
+        $this->assertSame(2, Donation::query()->where('project_id', $project->getKey())->count());
         $resubmissionNotifications = $admin->notifications()
             ->where('data->event', 'donation_payment.submitted')
             ->get();
@@ -1505,6 +1564,7 @@ class ProjectManagementTest extends TestCase
             ->assertDontSee('Verify full payment')
             ->assertDontSee('Reject this attempt');
 
+        $project->update(['target_fund_amount' => '100000.00']);
         $this->actingAs($donor)
             ->post(route('donations.pledge', $project), [
                 'amount'         => 15000,
@@ -1513,7 +1573,11 @@ class ProjectManagementTest extends TestCase
             ->assertRedirect(route('donations.mine'))
             ->assertSessionHas('status', 'Donation and cash payment submitted. An administrator will confirm receipt.');
 
-        $cashDonation = Donation::query()->where('id', '!=', $donation->id)->with('payments.status')->firstOrFail();
+        $cashDonation = Donation::query()
+            ->where('user_id', $donor->getKey())
+            ->where('id', '!=', $donation->id)
+            ->with('payments.status')
+            ->firstOrFail();
         $cashPayment  = $cashDonation->payments->firstOrFail();
         $this->assertSame('awaiting_collection', $cashPayment->status?->key);
         $this->assertNull($cashPayment->transaction_reference);

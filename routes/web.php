@@ -239,15 +239,15 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('contact-messages.status.update');
 
         Route::get('/reports/financial', [ReportController::class, 'financial'])
-            ->middleware('can:view reports')
+            ->middleware('can:view financial reports')
             ->name('reports.financial');
 
         Route::get('/reports/financial/export/pdf', [ReportController::class, 'financialPdf'])
-            ->middleware('can:view reports')
+            ->middleware('can:view financial reports')
             ->name('reports.financial.pdf');
 
         Route::get('/reports/financial/export/csv', [ReportController::class, 'financialCsv'])
-            ->middleware('can:view reports')
+            ->middleware('can:view financial reports')
             ->name('reports.financial.csv');
 
         Route::get('/reports/donations', [ReportController::class, 'donations'])
@@ -271,15 +271,15 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('reports.assistance.csv');
 
         Route::get('/reports/projects', [ReportController::class, 'projects'])
-            ->middleware('can:view reports')
+            ->middleware('can:view project reports')
             ->name('reports.projects');
 
         Route::get('/reports/projects/export/pdf', [ReportController::class, 'projectsPdf'])
-            ->middleware('can:view reports')
+            ->middleware('can:view project reports')
             ->name('reports.projects.pdf');
 
         Route::get('/reports/projects/export/csv', [ReportController::class, 'projectsCsv'])
-            ->middleware('can:view reports')
+            ->middleware('can:view project reports')
             ->name('reports.projects.csv');
 
         // Profile

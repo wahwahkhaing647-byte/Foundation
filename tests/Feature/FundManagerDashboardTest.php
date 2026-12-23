@@ -357,7 +357,7 @@ class FundManagerDashboardTest extends TestCase
         $fundManager = User::factory()->create();
         $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
         $assistanceAdmin = User::factory()->create();
-        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
+        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistant-admin')->firstOrFail());
 
         $extractSidebar = static function (string $html): string {
             $idPosition = strpos($html, 'id="workspace-sidebar"');
@@ -375,6 +375,33 @@ class FundManagerDashboardTest extends TestCase
             $end = strpos($html, '</aside>', $start);
 
             return $end === false ? '' : substr($html, $start, $end - $start + strlen('</aside>'));
+        };
+        $extractMenu = static function (string $sidebar, string $menuId): string {
+            $start = strpos($sidebar, 'id="'.$menuId.'"');
+
+            if ($start === false) {
+                return '';
+            }
+
+            $end = strpos($sidebar, '</div>', $start);
+
+            return $end === false ? '' : substr($sidebar, $start, $end - $start);
+        };
+        $assertDonationsUnderAssistance = function (string $sidebar, string $roleSlug): void {
+            $assistanceApplicationsPosition = strpos($sidebar, 'title="Assistance Applications"');
+            $donationsPosition = strpos(
+                $sidebar,
+                'href="'.route('role.donations.index', ['roleSlug' => $roleSlug]).'"'
+            );
+            $reportsPosition = strpos($sidebar, 'id="reports-menu"');
+
+            $this->assertTrue(
+                $assistanceApplicationsPosition !== false
+                && $donationsPosition !== false
+                && $reportsPosition !== false
+                && $assistanceApplicationsPosition < $donationsPosition
+                && $donationsPosition < $reportsPosition
+            );
         };
         $superAdminResponse = $this->actingAs($superAdmin)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
@@ -402,6 +429,26 @@ class FundManagerDashboardTest extends TestCase
         ] as $href) {
             $this->assertSame(1, substr_count($superAdminSidebar, 'href="'.$href.'"'));
         }
+        $superAdminFundMenu = $extractMenu($superAdminSidebar, 'fund-management-menu');
+        $superAdminReportsMenu = $extractMenu($superAdminSidebar, 'reports-menu');
+        $this->assertStringContainsString('Payment Verification', $superAdminFundMenu);
+        $this->assertStringNotContainsString(
+            'href="'.route('role.donations.index', ['roleSlug' => 'super-admin']).'"',
+            $superAdminFundMenu
+        );
+        $this->assertStringNotContainsString(
+            'href="'.route('role.reports.financial', ['roleSlug' => 'super-admin']).'"',
+            $superAdminFundMenu
+        );
+        $this->assertStringNotContainsString(
+            'href="'.route('role.donations.index', ['roleSlug' => 'super-admin']).'"',
+            $superAdminReportsMenu
+        );
+        $assertDonationsUnderAssistance($superAdminSidebar, 'super-admin');
+        $this->assertStringContainsString(
+            'href="'.route('role.reports.financial', ['roleSlug' => 'super-admin']).'"',
+            $superAdminReportsMenu
+        );
 
         $fundManagerResponse = $this->actingAs($fundManager)
             ->get(route('role.dashboard', ['roleSlug' => 'fund-manager']))
@@ -428,25 +475,52 @@ class FundManagerDashboardTest extends TestCase
         ] as $href) {
             $this->assertSame(1, substr_count($fundManagerSidebar, 'href="'.$href.'"'));
         }
+        $fundManagerFundMenu = $extractMenu($fundManagerSidebar, 'fund-management-menu');
+        $fundManagerReportsMenu = $extractMenu($fundManagerSidebar, 'reports-menu');
+        $this->assertStringNotContainsString(
+            'href="'.route('role.donations.index', ['roleSlug' => 'fund-manager']).'"',
+            $fundManagerFundMenu
+        );
+        $this->assertStringNotContainsString(
+            'href="'.route('role.reports.financial', ['roleSlug' => 'fund-manager']).'"',
+            $fundManagerFundMenu
+        );
+        $this->assertStringNotContainsString(
+            'href="'.route('role.donations.index', ['roleSlug' => 'fund-manager']).'"',
+            $fundManagerReportsMenu
+        );
+        $assertDonationsUnderAssistance($fundManagerSidebar, 'fund-manager');
+        $this->assertStringContainsString(
+            'href="'.route('role.reports.financial', ['roleSlug' => 'fund-manager']).'"',
+            $fundManagerReportsMenu
+        );
         $this->get(route('role.financial-assistance-applications.review', ['roleSlug' => 'fund-manager']))
             ->assertOk()
             ->assertDontSee('Export CSV');
         $this->assertFalse($fundManager->can('review assistance applications'));
 
         $assistanceAdminResponse = $this->actingAs($assistanceAdmin)
-            ->get(route('role.dashboard', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.dashboard', ['roleSlug' => 'assistant-admin']))
             ->assertOk();
         $assistanceAdminSidebar = $extractSidebar($assistanceAdminResponse->getContent());
         $this->assertNotSame('', $assistanceAdminSidebar);
         $this->assertStringContainsString('Assistance Applications', $assistanceAdminSidebar);
         $this->assertStringNotContainsString('Fund Management', $assistanceAdminSidebar);
-        $this->assertStringNotContainsString('Donations', $assistanceAdminSidebar);
+        $this->assertStringContainsString('Donations', $assistanceAdminSidebar);
         $this->assertStringNotContainsString('Payment Verification', $assistanceAdminSidebar);
         $this->assertStringNotContainsString('Disbursements', $assistanceAdminSidebar);
+        $this->assertTrue($assistanceAdmin->can('view donations'));
+        $this->assertFalse($assistanceAdmin->can('view payments'));
+        $assistanceAdminReportsMenu = $extractMenu($assistanceAdminSidebar, 'reports-menu');
+        $this->assertStringNotContainsString(
+            'href="'.route('role.donations.index', ['roleSlug' => 'assistant-admin']).'"',
+            $assistanceAdminReportsMenu
+        );
+        $assertDonationsUnderAssistance($assistanceAdminSidebar, 'assistant-admin');
         $this->assertSame(1, substr_count(
             $assistanceAdminSidebar,
             'href="'.route('role.financial-assistance-applications.review', [
-                'roleSlug' => 'assistance-admin',
+                'roleSlug' => 'assistant-admin',
             ]).'"'
         ));
         $this->assertTrue($assistanceAdmin->can('review assistance applications'));

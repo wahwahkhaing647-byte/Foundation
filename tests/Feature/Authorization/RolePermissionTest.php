@@ -7,9 +7,13 @@ use App\Models\ActivityLog;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Permissions;
+use App\Services\roles;
+use App\Services\users;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -271,22 +275,22 @@ class RolePermissionTest extends TestCase
         $customRole = Role::create(['name' => 'custom-fund-role', 'guard_name' => 'web']);
 
         try {
-            app(\App\Services\roles::class)->updateWithPermissions($customRole, [
+            app(roles::class)->updateWithPermissions($customRole, [
                 'name' => $customRole->name,
                 'permissions' => [$disbursementPermission->getKey()],
             ]);
             $this->fail('A custom role must not receive manage disbursements.');
-        } catch (\Illuminate\Validation\ValidationException $exception) {
+        } catch (ValidationException $exception) {
             $this->assertArrayHasKey('permissions', $exception->errors());
         }
 
         try {
-            app(\App\Services\Permissions::class)->assignPermissionToRole(
+            app(Permissions::class)->assignPermissionToRole(
                 (int) $customRole->getKey(),
                 (int) $disbursementPermission->getKey()
             );
             $this->fail('The permission service must enforce disbursement role exclusivity.');
-        } catch (\Illuminate\Validation\ValidationException $exception) {
+        } catch (ValidationException $exception) {
             $this->assertArrayHasKey('permission', $exception->errors());
         }
 
@@ -296,7 +300,7 @@ class RolePermissionTest extends TestCase
         ]);
 
         $fundManager = Role::create(['name' => 'fund-manager', 'guard_name' => 'web']);
-        app(\App\Services\roles::class)->updateWithPermissions($fundManager, [
+        app(roles::class)->updateWithPermissions($fundManager, [
             'name' => 'fund-manager',
             'permissions' => [$disbursementPermission->getKey()],
         ]);
@@ -356,7 +360,7 @@ class RolePermissionTest extends TestCase
         $target = User::factory()->create();
 
         $this->actingAs($superAdmin);
-        app(\App\Services\users::class)->assignRoleToUser($target->getKey(), $targetRole->getKey());
+        app(users::class)->assignRoleToUser($target->getKey(), $targetRole->getKey());
 
         $this->assertDatabaseHas('model_has_roles', [
             'role_id' => $targetRole->getKey(),
@@ -423,7 +427,7 @@ class RolePermissionTest extends TestCase
         $roles = collect([
             'super-admin',
             'fund-manager',
-            'assistance-admin',
+            'assistant-admin',
             'user',
             'custom-fund-role',
         ])->mapWithKeys(fn (string $name): array => [
@@ -436,7 +440,7 @@ class RolePermissionTest extends TestCase
         foreach ($roles as $role) {
             $role->givePermissionTo($manageDisbursements);
         }
-        $roles['assistance-admin']->givePermissionTo($viewFunds);
+        $roles['assistant-admin']->givePermissionTo($viewFunds);
         $user = User::factory()->create();
         $user->givePermissionTo($manageDisbursements);
         $otherModelType = 'App\\\\Models\\\\AuditOnlyModel';
@@ -457,14 +461,14 @@ class RolePermissionTest extends TestCase
                 'permission_id' => $manageDisbursements->getKey(),
             ]);
         }
-        foreach (['assistance-admin', 'user', 'custom-fund-role'] as $name) {
+        foreach (['assistant-admin', 'user', 'custom-fund-role'] as $name) {
             $this->assertDatabaseMissing('role_has_permissions', [
                 'role_id' => $roles[$name]->getKey(),
                 'permission_id' => $manageDisbursements->getKey(),
             ]);
         }
         $this->assertDatabaseHas('role_has_permissions', [
-            'role_id' => $roles['assistance-admin']->getKey(),
+            'role_id' => $roles['assistant-admin']->getKey(),
             'permission_id' => $viewFunds->getKey(),
         ]);
         $this->assertDatabaseMissing('model_has_permissions', [

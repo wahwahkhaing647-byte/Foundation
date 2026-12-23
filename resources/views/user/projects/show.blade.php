@@ -1,9 +1,14 @@
 @extends('layouts.public')
 @section('title', $data->name)
 
+@inject('fundTotals', 'App\Services\ProjectFundTotals')
+@inject('currency', 'App\Services\CurrencyService')
+
 @section('content')
 @php
-$donationsOpen = $data->isDonationOpen();
+$summary = $fundTotals->summary($data);
+$targetReached = $summary['target_reached'];
+$donationsOpen = $data->isDonationOpen() && ! $targetReached;
 $applicationsOpen = $data->isApplicationOpen();
 $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applications') ?? false;
 $projectImages = $data->media->filter(
@@ -30,9 +35,6 @@ $applyUrl = auth()->guest()
 ? route('financial-assistance-applications.create', ['project' => $data])
 : null);
 @endphp
-@inject('fundTotals', 'App\Services\ProjectFundTotals')
-@inject('currency', 'App\Services\CurrencyService')
-@php($summary = $fundTotals->summary($data))
 
 <section class="bg-[#F4F8F5] py-8 sm:py-10">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -161,6 +163,7 @@ $applyUrl = auth()->guest()
                     <div class="mt-7 grid grid-cols-2 gap-3">
                         <x-donations.form
                             :project="$data"
+                            :target-reached="$targetReached"
                             class="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#176b67] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#125d59]"
                         >
                             <x-icon name="heart" class="mr-2 h-4 w-4" />
@@ -266,7 +269,7 @@ $applyUrl = auth()->guest()
 
                     <div class="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
                         <p class="flex items-center gap-2 text-xs text-slate-500"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Real-time ledger synced with Foundation treasury approvals.</p>
-                        <x-donations.form :project="$data" class="inline-flex h-11 items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-700 px-4 text-sm font-extrabold text-white transition hover:bg-emerald-800">
+                        <x-donations.form :project="$data" :target-reached="$targetReached" class="inline-flex h-11 items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-700 px-4 text-sm font-extrabold text-white transition hover:bg-emerald-800">
                             Contribute to This Fund
                             <x-icon name="arrow-right" class="h-4 w-4" />
                         </x-donations.form>

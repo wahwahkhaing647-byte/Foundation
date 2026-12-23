@@ -28,7 +28,7 @@ class FinancialAssistanceReportTest extends TestCase
         $beneficiaryOne = User::factory()->create(['email' => 'private-beneficiary@example.test']);
         $beneficiaryTwo = User::factory()->create();
         $beneficiaryThree = User::factory()->create();
-        $admin = $this->userWithRole('assistance-admin');
+        $admin = $this->userWithRole('assistant-admin');
 
         $this->application($beneficiaryOne, $education, $statuses['approved'], '1000.00', '2026-04-10 09:00:00', '2026-04-12 11:00:00');
         $this->application($beneficiaryOne, $education, $statuses['approved'], '500.00');
@@ -36,10 +36,9 @@ class FinancialAssistanceReportTest extends TestCase
         $this->application($beneficiaryThree, $health, $statuses['rejected'], '900.00');
 
         $this->actingAs($admin)
-            ->get(route('role.reports.assistance', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.reports.assistance', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_applications'] === 4
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_applications'] === 4
                 && $summary['pending_applications'] === 1
                 && $summary['approved_applications'] === 2
                 && $summary['rejected_applications'] === 1
@@ -108,12 +107,12 @@ class FinancialAssistanceReportTest extends TestCase
         $this->app->instance(ReportExportService::class, $exporter);
 
         $this->actingAs($admin)
-            ->get(route('role.reports.assistance.pdf', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.reports.assistance.pdf', ['roleSlug' => 'assistant-admin']))
             ->assertOk();
 
         $this->app->forgetInstance(ReportExportService::class);
         $csvResponse = $this->get(route('role.reports.assistance.csv', [
-            'roleSlug' => 'assistance-admin',
+            'roleSlug' => 'assistant-admin',
         ]))->assertOk();
         $csv = $csvResponse->streamedContent();
         $this->assertStringContainsString('Financial Assistance Report', $csv);
@@ -157,16 +156,14 @@ class FinancialAssistanceReportTest extends TestCase
                 'to_date' => '2026-04-15',
             ]))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool =>
-                $summary['total_applications'] === 0
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_applications'] === 0
                 && $summary['approved_applications'] === 0
                 && $summary['rejected_applications'] === 0
                 && (float) $summary['approved_amount'] === 0.0
                 && (float) $summary['paid_assistance'] === 750.0
                 && $summary['paid_approved_applications'] === 1
             )
-            ->assertViewHas('projects', fn ($projects): bool =>
-                $projects->count() === 1
+            ->assertViewHas('projects', fn ($projects): bool => $projects->count() === 1
                 && $projects->first()['name'] === $project->name
                 && $projects->first()['application_count'] === 0
                 && $projects->first()['paid_count'] === 1
@@ -183,11 +180,10 @@ class FinancialAssistanceReportTest extends TestCase
         $exporter = \Mockery::mock(ReportExportService::class);
         $exporter->shouldReceive('assistance')
             ->once()
-            ->with(\Mockery::on(static fn (array $data): bool =>
-                $data['filters'] === [
-                    'from_date' => '2026-04-15',
-                    'to_date' => '2026-04-15',
-                ]
+            ->with(\Mockery::on(static fn (array $data): bool => $data['filters'] === [
+                'from_date' => '2026-04-15',
+                'to_date' => '2026-04-15',
+            ]
                 && $data['summary']['total_applications'] === 0
                 && (float) $data['summary']['approved_amount'] === 0.0
                 && (float) $data['summary']['paid_assistance'] === 750.0
@@ -210,22 +206,22 @@ class FinancialAssistanceReportTest extends TestCase
     {
         $this->seed(FoundationRbacSeeder::class);
         $this->addCurrency();
-        $admin = $this->userWithRole('assistance-admin');
+        $admin = $this->userWithRole('assistant-admin');
 
         $this->actingAs($admin)
-            ->get(route('role.reports.assistance', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.reports.assistance', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
             ->assertSee('Total Applications')
             ->assertSee('MMK 0')
             ->assertSee('No assistance applications in this date range')
-            ->assertSee(route('role.reports.assistance.pdf', ['roleSlug' => 'assistance-admin']), false);
+            ->assertSee(route('role.reports.assistance.pdf', ['roleSlug' => 'assistant-admin']), false);
 
         $this->get(route('role.reports.assistance', [
-            'roleSlug' => 'assistance-admin',
+            'roleSlug' => 'assistant-admin',
             'from_date' => '2026-04-15',
         ]))->assertOk();
 
-        $response = $this->get(route('role.reports.assistance.pdf', ['roleSlug' => 'assistance-admin']));
+        $response = $this->get(route('role.reports.assistance.pdf', ['roleSlug' => 'assistant-admin']));
         $response->assertOk()
             ->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
@@ -236,7 +232,7 @@ class FinancialAssistanceReportTest extends TestCase
         $this->seed(FoundationRbacSeeder::class);
         $this->addCurrency();
 
-        foreach (['super-admin', 'assistance-admin'] as $roleName) {
+        foreach (['super-admin', 'assistant-admin'] as $roleName) {
             $this->actingAs($this->userWithRole($roleName))
                 ->get(route('role.reports.assistance', ['roleSlug' => $roleName]))
                 ->assertOk()

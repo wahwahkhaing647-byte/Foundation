@@ -2,15 +2,15 @@
 
 return [
     'roles' => [
-        'default'           => env('FOUNDATION_DEFAULT_ROLE', 'user'),
+        'default' => env('FOUNDATION_DEFAULT_ROLE', 'user'),
 
         'approval_required' => [
             'fund-manager',
-            'assistance-admin',
+            'assistant-admin',
         ],
 
         'mutually_exclusive' => [
-            ['assistance-admin', 'fund-manager'],
+            ['assistant-admin', 'fund-manager'],
         ],
     ],
 ];

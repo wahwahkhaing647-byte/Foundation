@@ -2,23 +2,17 @@
 namespace App\Services;
 
 use App\Contracts\FinancialAssistanceApplicationInterface;
-use App\Models\AssistanceDisbursement;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\Media;
-use App\Models\Project;
 use App\Models\User;
-use App\Support\AdminDashboardAccess;
 use App\Notifications\AdminResponseNotification;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Support\AdminDashboardAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use Throwable;
 
 class FinancialAssistanceApplicationService extends Common
 {
@@ -26,8 +20,7 @@ class FinancialAssistanceApplicationService extends Common
 
     public function __construct(
         FinancialAssistanceApplicationInterface $repository,
-        private readonly Projects $projects,
-        private readonly CurrencyService $currency,
+        private readonly FinancialAssistanceApplicationQueryService $queries,
         private readonly ProjectFundTotals $fundTotals,
         private readonly ActivityLogService $activityLogs,
         private readonly NotificationRecipientService $notificationRecipients
@@ -36,227 +29,29 @@ class FinancialAssistanceApplicationService extends Common
         $this->applicationRepository = $repository;
     }
 
-    public function allByRole(?string $role = null): LengthAwarePaginator
+    public function allByRole(?string $role = null)
     {
-        if ($this->isReviewRoute()) {
-            Gate::authorize('viewAll', FinancialAssistanceApplication::class);
-        }
-
-        if (
-            ! $this->isReviewRoute()
-            && request()->user() instanceof User
-            && AdminDashboardAccess::isStaffRole(request()->user())
-        ) {
-            abort(403);
-        }
-
-        return request()->routeIs(
-            'financial-assistance-applications.review',
-            'role.financial-assistance-applications.review'
-        )
-            ? $this->applicationRepository->getReviewApplications()
-            : $this->applicationRepository->getUserApplications(request()->user());
+        return $this->queries->allByRole($role);
     }
 
-    public function search(array $filters): LengthAwarePaginator
+    public function search(array $filters)
     {
-        if ($this->isReviewRoute()) {
-            Gate::authorize('viewAll', FinancialAssistanceApplication::class);
-
-            return $this->applicationRepository->getReviewApplications($this->reviewFilters($filters));
-        }
-
-        if (request()->user() instanceof User && AdminDashboardAccess::isStaffRole(request()->user())) {
-            abort(403);
-        }
-
-        return $this->applicationRepository->getUserApplications(request()->user());
+        return $this->queries->search($filters);
     }
 
     public function getIndexData(): array
     {
-        $isReviewRoute = $this->isReviewRoute();
-
-        return [
-            'applications' => $isReviewRoute
-                ? $this->applicationRepository->getReviewApplications($this->reviewFilters(request()->query()))
-                : $this->allByRole(),
-            'currency'     => $this->currency,
-            ...($isReviewRoute ? [
-                'reviewSummary' => $this->applicationRepository->reviewApplicationsSummary(),
-                'reviewProjects' => $this->applicationRepository->projectsForReview(),
-                'filters' => $this->reviewFilters(request()->query()),
-            ] : []),
-        ];
-    }
-
-    public function exportReviewCsv(array $filters): StreamedResponse
-    {
-        Gate::authorize('review assistance applications');
-
-        $query = $this->applicationRepository
-            ->reviewApplicationsExportQuery($this->reviewFilters($filters));
-        $safeCsvText = static fn (?string $value): string => $value !== null
-            && preg_match('/^[=+\-@]/', $value) === 1
-                ? "'".$value
-                : ($value ?? '');
-
-        return response()->streamDownload(static function () use ($query, $safeCsvText): void {
-            $output = fopen('php://output', 'wb');
-
-            if ($output === false) {
-                throw new RuntimeException('Unable to open the CSV output stream.');
-            }
-
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, [
-                'Case ID',
-                'Applicant',
-                'Email',
-                'Project',
-                'Requested Amount',
-                'Approved Amount',
-                'Status',
-                'Submitted Date',
-            ]);
-
-            $query->chunkById(500, static function ($applications) use ($output, $safeCsvText): void {
-                foreach ($applications as $application) {
-                    fputcsv($output, [
-                        $application->getKey(),
-                        $safeCsvText($application->user?->name),
-                        $safeCsvText($application->user?->email),
-                        $safeCsvText($application->project?->name),
-                        $application->requested_amount,
-                        $application->approved_amount,
-                        $safeCsvText($application->status?->label ?? $application->status?->value),
-                        $application->created_at?->format('Y-m-d') ?? '',
-                    ]);
-                }
-            });
-
-            fclose($output);
-        }, 'financial-assistance-applications-'.now()->format('Ymd-His').'.csv', [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
-    }
-
-    public function disbursementData(array $filters = []): array
-    {
-        Gate::authorize('manage disbursements');
-
-        $status = in_array($filters['status'] ?? null, ['awaiting', 'paid', 'all'], true)
-            ? $filters['status']
-            : 'awaiting';
-        $search = is_string($filters['search'] ?? null)
-            ? mb_substr(trim($filters['search']), 0, 100)
-            : '';
-
-        return [
-            'applications' => $this->applicationRepository->getDisbursements([
-                'status' => $status,
-                'search' => $search,
-            ]),
-            'disbursementSummary' => $this->applicationRepository->disbursementSummary(),
-            'filters' => ['status' => $status, 'search' => $search],
-        ];
-    }
-
-    public function findForDisbursement(int $id): FinancialAssistanceApplication
-    {
-        Gate::authorize('manage disbursements');
-
-        return $this->applicationRepository->findForDisbursement($id);
-    }
-
-    /**
-     * @return array{search?: string, status?: string, project_id?: int}
-     */
-    private function reviewFilters(array $filters): array
-    {
-        $reviewFilters = [];
-        $search = trim((string) ($filters['search'] ?? ''));
-        $status = (string) ($filters['status'] ?? '');
-        $projectId = filter_var($filters['project_id'] ?? null, FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1],
-        ]);
-
-        if ($search !== '') {
-            $reviewFilters['search'] = mb_substr($search, 0, 100);
-        }
-
-        if (in_array($status, ['pending', 'approved', 'rejected'], true)) {
-            $reviewFilters['status'] = $status;
-        }
-
-        if ($projectId !== false && $projectId !== null) {
-            $reviewFilters['project_id'] = $projectId;
-        }
-
-        return $reviewFilters;
-    }
-
-    private function isReviewRoute(): bool
-    {
-        return request()->routeIs(
-            'financial-assistance-applications.review',
-            'role.financial-assistance-applications.review'
-        );
+        return $this->queries->indexData();
     }
 
     public function getFormData(?Model $model = null): array
     {
-        $project = $model instanceof FinancialAssistanceApplication
-            ? $model->project
-            : null;
-
-        $routeProject = request()->route('project');
-
-        if ($routeProject) {
-            $project = $this->projectForApplication(
-                $routeProject instanceof Project
-                    ? $routeProject->getKey()
-                    : (int) $routeProject
-            );
-        }
-
-        $profileAddress = $this->applicationRepository->profileAddress(
-            request()->user()
-        );
-
-        return [
-             ...($project ? ['project' => $project] : []),
-            'currency'                 => $this->currency,
-            'profileAddress'           => $profileAddress,
-            'homeAddressText'          => $profileAddress
-                ? collect([
-                $profileAddress->address_line_2,
-                $profileAddress->building_name,
-                $profileAddress->unit_number,
-                $profileAddress->address_line_1,
-                $profileAddress->street?->name,
-                $profileAddress->ward?->name,
-                $profileAddress->township?->name,
-                $profileAddress->district?->name,
-                $profileAddress->state?->name,
-                $profileAddress->country?->name,
-                $profileAddress->landmark,
-            ])->filter()->unique()->implode(', ')
-                : '',
-            'hasAddressForApplication' => (bool) $profileAddress,
-        ];
+        return $this->queries->formData($model);
     }
 
-    public function projectForApplication(int $id): Project
+    public function reviewExportQuery(array $filters): Builder
     {
-        $project = $this->projects->findPubliclyVisible($id);
-
-        abort_unless($project, 404);
-        abort_unless($project->isApplicationOpen(), 403,
-            'Applications are not open for this project.'
-        );
-
-        return $project;
+        return $this->queries->reviewExportQuery($filters);
     }
 
     public function submit(
@@ -488,155 +283,6 @@ class FinancialAssistanceApplicationService extends Common
         return $this->review($id, $reviewer, 'rejected', $note);
     }
 
-    public function savePaymentSelection(
-        int $id,
-        User $user,
-        array $data
-    ): FinancialAssistanceApplication {
-        return DB::transaction(function () use ($id, $user, $data) {
-            $application = $this->applicationRepository->findForUpdate($id);
-
-            abort_unless($application->isOwnedBy($user), 403);
-
-            if ($application->status?->key !== 'approved') {
-                throw ValidationException::withMessages([
-                    'application' => 'Payment details can only be submitted for approved applications.',
-                ]);
-            }
-
-            $disbursement = $application->disbursement()
-                ->lockForUpdate()
-                ->first();
-
-            if ($disbursement?->disbursed_at !== null) {
-                throw ValidationException::withMessages([
-                    'payment_method' => 'Payment details cannot be changed after the administrator has paid.',
-                ]);
-            }
-
-            $application->update([
-                'contact_phone' => $data['contact_phone'] ?? $application->contact_phone,
-            ]);
-
-            $application->disbursement()->updateOrCreate([], [
-                'payment_method' => $data['payment_method'],
-                'payment_provider' => $data['payment_provider'] ?? null,
-                'payment_account_holder' => $data['account_holder'] ?? null,
-                'payment_account_number' => $data['account_number'] ?? null,
-                'collection_date' => $data['collection_date'] ?? null,
-                'collection_instructions' => $data['collection_instructions'] ?? null,
-            ]);
-
-            return $this->findById($id);
-        });
-    }
-
-    public function markPaid(FinancialAssistanceApplication $application, User $reviewer): void
-    {
-        Gate::forUser($reviewer)->authorize('manage disbursements');
-
-        DB::transaction(function () use ($application, $reviewer): void {
-            $this->applicationRepository->lockProject((int) $application->project_id);
-            $lockedApplication = $this->applicationRepository->findForUpdate(
-                (int) $application->getKey()
-            );
-            $lockedApplication->load('status.category');
-            $disbursement = $lockedApplication->disbursement()
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                $lockedApplication->status?->key !== 'approved'
-                || $lockedApplication->status?->category?->key !== 'financial-assistance-application-status'
-            ) {
-                throw ValidationException::withMessages([
-                    'payment' => 'Only approved applications can be marked as paid.',
-                ]);
-            }
-
-            if ($disbursement?->disbursed_at !== null) {
-                throw ValidationException::withMessages([
-                    'payment' => 'This application has already been marked as paid.',
-                ]);
-            }
-
-            if ($lockedApplication->approved_amount === null) {
-                throw ValidationException::withMessages([
-                    'payment' => 'An approved amount must be recorded before payment can be marked as paid.',
-                ]);
-            }
-
-            if ($disbursement === null || ! $this->hasPaymentDetails($lockedApplication, $disbursement)) {
-                throw ValidationException::withMessages([
-                    'payment' => 'The applicant must choose and submit a payment method before payment.',
-                ]);
-            }
-
-            $disbursement->update([
-                'disbursed_at' => now(),
-                'disbursed_by' => $reviewer->getKey(),
-            ]);
-
-            $paidApplication = $this->findById((int) $application->getKey());
-            $this->activityLogs->record(
-                'Marked as Paid',
-                'Assistance Disbursement',
-                'Assistance payment marked as paid.',
-                $paidApplication,
-                [
-                    'amount' => $paidApplication->approved_amount,
-                    'project_id' => $paidApplication->project_id,
-                ]
-            );
-
-            $paidApplication->loadMissing('project');
-            $projectName = $paidApplication->project?->name ?? 'your project';
-            $this->notifyApplicant(
-                $paidApplication,
-                'Financial assistance payment sent',
-                "An administrator recorded payment for your approved financial assistance application for {$projectName}.",
-                'assistance_disbursement.recorded'
-            );
-        });
-    }
-
-    public function confirmReceipt(FinancialAssistanceApplication $application, User $user): void
-    {
-        abort_unless($application->isOwnedBy($user), 403);
-
-        DB::transaction(function () use ($application): void {
-            $this->applicationRepository->lockProject((int) $application->project_id);
-            $lockedApplication = $this->applicationRepository->findForUpdate(
-                (int) $application->getKey()
-            );
-            $lockedApplication->load('status.category');
-            $disbursement = $lockedApplication->disbursement()
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                $lockedApplication->status?->key !== 'approved'
-                || $lockedApplication->status?->category?->key !== 'financial-assistance-application-status'
-                || $disbursement === null
-                || $disbursement->disbursed_at === null
-            ) {
-                throw ValidationException::withMessages([
-                    'receipt' => 'You can confirm receipt after the administrator records payment.',
-                ]);
-            }
-
-            if ($disbursement->received_at !== null) {
-                throw ValidationException::withMessages([
-                    'receipt' => 'Receipt has already been confirmed for this application.',
-                ]);
-            }
-
-            $disbursement->update([
-                'received_at' => now(),
-            ]);
-        });
-    }
-
     public function documentForDownload(
         User $user,
         int $applicationId,
@@ -726,35 +372,8 @@ class FinancialAssistanceApplicationService extends Common
         );
     }
 
-    private function hasPaymentDetails(
-        FinancialAssistanceApplication $application,
-        ?AssistanceDisbursement $disbursement
-    ): bool
-    {
-        if ($disbursement?->payment_method === 'transfer') {
-            return filled($disbursement->payment_provider)
-                && filled($disbursement->payment_account_holder)
-                && filled($disbursement->payment_account_number);
-        }
-
-        return $disbursement?->payment_method === 'collection'
-            && filled($application->contact_phone);
-    }
-
     private function deleteStoredFiles(array $paths): void
     {
-        if ($paths === []) {
-            return;
-        }
-
-        try {
-            if (! Storage::disk('private')->delete($paths)) {
-                report(new RuntimeException(
-                    'One or more application files could not be removed after a failed save.'
-                ));
-            }
-        } catch (Throwable $cleanupException) {
-            report($cleanupException);
-        }
+        $this->deleteUnreferencedMediaFiles($paths);
     }
 }

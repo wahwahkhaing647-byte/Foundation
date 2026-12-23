@@ -83,7 +83,7 @@
                         New category
                     </a>
                 @endcan
-                @can('viewAny', \App\Models\Category::class)
+                {{-- @can('viewAny', \App\Models\Category::class)
                     @if (\Illuminate\Support\Facades\Route::has('role.categories.export'))
                         <a href="{{ route('role.categories.export', $exportQuery) }}"
                             class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50/50">
@@ -91,7 +91,7 @@
                             Export Data
                         </a>
                     @endif
-                @endcan
+                @endcan --}}
             </div>
         </div>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
@@ -133,31 +133,52 @@
     </form>
 
     <section class="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Category summary">
-        <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Categories</p>
-            <p class="mt-1.5 text-xl font-bold tracking-tight text-slate-900">
-                {{ number_format($categoryStats['active']) }} Active
-            </p>
-            <p class="mt-1 text-xs text-slate-500">
-                {{ number_format($categoryStats['total'] > 0 ? round($categoryStats['active'] / $categoryStats['total'] * 100) : 0) }}% visible across system
-            </p>
+        <article class="surface-card rounded-xl border border-emerald-100 bg-gradient-to-br from-white to-emerald-50/60 p-4 shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Total Categories</p>
+                    <p class="mt-1.5 text-xl font-bold tracking-tight text-emerald-950">
+                        {{ number_format($categoryStats['active']) }} Active
+                    </p>
+                    <p class="mt-1 text-xs text-slate-600">
+                        {{ number_format($categoryStats['total'] > 0 ? round($categoryStats['active'] / $categoryStats['total'] * 100) : 0) }}% visible across system
+                    </p>
+                </div>
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                    <x-icon name="layers" class="h-5 w-5" />
+                </span>
+            </div>
         </article>
         @if ($hasProjectAccess)
-            <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Associated Projects</p>
-                <p class="mt-1.5 text-xl font-bold tracking-tight text-slate-900">
-                    {{ number_format($categoryStats['projects']) }} {{ \Illuminate\Support\Str::plural('Project', $categoryStats['projects']) }}
-                </p>
-                <p class="mt-1 text-xs text-slate-500">
-                    Distributed across {{ number_format($categoryStats['covered_categories']) }} {{ \Illuminate\Support\Str::plural('category', $categoryStats['covered_categories']) }}
-                </p>
+            <article class="surface-card rounded-xl border border-sky-100 bg-gradient-to-br from-white to-sky-50/60 p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-sky-800">Associated Projects</p>
+                        <p class="mt-1.5 text-xl font-bold tracking-tight text-sky-950">
+                            {{ number_format($categoryStats['projects']) }} {{ \Illuminate\Support\Str::plural('Project', $categoryStats['projects']) }}
+                        </p>
+                        <p class="mt-1 text-xs text-slate-600">
+                            Distributed across {{ number_format($categoryStats['covered_categories']) }} {{ \Illuminate\Support\Str::plural('category', $categoryStats['covered_categories']) }}
+                        </p>
+                    </div>
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700 ring-1 ring-inset ring-sky-200">
+                        <x-icon name="layout-dashboard" class="h-5 w-5" />
+                    </span>
+                </div>
             </article>
         @endif
         @if ($hasFundAccess)
-            <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Allocated Funds</p>
-                <p class="mt-1.5 text-xl font-bold tracking-tight text-slate-900">{{ $currency->format($categoryStats['disbursed_funds']) }}</p>
-                <p class="mt-1 text-xs text-slate-500">Disbursed through category projects</p>
+            <article class="surface-card rounded-xl border border-teal-100 bg-gradient-to-br from-white to-teal-50/60 p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-teal-800">Total Allocated Funds</p>
+                        <p class="mt-1.5 text-xl font-bold tracking-tight text-teal-950">{{ $currency->format($categoryStats['disbursed_funds']) }}</p>
+                        <p class="mt-1 text-xs text-slate-600">Disbursed through category projects</p>
+                    </div>
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700 ring-1 ring-inset ring-teal-200">
+                        <x-icon name="wallet" class="h-5 w-5" />
+                    </span>
+                </div>
             </article>
         @endif
     </section>

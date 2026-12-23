@@ -166,4 +166,22 @@ return [
         ],
 
     ],
+    'contexts' => [
+        App\Models\FinancialAssistanceApplication::class => [
+            'disbursement_index' => [
+                'project:id,name,project_code',
+                'user:id,first_name,middle_name,last_name,email',
+                'status:id,master_data_category_id,key,value,label',
+                'disbursement:id,financial_assistance_application_id,payment_method,payment_provider,disbursed_at',
+            ],
+            'disbursement_detail' => [
+                'project:id,name,project_code',
+                'user:id,first_name,middle_name,last_name,email',
+                'status:id,master_data_category_id,key,value,label',
+                'reviewer:id,first_name,middle_name,last_name,email',
+                'disbursement',
+                'disbursement.disburser:id,first_name,middle_name,last_name,email',
+            ],
+        ],
+    ],
 ];

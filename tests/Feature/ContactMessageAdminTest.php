@@ -54,7 +54,7 @@ class ContactMessageAdminTest extends TestCase
 
     public function test_non_super_admin_and_guest_cannot_access_contact_message_pages(): void
     {
-        $assistanceAdmin = $this->userForRole('assistance-admin');
+        $assistanceAdmin = $this->userForRole('assistant-admin');
         $fundManager = $this->userForRole('fund-manager');
         $normalUser = $this->userForRole('user');
         $message = $this->createGuestMessage();
@@ -85,13 +85,13 @@ class ContactMessageAdminTest extends TestCase
         $base = route('role.contact-messages.index', ['roleSlug' => 'super-admin']);
 
         $this->actingAs($superAdmin)
-            ->get($base . '?search=Alpha')
+            ->get($base.'?search=Alpha')
             ->assertOk()
             ->assertSee('Alpha Sender')
             ->assertDontSee('Beta Sender');
 
         $this->actingAs($superAdmin)
-            ->get($base . '?search=beta%40example.test')
+            ->get($base.'?search=beta%40example.test')
             ->assertOk()
             ->assertSee('Beta Sender')
             ->assertDontSee('Alpha Sender');
@@ -112,19 +112,19 @@ class ContactMessageAdminTest extends TestCase
         $base = route('role.contact-messages.index', ['roleSlug' => 'super-admin']);
 
         $this->actingAs($superAdmin)
-            ->get($base . '?status_id=' . $closedStatus->id)
+            ->get($base.'?status_id='.$closedStatus->id)
             ->assertOk()
             ->assertSee('Closed Sender')
             ->assertDontSee('New Sender');
 
         $this->actingAs($superAdmin)
-            ->get($base . '?status_id=' . $newStatus->id)
+            ->get($base.'?status_id='.$newStatus->id)
             ->assertOk()
             ->assertSee('New Sender')
             ->assertDontSee('Closed Sender');
 
         $this->actingAs($superAdmin)
-            ->get($base . '?from=2026-12-10&to=2026-12-16')
+            ->get($base.'?from=2026-12-10&to=2026-12-16')
             ->assertOk()
             ->assertSee('Closed Sender')
             ->assertDontSee('New Sender');
@@ -153,7 +153,7 @@ class ContactMessageAdminTest extends TestCase
             ->assertSee('Matching Sender');
 
         $response->assertSee('search=Matching', false)
-            ->assertSee('status_id=' . $newStatus->id, false);
+            ->assertSee('status_id='.$newStatus->id, false);
         $this->assertTrue($response->baseResponse->getContent() !== '');
     }
 
@@ -331,7 +331,7 @@ class ContactMessageAdminTest extends TestCase
         $this->patch($updateUrl, ['status_id' => $targetStatus->id])
             ->assertRedirect(route('login'));
 
-        foreach (['assistance-admin', 'fund-manager', 'user'] as $roleName) {
+        foreach (['assistant-admin', 'fund-manager', 'user'] as $roleName) {
             $user = $this->userForRole($roleName);
             $this->actingAs($user)
                 ->patch($updateUrl, ['status_id' => $targetStatus->id])
@@ -392,7 +392,7 @@ class ContactMessageAdminTest extends TestCase
     {
         $superAdmin = $this->userForRole('super-admin');
         $message = $this->createGuestMessage('Tracking Fields');
-        $forgedReviewer = $this->userForRole('assistance-admin');
+        $forgedReviewer = $this->userForRole('assistant-admin');
         $updateUrl = route('role.contact-messages.status.update', [
             'roleSlug' => 'super-admin',
             'contactMessage' => $message->id,
@@ -448,7 +448,7 @@ class ContactMessageAdminTest extends TestCase
     ): ContactMessage {
         $status = $this->contactStatus('new');
 
-        $message = new ContactMessage();
+        $message = new ContactMessage;
         $message->forceFill([
             'visitor_name' => $name,
             'visitor_email' => $email,
@@ -465,7 +465,7 @@ class ContactMessageAdminTest extends TestCase
     {
         $status = $this->contactStatus('new');
 
-        $message = new ContactMessage();
+        $message = new ContactMessage;
         $message->forceFill([
             'user_id' => $user->id,
             'visitor_name' => $user->name,

@@ -12,9 +12,12 @@ use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AssistanceDisbursementService;
 use App\Services\ProjectFundTotals;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ProjectFundTotalsTest extends TestCase
@@ -60,6 +63,28 @@ class ProjectFundTotalsTest extends TestCase
             ['project' => $project]
         );
         $this->assertStringContainsString('Pending assistance requests', $adminSummary);
+    }
+
+    public function test_project_target_uses_verified_income_and_zero_targets_are_closed(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $donor = User::factory()->create();
+
+        $this->donate($project, $donor, $statuses['donation_received'], '600.00');
+        $this->donate($project, $donor, $statuses['donation_pending'], '400.00');
+
+        $fundTotals = app(ProjectFundTotals::class);
+        $this->assertFalse($fundTotals->targetReached($project));
+
+        $this->donate($project, $donor, $statuses['donation_received'], '400.00');
+        $this->assertTrue($fundTotals->targetReached($project));
+        $this->donate($project, $donor, $statuses['donation_received'], '1.00');
+        $this->assertTrue($fundTotals->targetReached($project));
+
+        $project->update(['target_fund_amount' => '0.00']);
+        $this->assertTrue($fundTotals->targetReached($project->fresh()));
+        $project->update(['target_fund_amount' => '-1.00']);
+        $this->assertTrue($fundTotals->targetReached($project->fresh()));
     }
 
     public function test_project_totals_reconcile_with_global_totals_across_projects(): void
@@ -131,6 +156,97 @@ class ProjectFundTotalsTest extends TestCase
                 "Project totals did not reconcile with the global {$key}."
             );
         }
+    }
+
+    public function test_disbursement_page_uses_assistance_totals_and_eager_loads_its_relations(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $paidApplication = $this->application(
+            $project,
+            User::factory()->create(),
+            $statuses['application_approved'],
+            '250.00',
+            '250.00'
+        );
+        $paidApplication->disbursement()->create(['disbursed_at' => now()]);
+        $this->application(
+            $project,
+            User::factory()->create(),
+            $statuses['application_approved'],
+            '350.00',
+            '350.00'
+        );
+        $this->donate($project, User::factory()->create(), $statuses['donation_received'], '900.00');
+        $this->donate($project, User::factory()->create(), $statuses['donation_pending'], '125.00');
+
+        $fundTotals = app(ProjectFundTotals::class);
+        $globalTotals = $fundTotals->globalSummary();
+        $assistanceTotals = $fundTotals->assistanceSummary();
+        $this->assertSame('350.00', $assistanceTotals['awaiting_payment']);
+        $this->assertSame($globalTotals['awaiting_payment'], $assistanceTotals['awaiting_payment']);
+
+        $user = $this->userWithPermission('manage disbursements');
+        $donationQueries = 0;
+        $relationQueries = [
+            'projects' => 0,
+            'users' => 0,
+            'statuses' => 0,
+            'disbursements' => 0,
+        ];
+        DB::listen(function (QueryExecuted $query) use (&$donationQueries, &$relationQueries): void {
+            $sql = strtolower(str_replace(['"', '`'], '', $query->sql));
+
+            if (str_contains($sql, 'from donations') || str_contains($sql, 'from donation_payments')) {
+                $donationQueries++;
+            }
+
+            foreach ([
+                'projects' => 'from projects where projects.id in',
+                'users' => 'from users where users.id in',
+                'statuses' => 'from master_data_items where master_data_items.id in',
+                'disbursements' => 'from assistance_disbursements where assistance_disbursements.financial_assistance_application_id in',
+            ] as $relation => $sqlFragment) {
+                if (str_contains($sql, $sqlFragment)) {
+                    $relationQueries[$relation]++;
+                }
+            }
+        });
+
+        $this->actingAs($user)
+            ->get(route('financial-assistance-applications.disbursements.index', ['status' => 'all']))
+            ->assertOk()
+            ->assertViewHas('disbursementSummary', static function (array $summary): bool {
+                return $summary['awaiting_amount'] === '350.00'
+                    && $summary['paid_amount'] === '250.00';
+            })
+            ->assertViewHas('applications', static function ($applications): bool {
+                return $applications->count() === 2
+                    && $applications->getCollection()->every(
+                        static function (FinancialAssistanceApplication $application): bool {
+                            return $application->relationLoaded('project')
+                                && $application->relationLoaded('user')
+                                && $application->relationLoaded('status')
+                                && $application->relationLoaded('disbursement');
+                        }
+                    );
+            });
+
+        $this->assertSame(0, $donationQueries, 'The disbursement page must not query donation totals.');
+        $this->assertSame([
+            'projects' => 1,
+            'users' => 1,
+            'statuses' => 1,
+            'disbursements' => 1,
+        ], $relationQueries, 'Index relationships should be eager-loaded in one query each.');
+
+        $detail = app(AssistanceDisbursementService::class)
+            ->findForDisbursement((int) $paidApplication->getKey());
+        $this->assertTrue($detail->relationLoaded('project'));
+        $this->assertTrue($detail->relationLoaded('user'));
+        $this->assertTrue($detail->relationLoaded('status'));
+        $this->assertTrue($detail->relationLoaded('reviewer'));
+        $this->assertTrue($detail->relationLoaded('disbursement'));
+        $this->assertTrue($detail->disbursement->relationLoaded('disburser'));
     }
 
     public function test_verified_donation_income_counts_each_donation_once_across_payment_attempts(): void

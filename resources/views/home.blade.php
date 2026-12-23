@@ -2,11 +2,14 @@
 
 @section('title', 'Home')
 
+@inject('fundTotals', 'App\Services\ProjectFundTotals')
+
 @section('content')
 
 @php
 $categories = ($publicCategories ?? collect());
 $ongoingItems = ($publicProjects ?? collect())->take(4);
+$donationTargetsReached = $fundTotals->targetReachedByProjects($ongoingItems);
 $completedItems = $completedProjects ?? collect();
 $categoryCount = $categories->count();
 @endphp
@@ -415,6 +418,7 @@ $categoryCount = $categories->count();
                     x-transition.opacity class="flex h-full min-w-0">
                     @include('user.projects.partials.card', [
                     'project' => $project,
+                    'targetReached' => $donationTargetsReached->get($project->getKey(), false),
                     'currencyCode' => $currencyCode,
                     'showAvailability' => false,
                     ])
@@ -515,7 +519,7 @@ $categoryCount = $categories->count();
                     <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">
                         Support assistance programs by helping review requests and coordinate project activities.
                     </p>
-                    <a href="{{ route('register', ['role' => 'assistance-admin']) }}"
+                    <a href="{{ route('register', ['role' => 'assistant-admin']) }}"
                         class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
                         Apply for Assistant Admin
                         <x-icon name="arrow-right" class="h-4 w-4" />
@@ -712,13 +716,13 @@ $categoryCount = $categories->count();
                     Donate to a project or apply for assistance. Every contribution is tracked from start to finish.
                 </p>
                 <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
-                    <a href="{{ route('register') }}"
+                    <a href="{{ route('public.projects.index') }}"
                         class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-sm font-bold text-emerald-950 transition hover:bg-amber-200">
                         <x-icon name="heart-pulse" class="h-4 w-4" />
                         <span>Donate Now</span>
                     </a>
 
-                    <a href="{{ route('register') }}"
+                    <a href="{{ route('public.projects.index') }}"
                         class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/50 bg-white/5 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/15">
                         <span>Apply for Assistance</span>
                         <x-icon name="arrow-right" class="h-4 w-4" />
