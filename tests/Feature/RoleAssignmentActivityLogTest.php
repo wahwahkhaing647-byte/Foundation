@@ -12,13 +12,12 @@ use App\Models\MasterDataItem;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
-use App\Models\RoleRequestApplication;
 use App\Models\RoleAssignmentChange;
+use App\Models\RoleRequestApplication;
 use App\Models\User;
-use App\Notifications\AssistanceAdminApprovedNotification;
-use App\Notifications\FundManagerApprovedNotification;
 use App\Notifications\RoleAssignmentUpdatedNotification;
 use App\Services\RoleRequestApplicationService;
+use App\Services\users;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -63,7 +62,7 @@ class RoleAssignmentActivityLogTest extends TestCase
         $admin = $this->createSuperAdmin();
         $userRole = Role::query()->firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
 
-        foreach (['fund-manager', 'assistance-admin'] as $roleName) {
+        foreach (['fund-manager', 'assistant-admin'] as $roleName) {
             $role = Role::query()->firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
             $user = User::factory()->create();
             $user->assignRole($userRole);
@@ -263,7 +262,7 @@ class RoleAssignmentActivityLogTest extends TestCase
     {
         $admin = $this->createSuperAdmin();
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $fundManagerRole = Role::query()->firstOrCreate([
@@ -278,7 +277,7 @@ class RoleAssignmentActivityLogTest extends TestCase
         $user->assignRole($assistanceAdminRole);
 
         $this->actingAs($admin);
-        app(\App\Services\users::class)->updateForAdministration($user, [
+        app(users::class)->updateForAdministration($user, [
             'roles' => [$fundManagerRole->getKey()],
         ]);
 
@@ -316,7 +315,7 @@ class RoleAssignmentActivityLogTest extends TestCase
     {
         $admin = $this->createSuperAdmin();
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $fundManagerRole = Role::query()->firstOrCreate([
@@ -368,7 +367,7 @@ class RoleAssignmentActivityLogTest extends TestCase
         );
 
         $response = $this->actingAs($user)
-            ->get(route('role.notifications.index', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.notifications.index', ['roleSlug' => 'assistant-admin']))
             ->assertOk();
 
         $this->assertSame(1, substr_count($response->getContent(), 'Review role change'));
@@ -491,7 +490,7 @@ class RoleAssignmentActivityLogTest extends TestCase
             ])
         );
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $user = User::factory()->create();
@@ -525,7 +524,7 @@ class RoleAssignmentActivityLogTest extends TestCase
         $userRole = Role::query()->firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
         $repository = app(RoleAssignmentRepositoryInterface::class);
 
-        foreach (['fund-manager', 'assistance-admin'] as $roleName) {
+        foreach (['fund-manager', 'assistant-admin'] as $roleName) {
             $staffRole = Role::query()->firstOrCreate([
                 'name' => $roleName,
                 'guard_name' => 'web',
@@ -597,7 +596,7 @@ class RoleAssignmentActivityLogTest extends TestCase
         $admin = $this->createSuperAdmin();
         $userRole = Role::query()->firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
         $fundManagerRole = Role::query()->firstOrCreate(['name' => 'fund-manager', 'guard_name' => 'web']);
-        $assistanceAdminRole = Role::query()->firstOrCreate(['name' => 'assistance-admin', 'guard_name' => 'web']);
+        $assistanceAdminRole = Role::query()->firstOrCreate(['name' => 'assistant-admin', 'guard_name' => 'web']);
         $statusCategory = MasterDataCategory::query()->create([
             'key' => 'conditional-direct-status',
             'name' => 'Conditional Direct Status',
@@ -653,7 +652,7 @@ class RoleAssignmentActivityLogTest extends TestCase
             'guard_name' => 'web',
         ]);
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $user = User::factory()->create();
@@ -762,7 +761,7 @@ class RoleAssignmentActivityLogTest extends TestCase
             ])
         );
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $assistanceAdminRole->givePermissionTo(
@@ -786,10 +785,10 @@ class RoleAssignmentActivityLogTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($user)
-            ->get(route('role.dashboard', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.dashboard', ['roleSlug' => 'assistant-admin']))
             ->assertOk();
 
-        $this->get(route('role.notifications.index', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.notifications.index', ['roleSlug' => 'assistant-admin']))
             ->assertOk();
     }
 
@@ -798,7 +797,7 @@ class RoleAssignmentActivityLogTest extends TestCase
         $admin = $this->createSuperAdmin();
         $userRole = Role::query()->firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
         $fundManagerRole = Role::query()->firstOrCreate(['name' => 'fund-manager', 'guard_name' => 'web']);
-        $assistanceAdminRole = Role::query()->firstOrCreate(['name' => 'assistance-admin', 'guard_name' => 'web']);
+        $assistanceAdminRole = Role::query()->firstOrCreate(['name' => 'assistant-admin', 'guard_name' => 'web']);
         $user = User::factory()->create();
         $user->assignRole($userRole);
 

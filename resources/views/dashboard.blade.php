@@ -264,7 +264,7 @@
 
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Key platform metrics">
         @foreach ($metricCards as $card)
-            <article class="group relative min-w-0 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-3 shadow-sm shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-3.5">
+            <article class="group relative min-w-0 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-sm shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-3">
                 <div @class([
                     'absolute inset-x-0 top-0 h-1',
                     'bg-emerald-600' => $card['tone'] === 'emerald',
@@ -272,20 +272,26 @@
                     'bg-amber-500' => $card['tone'] === 'amber',
                     'bg-violet-500' => $card['tone'] === 'violet',
                 ])></div>
-                <div class="flex min-h-[4.5rem] items-center gap-3">
+                <div class="flex min-h-[3.75rem] items-center gap-2">
                     <span @class([
-                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ring-inset sm:h-12 sm:w-12',
-                        'bg-emerald-50 text-emerald-700 ring-emerald-100' => $card['tone'] === 'emerald',
-                        'bg-sky-50 text-sky-700 ring-sky-100' => $card['tone'] === 'blue',
-                        'bg-amber-50 text-amber-700 ring-amber-100' => $card['tone'] === 'amber',
-                        'bg-violet-50 text-violet-700 ring-violet-100' => $card['tone'] === 'violet',
+                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ring-1 ring-inset shadow-sm sm:h-11 sm:w-11',
+                        'from-emerald-100 to-emerald-50 text-emerald-700 ring-emerald-200/80' => $card['tone'] === 'emerald',
+                        'from-sky-100 to-blue-50 text-sky-700 ring-sky-200/80' => $card['tone'] === 'blue',
+                        'from-amber-100 to-orange-50 text-amber-700 ring-amber-200/80' => $card['tone'] === 'amber',
+                        'from-violet-100 to-fuchsia-50 text-violet-700 ring-violet-200/80' => $card['tone'] === 'violet',
                     ])>
                         <x-icon :name="$card['icon']" class="h-5 w-5 sm:h-6 sm:w-6" />
                     </span>
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                         <p class="text-xs font-medium leading-4 text-slate-500">{{ $card['label'] }}</p>
-                        <p class="mt-1 text-2xl font-bold leading-none tracking-tight text-slate-900 tabular-nums">{{ number_format($card['value']) }}</p>
-                        <p class="mt-1.5 text-[10px] leading-4 text-slate-500">{{ $card['detail'] }}</p>
+                        <p @class([
+                            'mt-1 text-2xl font-bold leading-none tracking-tight tabular-nums',
+                            'text-emerald-800' => $card['tone'] === 'emerald',
+                            'text-sky-800' => $card['tone'] === 'blue',
+                            'text-amber-800' => $card['tone'] === 'amber',
+                            'text-violet-800' => $card['tone'] === 'violet',
+                        ])>{{ number_format($card['value']) }}</p>
+                        <p class="mt-1 text-[10px] leading-[1.35] text-slate-500">{{ $card['detail'] }}</p>
                     </div>
                 </div>
             </article>

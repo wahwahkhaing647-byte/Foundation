@@ -10,7 +10,9 @@ use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class FinancialAssistanceReviewDesignTest extends TestCase
@@ -78,6 +80,10 @@ class FinancialAssistanceReviewDesignTest extends TestCase
         $this->actingAs($reviewer)
             ->get(route('financial-assistance-applications.review'))
             ->assertOk()
+            ->assertViewHas('reviewSummary', fn (array $summary): bool =>
+                $summary['approved'] === '39000.00'
+                && $summary['approved_count'] === 1
+            )
             ->assertSee('Financial Assistance Applications')
             ->assertSee('Total Applications')
             ->assertSee('MMK 99,000.00')
@@ -103,6 +109,43 @@ class FinancialAssistanceReviewDesignTest extends TestCase
             ->assertOk()
             ->assertSee('=Formula Applicant')
             ->assertDontSee($pendingApplicant->email);
+
+        foreach (range(1, 11) as $index) {
+            $batchApplicant = User::factory()->create([
+                'first_name' => 'Formula',
+                'last_name' => 'Batch '.$index,
+            ]);
+            FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => $batchApplicant->getKey(),
+                'status_id' => $statuses['pending']->getKey(),
+                'requested_amount' => '100.00',
+                'contact_phone' => '+1 555 0200',
+                'home_address' => '789 Example Street',
+                'family_member_count' => 1,
+                'reason' => 'Pagination test.',
+            ]);
+        }
+
+        $filteredListQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$filteredListQueries): void {
+            if (str_contains(strtolower($query->sql), 'contact_phone')) {
+                $filteredListQueries++;
+            }
+        });
+
+        $this->actingAs($reviewer)
+            ->get(route('financial-assistance-applications.review', [
+                'search' => 'Formula Batch',
+                'status' => 'pending',
+                'project_id' => $project->getKey(),
+                'page' => 2,
+            ]))
+            ->assertOk()
+            ->assertSee('Showing 11 to 11')
+            ->assertSee('Formula Batch 11');
+
+        $this->assertSame(2, $filteredListQueries, 'A filtered paginator should run one count and one records query.');
 
         $export = $this->actingAs($reviewer)
             ->get(route('financial-assistance-applications.review.export', [

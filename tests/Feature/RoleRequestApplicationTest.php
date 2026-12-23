@@ -119,7 +119,7 @@ class RoleRequestApplicationTest extends TestCase
             ->get(route('role-applications.create'))
             ->assertOk()
             ->assertSee('value="fund-manager"', false)
-            ->assertSee('value="assistance-admin"', false)
+            ->assertSee('value="assistant-admin"', false)
             ->assertDontSee('value="project creator"', false)
             ->assertDontSee('value="super-admin"', false)
             ->assertDontSee('value="user"', false);
@@ -820,7 +820,7 @@ class RoleRequestApplicationTest extends TestCase
 
         [$userRole, $fundManagerRole, $statuses] = $this->roleApplicationFixtures();
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $assistanceAdminRole->givePermissionTo(Permission::query()->firstOrCreate([
@@ -847,7 +847,7 @@ class RoleRequestApplicationTest extends TestCase
 
         $this->actingAs($applicant)
             ->post(route('role-applications.store'), [
-                'role' => 'assistance-admin',
+                'role' => 'assistant-admin',
                 'request_reason' => 'I have experience managing assistance programs.',
             ])
             ->assertRedirect(route('role-applications.index'));
@@ -866,7 +866,7 @@ class RoleRequestApplicationTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertTrue($applicant->fresh()->hasRole('assistance-admin'));
+        $this->assertTrue($applicant->fresh()->hasRole('assistant-admin'));
         $this->assertFalse($applicant->fresh()->hasRole('fund-manager'));
         $this->assertCount(1, $applicant->fresh()->roles);
         $this->assertSame(1, $applicant->notifications()->count());
@@ -904,9 +904,9 @@ class RoleRequestApplicationTest extends TestCase
 
         $this->actingAs($applicant->fresh())
             ->get(route('home'))
-            ->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistance-admin']));
+            ->assertRedirect(route('role.dashboard', ['roleSlug' => 'assistant-admin']));
 
-        $this->get(route('role.dashboard', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.dashboard', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
             ->assertSee('System Overview');
 
@@ -952,7 +952,7 @@ class RoleRequestApplicationTest extends TestCase
             'Please provide additional details.',
             json_encode($rejectionNotification->data)
         );
-        $this->assertFalse($rejectedApplicant->fresh()->hasRole('assistance-admin'));
+        $this->assertFalse($rejectedApplicant->fresh()->hasRole('assistant-admin'));
         $this->assertTrue($rejectedApplicant->fresh()->hasRole($userRole));
         $this->assertTrue($rejectedApplicant->fresh()->hasRole($additionalRole));
         $this->assertCount(2, $rejectedApplicant->fresh()->roles);

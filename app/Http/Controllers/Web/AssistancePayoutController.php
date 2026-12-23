@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FinancialAssistancePaymentSelectionRequest;
 use App\Models\FinancialAssistanceApplication;
+use App\Services\AssistanceDisbursementService;
 use App\Services\FinancialAssistanceApplicationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,8 @@ use Illuminate\View\View;
 class AssistancePayoutController extends Controller
 {
     public function __construct(
-        private readonly FinancialAssistanceApplicationService $applications
+        private readonly FinancialAssistanceApplicationService $applications,
+        private readonly AssistanceDisbursementService $disbursements
     ) {
         parent::__construct($applications);
     }
@@ -21,7 +23,7 @@ class AssistancePayoutController extends Controller
     public function savePaymentSelection(
         FinancialAssistancePaymentSelectionRequest $request
     ): RedirectResponse {
-        $application = $this->applications->savePaymentSelection(
+        $application = $this->disbursements->savePaymentSelection(
             (int) $request->route('id'),
             $request->user(),
             $request->validated()
@@ -56,7 +58,7 @@ class AssistancePayoutController extends Controller
 
         return view(
             'admin.financial-assistance-applications.disbursements.index',
-            $this->applications->disbursementData($filters)
+            $this->disbursements->disbursementData($filters)
         );
     }
 
@@ -65,7 +67,7 @@ class AssistancePayoutController extends Controller
         $id = request()->route('id') ?? $id;
 
         return view('admin.financial-assistance-applications.disbursements.show', [
-            'application' => $this->applications->findForDisbursement((int) $id),
+            'application' => $this->disbursements->findForDisbursement((int) $id),
         ]);
     }
 
@@ -74,7 +76,7 @@ class AssistancePayoutController extends Controller
         FinancialAssistanceApplication $application,
         ?string $roleSlug = null
     ): RedirectResponse {
-        $this->applications->markPaid($application, $request->user());
+        $this->disbursements->markPaid($application, $request->user());
 
         return $this->redirectToDisbursement($request, $application, $roleSlug)
             ->with('success', 'Payment recorded. The fund balance has been updated; receipt confirmation records delivery.');
@@ -84,7 +86,7 @@ class AssistancePayoutController extends Controller
         Request $request,
         FinancialAssistanceApplication $application
     ): RedirectResponse {
-        $this->applications->confirmReceipt($application, $request->user());
+        $this->disbursements->confirmReceipt($application, $request->user());
 
         return redirect()
             ->route('financial-assistance-applications.show', ['id' => $application->getKey()])
@@ -102,6 +104,9 @@ class AssistancePayoutController extends Controller
             ? ['roleSlug' => $roleSlug, 'id' => $application->getKey()]
             : ['id' => $application->getKey()];
 
-        return redirect()->route($routePrefix.'financial-assistance-applications.disbursements.show', $parameters);
+        return redirect()->route(
+            $routePrefix.'financial-assistance-applications.disbursements.show',
+            $parameters
+        );
     }
 }

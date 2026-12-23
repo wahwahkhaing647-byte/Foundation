@@ -27,8 +27,8 @@ class ProjectIndexDesignTest extends TestCase
             'view projects',
             'manage projects',
             'view funds',
-            'view reports',
-        ])->map(static fn (string $name): Permission => Permission::query()->create([
+            'view project reports',
+        ])->map(static fn (string $name): Permission => Permission::query()->firstOrCreate([
             'name' => $name,
             'guard_name' => 'web',
         ]));

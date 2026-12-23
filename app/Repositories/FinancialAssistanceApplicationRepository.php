@@ -32,7 +32,10 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
 
     public function getUserApplications(User $user): LengthAwarePaginator
     {
-        return $this->model->where('user_id', $user->id)
+        return $this->model->with([
+            'project:id,name',
+            'status:id,key,label',
+        ])->where('user_id', $user->id)
             ->latest()
             ->paginate($this->perPage())
             ->withQueryString();
@@ -70,10 +73,6 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
             ->where('application_status_category.key', 'financial-assistance-application-status')
             ->selectRaw('COUNT(financial_assistance_applications.id) as total')
             ->selectRaw('COALESCE(SUM(financial_assistance_applications.requested_amount), 0) as requested')
-            ->selectRaw(
-                'COALESCE(SUM(CASE WHEN application_status.key = ? THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as approved',
-                ['approved']
-            )
             ->selectRaw('SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as approved_count', ['approved'])
             ->selectRaw('SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as pending_count', ['pending'])
             ->selectRaw('SUM(CASE WHEN application_status.key = ? THEN 1 ELSE 0 END) as rejected_count', ['rejected'])
@@ -82,109 +81,10 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         return [
             'total' => (int) $summary->total,
             'requested' => (float) $summary->requested,
-            'approved' => (float) $summary->approved,
             'approved_count' => (int) $summary->approved_count,
             'pending_count' => (int) $summary->pending_count,
             'rejected_count' => (int) $summary->rejected_count,
         ];
-    }
-
-    public function getDisbursements(array $filters = []): LengthAwarePaginator
-    {
-        $query = $this->disbursementsQuery($filters)
-            ->with([
-                'project:id,name,project_code',
-                'user:id,first_name,middle_name,last_name,email',
-                'status:id,master_data_category_id,key,value,label',
-                'disbursement:id,financial_assistance_application_id,payment_method,payment_provider,disbursed_at',
-            ]);
-
-        return $query
-            ->latest('reviewed_at')
-            ->orderByDesc('id')
-            ->paginate($this->perPage())
-            ->withQueryString();
-    }
-
-    public function disbursementSummary(): array
-    {
-        $summary = $this->approvedDisbursementsQuery()
-            ->leftJoin(
-                'assistance_disbursements as payout',
-                'payout.financial_assistance_application_id',
-                '=',
-                'financial_assistance_applications.id'
-            )
-            ->selectRaw('SUM(CASE WHEN payout.disbursed_at IS NULL THEN 1 ELSE 0 END) as awaiting_count')
-            ->selectRaw('COALESCE(SUM(CASE WHEN payout.disbursed_at IS NULL THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as awaiting_amount')
-            ->selectRaw('SUM(CASE WHEN payout.disbursed_at IS NOT NULL THEN 1 ELSE 0 END) as paid_count')
-            ->selectRaw('COALESCE(SUM(CASE WHEN payout.disbursed_at IS NOT NULL THEN financial_assistance_applications.approved_amount ELSE 0 END), 0) as paid_amount')
-            ->first();
-
-        return [
-            'awaiting_count' => (int) $summary->awaiting_count,
-            'awaiting_amount' => (float) $summary->awaiting_amount,
-            'paid_count' => (int) $summary->paid_count,
-            'paid_amount' => (float) $summary->paid_amount,
-        ];
-    }
-
-    public function findForDisbursement(int $id): FinancialAssistanceApplication
-    {
-        return $this->approvedDisbursementsQuery()
-            ->with([
-                'project:id,name,project_code',
-                'user:id,first_name,middle_name,last_name,email',
-                'status:id,master_data_category_id,key,value,label',
-                'reviewer:id,first_name,middle_name,last_name,email',
-                'disbursement',
-                'disbursement.disburser:id,first_name,middle_name,last_name,email',
-            ])
-            ->whereKey($id)
-            ->firstOrFail();
-    }
-
-    private function disbursementsQuery(array $filters): Builder
-    {
-        $query = $this->approvedDisbursementsQuery();
-
-        if (($filters['status'] ?? '') === 'awaiting') {
-            $query->whereDoesntHave('disbursement', static fn (Builder $disbursement): Builder => $disbursement
-                ->whereNotNull('disbursed_at'));
-        } elseif (($filters['status'] ?? '') === 'paid') {
-            $query->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
-                ->whereNotNull('disbursed_at'));
-        }
-
-        if (filled($filters['search'] ?? null)) {
-            $search = trim($filters['search']);
-            $query->where(static function (Builder $query) use ($search): void {
-                if (ctype_digit($search)) {
-                    $query->where('financial_assistance_applications.id', (int) $search);
-                }
-
-                $query->orWhere('contact_phone', 'like', "%{$search}%")
-                    ->orWhereHas('user', static fn (Builder $user): Builder => $user
-                        ->where('email', 'like', "%{$search}%")
-                        ->orWhere('first_name', 'like', "%{$search}%")
-                        ->orWhere('middle_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%"))
-                    ->orWhereHas('project', static fn (Builder $project): Builder => $project
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('project_code', 'like', "%{$search}%"));
-            });
-        }
-
-        return $query;
-    }
-
-    private function approvedDisbursementsQuery(): Builder
-    {
-        return $this->model->newQuery()
-            ->whereHas('status', static fn (Builder $status): Builder => $status
-                ->where('key', 'approved')
-                ->whereHas('category', static fn (Builder $category): Builder => $category
-                    ->where('key', 'financial-assistance-application-status')));
     }
 
     public function projectsForReview(): Collection
@@ -289,28 +189,18 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         )->where('key', $key)->value('id') ?? throw new ModelNotFoundException('Application status not found.');
     }
 
-    public function isPending(FinancialAssistanceApplication $application): bool
-    {
-        return MasterDataItem::whereKey($application->status_id)
-            ->where('key', 'pending')
-            ->whereHas('category', fn($query) =>
-                $query->where('key', 'financial-assistance-application-status')
-            )
-            ->exists();
-    }
-
     public function approvedAmountForProject(int $projectId): int|float|string
     {
         return $this->sumForProjectByStatus($projectId, 'approved', 'approved_amount');
     }
 
-    public function approvedAmountsByProjectIds(array $projectIds): Collection
+    public function approvedAmountsByProjectIds(array $projectIds, array $filters = []): Collection
     {
         if ($projectIds === []) {
             return collect();
         }
 
-        return $this->applicationAmountsQuery('approved', 'approved_amount')
+        return $this->applicationAmountsQuery('approved', 'approved_amount', false, $filters)
             ->whereIn('project_id', $projectIds)
             ->select('project_id')
             ->selectRaw('SUM(approved_amount) as approved_amount')
@@ -318,13 +208,13 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
             ->get();
     }
 
-    public function paidApprovedAmountsByProjectIds(array $projectIds): Collection
+    public function paidApprovedAmountsByProjectIds(array $projectIds, array $filters = []): Collection
     {
         if ($projectIds === []) {
             return collect();
         }
 
-        return $this->applicationAmountsQuery('approved', 'approved_amount', true)
+        return $this->applicationAmountsQuery('approved', 'approved_amount', true, $filters)
             ->whereIn('project_id', $projectIds)
             ->select('project_id')
             ->selectRaw('SUM(approved_amount) as paid_amount')

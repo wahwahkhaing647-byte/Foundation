@@ -2,36 +2,38 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\FinancialAssistancePaymentSelectionRequest;
 use App\Http\Requests\FinancialAssistanceApplicationServiceRequest;
+use App\Exports\FinancialAssistanceApplicationCsvExporter;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\User;
 use App\Services\FinancialAssistanceApplicationService;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinancialAssistanceApplicationController extends Controller
 {
-    public function __construct(FinancialAssistanceApplicationService $service)
-    {
-        parent::__construct($service);
+    public function __construct(
+        private readonly FinancialAssistanceApplicationService $applications,
+        private readonly FinancialAssistanceApplicationCsvExporter $csvExporter
+    ) {
+        parent::__construct($applications);
     }
 
-    protected function createResource(array $data): Model
+    protected function createResource(array $data): FinancialAssistanceApplication
     {
-        return $this->service->submit(
+        return $this->applications->submit(
             request()->user(),
             (int) request()->route('project'),
             $data
         );
     }
 
-    protected function updateResource($model, array $data): Model
+    protected function updateResource($model, array $data): FinancialAssistanceApplication
     {
-        return $this->service->updateOwnApplication(
+        return $this->applications->updateOwnApplication(
             request()->user(),
             (int) $model->getKey(),
             $data
@@ -66,16 +68,7 @@ class FinancialAssistanceApplicationController extends Controller
             return parent::generateResponse($data, $message);
         }
 
-        $routePrefix = request()->routeIs('role.*') ? 'role.' : '';
-        $parameters = request()->route('roleSlug')
-            ? [
-                'roleSlug' => request()->route('roleSlug'),
-                'id' => $data['id'],
-            ]
-            : ['id' => $data['id']];
-
-        return redirect()
-            ->route($routePrefix . 'financial-assistance-applications.show', $parameters)
+        return $this->applicationRoute('show', (string) $data['id'])
             ->with('success', $message);
     }
 
@@ -96,46 +89,33 @@ class FinancialAssistanceApplicationController extends Controller
         FinancialAssistanceApplicationServiceRequest $request,
         ?string $roleSlug = null
     ): RedirectResponse {
-        $application = $this->service->approve(
+        $application = $this->applications->approve(
             (int) $request->route('application'),
             $request->user(),
             $request->validated('review_note'),
             (float) $request->validated('approved_amount')
         );
 
-        return $this->redirectToReviewApplication($application, $roleSlug);
+        return $this->applicationRoute('review.show', $application, $roleSlug)
+            ->with('success', 'Application approved. The amount is reserved until payment is marked as paid.');
     }
 
     public function reject(
         FinancialAssistanceApplicationServiceRequest $request
     ): RedirectResponse {
-        $application = $this->service->reject(
+        $application = $this->applications->reject(
             (int) $request->route('application'),
             $request->user(),
             (string) $request->validated('review_note')
         );
 
-        return $this->redirectToApplication($application);
-    }
-
-    public function savePaymentSelection(
-        FinancialAssistancePaymentSelectionRequest $request
-    ): RedirectResponse {
-        $application = $this->service->savePaymentSelection(
-            (int) $request->route('id'),
-            $request->user(),
-            $request->validated()
-        );
-
-        return $this->generateResponse(
-            $application->toArray(),
-            $this->successMessage('UD_SUCC')
-        );
+        return $this->applicationRoute('show', $application)
+            ->with('success', $this->successMessage('UD_SUCC'));
     }
 
     public function downloadDocument(Request $request): StreamedResponse
     {
-        $media = $this->service->documentForDownload(
+        $media = $this->applications->documentForDownload(
             $request->user(),
             (int) $request->route('application'),
             (int) $request->route('document')
@@ -160,44 +140,41 @@ class FinancialAssistanceApplicationController extends Controller
             'status' => ['nullable', 'in:pending,approved,rejected'],
             'project_id' => ['nullable', 'integer', 'exists:projects,id'],
         ]);
+        $applications = $this->applications->reviewExportQuery($filters);
 
-        return $this->service->exportReviewCsv($filters);
+        return response()->streamDownload(function () use ($applications): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new RuntimeException('Unable to open the CSV output stream.');
+            }
+
+            try {
+                $this->csvExporter->write($applications, $output);
+            } finally {
+                fclose($output);
+            }
+        }, 'financial-assistance-applications-'.now()->format('Ymd-His').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
-    private function redirectToApplication(
-        FinancialAssistanceApplication $application
-    ): RedirectResponse {
-        $routePrefix = request()->routeIs('role.*') ? 'role.' : '';
-        $parameters = request()->route('roleSlug')
-            ? [
-                'roleSlug' => request()->route('roleSlug'),
-                'id' => $application,
-            ]
-            : ['id' => $application];
-
-        return redirect()
-            ->route($routePrefix . 'financial-assistance-applications.show', $parameters)
-            ->with(
-                'success',
-                $this->successMessage('UD_SUCC')
-            );
-    }
-
-    private function redirectToReviewApplication(
-        FinancialAssistanceApplication $application,
+    private function applicationRoute(
+        string $destination,
+        FinancialAssistanceApplication|int|string $application,
         ?string $roleSlug = null
     ): RedirectResponse {
         $roleSlug ??= request()->route('roleSlug');
-        $routeName = $roleSlug
-            ? 'role.financial-assistance-applications.review.show'
-            : 'financial-assistance-applications.review.show';
+        $routeName = ($roleSlug ? 'role.' : '')
+            .'financial-assistance-applications.'.$destination;
+        $applicationId = $application instanceof FinancialAssistanceApplication
+            ? $application->getKey()
+            : $application;
         $parameters = $roleSlug
-            ? ['roleSlug' => $roleSlug, 'id' => $application->getKey()]
-            : ['id' => $application->getKey()];
+            ? ['roleSlug' => $roleSlug, 'id' => $applicationId]
+            : ['id' => $applicationId];
 
-        return redirect()
-            ->route($routeName, $parameters)
-            ->with('success', 'Application approved. The amount is reserved until payment is marked as paid.');
+        return redirect()->route($routeName, $parameters);
     }
 
     private function successMessage(string $key): string

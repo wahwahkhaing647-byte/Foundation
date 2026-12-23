@@ -92,11 +92,19 @@ class ReportService
             ->values();
 
         $projects = $this->reports->assistanceApplicationsByProject($filters);
+        $amountsByProject = $this->fundTotals->assistanceAmountsByProjectIds(
+            $projects->pluck('id')->map(static fn ($id): int => (int) $id)->all(),
+            $filters
+        );
         $projectStats = $projects
-            ->map(static function (object $project): array {
+            ->map(static function (object $project) use ($amountsByProject): array {
                 $applicationCount = (int) $project->application_count;
-                $approvedAmount = (float) $project->approved_amount;
-                $paidAmount = (float) $project->paid_amount;
+                $amounts = $amountsByProject->get((int) $project->id, [
+                    'approved_assistance' => '0.00',
+                    'paid_assistance' => '0.00',
+                ]);
+                $approvedAmount = (float) $amounts['approved_assistance'];
+                $paidAmount = (float) $amounts['paid_assistance'];
 
                 return [
                     'name' => $project->name,

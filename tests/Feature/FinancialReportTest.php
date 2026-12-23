@@ -12,9 +12,10 @@ use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\ReportExportService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\FoundationRbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Services\ReportExportService;
 use Tests\TestCase;
 
 class FinancialReportTest extends TestCase
@@ -53,8 +54,7 @@ class FinancialReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.financial', ['roleSlug' => 'report-admin']))
             ->assertOk()
-            ->assertViewHas('financialDetails', static fn (array $details): bool =>
-                (float) $details['monthly_trend']->last()['income'] === 1000.0
+            ->assertViewHas('financialDetails', static fn (array $details): bool => (float) $details['monthly_trend']->last()['income'] === 1000.0
                 && (float) $details['monthly_trend']->last()['outflow'] === 250.0
                 && (float) $details['period_summary']['income'] === 1000.0
                 && (float) $details['period_summary']['outflow'] === 250.0
@@ -102,8 +102,7 @@ class FinancialReportTest extends TestCase
         $exporter = \Mockery::mock(ReportExportService::class);
         $exporter->shouldReceive('financial')
             ->once()
-            ->with(\Mockery::on(static fn (array $data): bool =>
-                $data['hasFinancialRecords']
+            ->with(\Mockery::on(static fn (array $data): bool => $data['hasFinancialRecords']
                 && (float) $data['summary']['income'] === 1000.0
                 && (float) $data['summary']['paid_assistance'] === 250.0
                 && (float) $data['summary']['approved_assistance'] === 600.0
@@ -121,7 +120,7 @@ class FinancialReportTest extends TestCase
 
     public function test_financial_report_filters_activity_by_verification_and_disbursement_dates_only(): void
     {
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-19 12:00:00'));
+        $this->travelTo(CarbonImmutable::parse('2026-12-19 12:00:00'));
         $this->addCurrency();
         $admin = $this->reportUser();
         $statuses = $this->financialStatuses();
@@ -173,8 +172,7 @@ class FinancialReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.financial', $filters))
             ->assertOk()
-            ->assertViewHas('summary', static fn (array $summary): bool =>
-                (float) $summary['income'] === 300.0
+            ->assertViewHas('summary', static fn (array $summary): bool => (float) $summary['income'] === 300.0
                 && (float) $summary['paid_assistance'] === 125.0
                 && (float) $summary['approved_assistance'] === 175.0
                 && (float) $summary['fund_balance'] === 175.0
@@ -214,8 +212,7 @@ class FinancialReportTest extends TestCase
         $exporter = \Mockery::mock(ReportExportService::class);
         $exporter->shouldReceive('financial')
             ->once()
-            ->with(\Mockery::on(static fn (array $data): bool =>
-                (float) $data['summary']['fund_balance'] === 175.0
+            ->with(\Mockery::on(static fn (array $data): bool => (float) $data['summary']['fund_balance'] === 175.0
                 && (float) $data['financialDetails']['period_summary']['income'] === 100.0
                 && (float) $data['financialDetails']['period_summary']['outflow'] === 50.0
                 && (float) $data['financialDetails']['period_summary']['net_activity'] === 50.0
@@ -254,17 +251,49 @@ class FinancialReportTest extends TestCase
         $this->assertStringContainsString('.pdf', $response->headers->get('content-disposition'));
     }
 
-    public function test_report_permission_is_granted_to_finance_admin_roles_and_required_by_route(): void
+    public function test_report_permissions_follow_role_matrix_and_protect_financial_report_exports(): void
     {
         $this->seed(FoundationRbacSeeder::class);
 
-        foreach (['super-admin', 'fund-manager'] as $roleName) {
+        $rolePermissions = [
+            'super-admin' => [
+                'view financial reports',
+                'view project reports',
+                'view assistance reports',
+                'view donation reports',
+            ],
+            'fund-manager' => [
+                'view financial reports',
+                'view donation reports',
+            ],
+            'assistant-admin' => [
+                'view project reports',
+                'view assistance reports',
+            ],
+            'user' => [],
+        ];
+
+        foreach ($rolePermissions as $roleName => $expectedPermissions) {
             $role = Role::query()->where('name', $roleName)->firstOrFail();
-            $this->assertTrue($role->hasPermissionTo('view reports'));
+
+            foreach ([
+                'view financial reports',
+                'view project reports',
+                'view assistance reports',
+                'view donation reports',
+            ] as $permission) {
+                $this->assertSame(
+                    in_array($permission, $expectedPermissions, true),
+                    $role->hasPermissionTo($permission),
+                    "{$roleName} report permission mismatch for {$permission}"
+                );
+            }
         }
-        $assistanceAdmin = Role::query()->where('name', 'assistance-admin')->firstOrFail();
-        $this->assertFalse($assistanceAdmin->hasPermissionTo('view reports'));
-        $this->assertTrue($assistanceAdmin->hasPermissionTo('view assistance reports'));
+
+        $this->assertDatabaseMissing('permissions', [
+            'name' => 'view reports',
+            'guard_name' => 'web',
+        ]);
 
         $this->addCurrency();
         $adminRole = Role::query()->where('name', 'super-admin')->firstOrFail();
@@ -279,6 +308,28 @@ class FinancialReportTest extends TestCase
         $this->get(route('role.reports.financial.pdf', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+        $this->get(route('role.reports.financial.csv', ['roleSlug' => 'super-admin']))
+            ->assertOk();
+
+        $fundManager = $this->reportUserWithRole('fund-manager');
+        $this->actingAs($fundManager)
+            ->get(route('role.reports.financial', ['roleSlug' => 'fund-manager']))
+            ->assertOk()
+            ->assertSee('Financial Report')
+            ->assertDontSee('Project Report');
+        $this->get(route('role.reports.financial.pdf', ['roleSlug' => 'fund-manager']))
+            ->assertOk();
+        $this->get(route('role.reports.financial.csv', ['roleSlug' => 'fund-manager']))
+            ->assertOk();
+
+        $assistanceAdmin = $this->reportUserWithRole('assistant-admin');
+        $this->actingAs($assistanceAdmin)
+            ->get(route('role.reports.financial', ['roleSlug' => 'assistant-admin']))
+            ->assertForbidden();
+        $this->get(route('role.reports.financial.pdf', ['roleSlug' => 'assistant-admin']))
+            ->assertForbidden();
+        $this->get(route('role.reports.financial.csv', ['roleSlug' => 'assistant-admin']))
+            ->assertForbidden();
 
         $userRole = Role::query()->where('name', 'user')->firstOrFail();
         $user = User::factory()->create();
@@ -294,10 +345,93 @@ class FinancialReportTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_report_permission_migration_replaces_only_the_legacy_report_grant(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $newPermissionNames = ['view financial reports', 'view project reports'];
+        Permission::query()->whereIn('name', $newPermissionNames)->delete();
+
+        $legacyPermission = Permission::query()->create([
+            'name' => 'view reports',
+            'guard_name' => 'web',
+        ]);
+
+        foreach (['super-admin', 'fund-manager', 'assistant-admin', 'user'] as $roleName) {
+            Role::query()->where('name', $roleName)->firstOrFail()
+                ->givePermissionTo($legacyPermission);
+        }
+
+        $customRole = Role::query()->create([
+            'name' => 'custom-report-role',
+            'guard_name' => 'web',
+        ]);
+        $customRole->givePermissionTo(
+            $legacyPermission,
+            Permission::query()->where('name', 'view funds')->firstOrFail()
+        );
+        $directPermissionUser = User::factory()->create();
+        $directPermissionUser->givePermissionTo($legacyPermission);
+
+        $migration = require database_path(
+            'migrations/2026_12_22_100000_split_report_permissions.php'
+        );
+        $migration->up();
+
+        $this->assertDatabaseMissing('permissions', [
+            'name' => 'view reports',
+            'guard_name' => 'web',
+        ]);
+        $this->assertDatabaseHas('permissions', [
+            'name' => 'view financial reports',
+            'guard_name' => 'web',
+        ]);
+        $this->assertDatabaseHas('permissions', [
+            'name' => 'view project reports',
+            'guard_name' => 'web',
+        ]);
+
+        $expected = [
+            'super-admin' => ['view financial reports', 'view project reports'],
+            'fund-manager' => ['view financial reports'],
+            'assistant-admin' => ['view project reports'],
+            'user' => [],
+        ];
+
+        foreach ($expected as $roleName => $permissions) {
+            $role = Role::query()->where('name', $roleName)->firstOrFail();
+
+            foreach ($newPermissionNames as $permissionName) {
+                $this->assertSame(
+                    in_array($permissionName, $permissions, true),
+                    $role->hasPermissionTo($permissionName)
+                );
+            }
+
+        }
+
+        $this->assertTrue($customRole->fresh()->hasPermissionTo('view funds'));
+        $this->assertDatabaseMissing('role_has_permissions', [
+            'permission_id' => $legacyPermission->getKey(),
+        ]);
+        $this->assertDatabaseMissing('model_has_permissions', [
+            'permission_id' => $legacyPermission->getKey(),
+            'model_id' => $directPermissionUser->getKey(),
+        ]);
+        $this->assertTrue(
+            Role::query()->where('name', 'assistant-admin')->firstOrFail()
+                ->hasPermissionTo('view assistance reports')
+        );
+        $this->assertTrue(
+            Role::query()->where('name', 'fund-manager')->firstOrFail()
+                ->hasPermissionTo('view donation reports')
+        );
+    }
+
     private function reportUser(): User
     {
         $permission = Permission::query()->firstOrCreate([
-            'name' => 'view reports',
+            'name' => 'view financial reports',
             'guard_name' => 'web',
         ]);
         $role = Role::query()->firstOrCreate([
@@ -308,6 +442,14 @@ class FinancialReportTest extends TestCase
 
         $user = User::factory()->create();
         $user->assignRole($role);
+
+        return $user;
+    }
+
+    private function reportUserWithRole(string $roleName): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::query()->where('name', $roleName)->firstOrFail());
 
         return $user;
     }

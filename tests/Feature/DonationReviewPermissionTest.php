@@ -9,12 +9,15 @@ use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AssistanceDisbursementService;
 use App\Services\Donations;
 use App\Services\FinancialAssistanceApplicationService;
 use Database\Seeders\FoundationRbacSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class DonationReviewPermissionTest extends TestCase
@@ -25,7 +28,7 @@ class DonationReviewPermissionTest extends TestCase
     {
         $this->seed(FoundationRbacSeeder::class);
 
-        foreach (['fund-manager', 'assistance-admin', 'user'] as $roleName) {
+        foreach (['fund-manager', 'assistant-admin', 'user'] as $roleName) {
             $role = Role::query()
                 ->where('name', $roleName)
                 ->where('guard_name', 'web')
@@ -72,7 +75,8 @@ class DonationReviewPermissionTest extends TestCase
         $this->seed(FoundationRbacSeeder::class);
 
         $fundManager = Role::query()->where('name', 'fund-manager')->firstOrFail();
-        $assistanceAdmin = Role::query()->where('name', 'assistance-admin')->firstOrFail();
+        $assistanceAdmin = Role::query()->where('name', 'assistant-admin')->firstOrFail();
+        $assistanceAdmin->update(['name' => 'assistance-admin']);
         $staff = User::factory()->create();
         $staff->assignRole($fundManager);
 
@@ -207,7 +211,7 @@ class DonationReviewPermissionTest extends TestCase
             'application_deadline' => today()->addDay(),
         ]);
 
-        foreach (['fund-manager', 'assistance-admin'] as $roleName) {
+        foreach (['fund-manager', 'assistant-admin'] as $roleName) {
             $role = Role::query()->where('name', $roleName)->firstOrFail();
             $staff = User::factory()->create();
             $staff->assignRole($role);
@@ -242,7 +246,7 @@ class DonationReviewPermissionTest extends TestCase
                     'payment_method' => 'cash',
                 ]);
                 $this->fail('Staff accounts must not donate through service methods.');
-            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            } catch (HttpException $exception) {
                 $this->assertSame(403, $exception->getStatusCode());
             }
 
@@ -259,7 +263,7 @@ class DonationReviewPermissionTest extends TestCase
                     ]
                 );
                 $this->fail('Staff accounts must not submit assistance through service methods.');
-            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            } catch (HttpException $exception) {
                 $this->assertSame(403, $exception->getStatusCode());
             }
         }
@@ -293,14 +297,149 @@ class DonationReviewPermissionTest extends TestCase
             ->assertOk();
     }
 
-    public function test_super_admin_can_manage_donations(): void
+    public function test_super_admin_has_view_donation_and_disbursement_permissions(): void
     {
         $this->seed(FoundationRbacSeeder::class);
 
         $superAdmin = Role::query()->where('name', 'super-admin')->firstOrFail();
 
-        $this->assertTrue($superAdmin->hasPermissionTo('manage donations'));
+        $this->assertTrue($superAdmin->hasPermissionTo('view donations'));
         $this->assertTrue($superAdmin->hasPermissionTo('manage disbursements'));
+        $this->assertDatabaseMissing('permissions', [
+            'name' => 'manage donations',
+            'guard_name' => 'web',
+        ]);
+    }
+
+    public function test_historical_migration_removes_donation_access_from_assistance_admin_only(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $viewDonations = Permission::query()
+            ->where('name', 'view donations')
+            ->where('guard_name', 'web')
+            ->firstOrFail();
+        $assistanceAdmin = Role::query()->where('name', 'assistant-admin')->firstOrFail();
+        $assistanceAdmin->update(['name' => 'assistance-admin']);
+        $roleId = (int) $assistanceAdmin->getKey();
+        $user = User::factory()->create();
+        $user->assignRole($assistanceAdmin);
+        $assistanceAdmin->givePermissionTo($viewDonations);
+        $assistanceAdmin->givePermissionTo(
+            Permission::query()->where('name', 'view donation reports')->firstOrFail()
+        );
+        $assistanceAdmin->givePermissionTo(
+            Permission::query()->where('name', 'manage own profile')->firstOrFail()
+        );
+
+        $migration = require database_path(
+            'migrations/2026_12_22_094200_remove_donation_access_from_assistance_admin.php'
+        );
+        $migration->up();
+
+        $this->assertSame($roleId, (int) $assistanceAdmin->fresh()->getKey());
+        $this->assertFalse($assistanceAdmin->fresh()->hasPermissionTo('view donations'));
+        $this->assertTrue($assistanceAdmin->fresh()->hasPermissionTo('view donation reports'));
+        $this->assertTrue($assistanceAdmin->fresh()->hasPermissionTo('manage own profile'));
+        $this->assertSame([$roleId], $user->fresh()->roles->modelKeys());
+        $this->assertTrue(
+            Role::query()->where('name', 'fund-manager')->firstOrFail()
+                ->hasPermissionTo('view donations')
+        );
+        $this->assertTrue(
+            Role::query()->where('name', 'super-admin')->firstOrFail()
+                ->hasPermissionTo('view donations')
+        );
+
+    }
+
+    public function test_forward_migration_removes_only_assistant_admin_donation_access(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $assistantAdmin = Role::query()->where('name', 'assistant-admin')->firstOrFail();
+        $roleId = (int) $assistantAdmin->getKey();
+        $user = User::factory()->create();
+        $user->assignRole($assistantAdmin);
+
+        $viewDonations = Permission::query()->where('name', 'view donations')->firstOrFail();
+        $donationReports = Permission::query()->where('name', 'view donation reports')->firstOrFail();
+        $manageOwnProfile = Permission::query()->where('name', 'manage own profile')->firstOrFail();
+        $assistantAdmin->givePermissionTo($viewDonations, $donationReports, $manageOwnProfile);
+        $otherPermissionIds = DB::table('role_has_permissions')
+            ->where('role_id', $roleId)
+            ->where('permission_id', '<>', $viewDonations->getKey())
+            ->orderBy('permission_id')
+            ->pluck('permission_id')
+            ->all();
+
+        $migration = require database_path(
+            'migrations/2026_12_22_104000_remove_donation_access_from_assistant_admin.php'
+        );
+        $migration->up();
+        $migration->up();
+
+        $assistantAdmin = $assistantAdmin->fresh();
+        $this->assertSame($roleId, (int) $assistantAdmin->getKey());
+        $this->assertFalse($assistantAdmin->hasPermissionTo('view donations'));
+        $this->assertTrue($assistantAdmin->hasPermissionTo('view donation reports'));
+        $this->assertTrue($assistantAdmin->hasPermissionTo('manage own profile'));
+        $this->assertSame([$roleId], $user->fresh()->roles->modelKeys());
+        $this->assertSame(
+            $otherPermissionIds,
+            DB::table('role_has_permissions')
+                ->where('role_id', $roleId)
+                ->orderBy('permission_id')
+                ->pluck('permission_id')
+                ->all()
+        );
+        $this->assertTrue(
+            Role::query()->where('name', 'fund-manager')->firstOrFail()
+                ->hasPermissionTo('view donations')
+        );
+        $this->assertTrue(
+            Role::query()->where('name', 'super-admin')->firstOrFail()
+                ->hasPermissionTo('view donations')
+        );
+        $this->assertDatabaseHas('roles', [
+            'id' => $roleId,
+            'name' => 'assistant-admin',
+            'guard_name' => 'web',
+        ]);
+    }
+
+    public function test_forward_migration_grants_donation_view_to_assistant_admin_only(): void
+    {
+        $this->seed(FoundationRbacSeeder::class);
+
+        $assistantAdmin = Role::query()->where('name', 'assistant-admin')->firstOrFail();
+        $roleId = (int) $assistantAdmin->getKey();
+        $viewDonations = Permission::query()->where('name', 'view donations')->firstOrFail();
+        $donationReports = Permission::query()->where('name', 'view donation reports')->firstOrFail();
+        $user = User::factory()->create();
+        $user->assignRole($assistantAdmin);
+        $assistantAdmin->givePermissionTo($donationReports);
+        $assistantAdmin->revokePermissionTo($viewDonations);
+
+        $migration = require database_path(
+            'migrations/2026_12_22_105000_grant_donation_access_to_assistant_admin.php'
+        );
+        $migration->up();
+        $migration->up();
+
+        $assistantAdmin = $assistantAdmin->fresh();
+        $this->assertSame($roleId, (int) $assistantAdmin->getKey());
+        $this->assertTrue($assistantAdmin->hasPermissionTo('view donations'));
+        $this->assertTrue($assistantAdmin->hasPermissionTo('view donation reports'));
+        $this->assertSame([$roleId], $user->fresh()->roles->modelKeys());
+        $this->assertTrue(
+            Role::query()->where('name', 'fund-manager')->firstOrFail()
+                ->hasPermissionTo('view donations')
+        );
+        $this->assertTrue(
+            Role::query()->where('name', 'super-admin')->firstOrFail()
+                ->hasPermissionTo('view donations')
+        );
     }
 
     public function test_fund_manager_has_only_the_agreed_financial_permissions(): void
@@ -312,7 +451,7 @@ class DonationReviewPermissionTest extends TestCase
         foreach ([
             'view categories',
             'view projects',
-            'manage donations',
+            'view donations',
             'view payments',
             'verify payments',
             'view funds',
@@ -337,7 +476,7 @@ class DonationReviewPermissionTest extends TestCase
     {
         $this->seed(FoundationRbacSeeder::class);
 
-        $assistanceAdmin = Role::query()->where('name', 'assistance-admin')->firstOrFail();
+        $assistanceAdmin = Role::query()->where('name', 'assistant-admin')->firstOrFail();
 
         foreach ([
             'manage master data',
@@ -345,10 +484,10 @@ class DonationReviewPermissionTest extends TestCase
             'manage categories',
             'view projects',
             'manage projects',
-            'view donations',
             'view assistance applications',
             'review assistance applications',
             'view assistance reports',
+            'view project reports',
         ] as $permission) {
             $this->assertTrue($assistanceAdmin->hasPermissionTo($permission));
         }
@@ -357,17 +496,19 @@ class DonationReviewPermissionTest extends TestCase
             'view payments',
             'verify payments',
             'view funds',
-            'view reports',
+            'view financial reports',
+            'view donation reports',
             'manage disbursements',
         ] as $permission) {
             $this->assertFalse($assistanceAdmin->hasPermissionTo($permission));
         }
+        $this->assertTrue($assistanceAdmin->hasPermissionTo('view donations'));
 
         $user = User::factory()->create();
         $user->assignRole($assistanceAdmin);
 
         $this->actingAs($user)
-            ->get(route('role.dashboard', ['roleSlug' => 'assistance-admin']))
+            ->get(route('role.dashboard', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
             ->assertDontSee('Total Income')
             ->assertDontSee('Fund Balance')
@@ -375,32 +516,31 @@ class DonationReviewPermissionTest extends TestCase
             ->assertDontSee('My Donations')
             ->assertDontSee('My Aid');
 
-        $this->get(route('role.categories.index', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.categories.index', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
             ->assertDontSee('Total Allocated Funds');
 
-        $this->get(route('role.projects.index', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.projects.index', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
             ->assertDontSee('Total Assistance Disbursed');
 
-        $this->get(route('role.donations.index', ['roleSlug' => 'assistance-admin']))
-            ->assertOk()
-            ->assertDontSee('Export Data');
+        $this->get(route('role.donations.index', ['roleSlug' => 'assistant-admin']))
+            ->assertOk();
 
         $this->assertTrue($user->can('review assistance applications'));
         $this->assertTrue($user->can(
             'reviewAny',
-            \App\Models\FinancialAssistanceApplication::class
+            FinancialAssistanceApplication::class
         ));
-        $this->get(route('role.financial-assistance-applications.review', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.financial-assistance-applications.review', ['roleSlug' => 'assistant-admin']))
             ->assertOk();
 
-        $this->get(route('role.reports.assistance', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.reports.assistance', ['roleSlug' => 'assistant-admin']))
             ->assertOk()
             ->assertSee('Financial Assistance Report')
             ->assertDontSee('Financial Report');
 
-        $this->get(route('role.reports.financial', ['roleSlug' => 'assistance-admin']))
+        $this->get(route('role.reports.financial', ['roleSlug' => 'assistant-admin']))
             ->assertForbidden();
     }
 
@@ -467,7 +607,7 @@ class DonationReviewPermissionTest extends TestCase
 
         $this->assertNotNull($secondApplication->fresh()->disbursement?->disbursed_at);
 
-        foreach (['assistance-admin', 'user'] as $roleName) {
+        foreach (['assistant-admin', 'user'] as $roleName) {
             $unauthorized = User::factory()->create();
             $unauthorized->assignRole(Role::query()->where('name', $roleName)->firstOrFail());
             $thirdApplication = $makeApplication();
@@ -546,7 +686,7 @@ class DonationReviewPermissionTest extends TestCase
             try {
                 $reviewAttempt();
                 $this->fail('Fund Managers must not review assistance applications through the service.');
-            } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            } catch (AuthorizationException) {
                 $this->assertSame($statuses['pending']->getKey(), $pending->fresh()->status_id);
             }
         }
@@ -660,7 +800,9 @@ class DonationReviewPermissionTest extends TestCase
 
         $this->get(route('role.financial-assistance-applications.review', [
             'roleSlug' => 'fund-manager',
-        ]))->assertForbidden();
+        ]))
+            ->assertOk()
+            ->assertDontSee('Export CSV');
 
         foreach ([$pending, $rejected] as $ineligible) {
             $this->get(route('role.financial-assistance-applications.disbursements.show', [
@@ -670,7 +812,11 @@ class DonationReviewPermissionTest extends TestCase
             $this->get(route('role.financial-assistance-applications.show', [
                 'roleSlug' => 'fund-manager',
                 'id' => $ineligible->getKey(),
-            ]))->assertForbidden();
+            ]))
+                ->assertOk()
+                ->assertDontSee('Review decision')
+                ->assertDontSee('Approve application')
+                ->assertDontSee('Reject application');
         }
 
         $this->get(route('role.financial-assistance-applications.disbursements.show', [
@@ -681,7 +827,7 @@ class DonationReviewPermissionTest extends TestCase
             'roleSlug' => 'fund-manager',
             'application' => $pending,
             'document' => 999999,
-        ]))->assertForbidden();
+        ]))->assertNotFound();
     }
 
     public function test_view_assistance_permission_allows_reading_applications_in_any_status_category(): void
@@ -765,7 +911,7 @@ class DonationReviewPermissionTest extends TestCase
         $fundManager = User::factory()->create();
         $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
         $assistanceAdmin = User::factory()->create();
-        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
+        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistant-admin')->firstOrFail());
 
         $fundManagerResponse = $this->actingAs($fundManager)
             ->get(route('role.financial-assistance-applications.disbursements.show', [
@@ -779,11 +925,15 @@ class DonationReviewPermissionTest extends TestCase
         $this->get(route('role.financial-assistance-applications.review.show', [
             'roleSlug' => 'fund-manager',
             'id' => $approvedApplication->getKey(),
-        ]))->assertForbidden();
+        ]))
+            ->assertOk()
+            ->assertDontSee('Review decision')
+            ->assertDontSee('Approve application')
+            ->assertDontSee('Reject application');
 
         $assistanceAdminResponse = $this->actingAs($assistanceAdmin)
             ->get(route('role.financial-assistance-applications.review.show', [
-                'roleSlug' => 'assistance-admin',
+                'roleSlug' => 'assistant-admin',
                 'id' => $pendingApplication->getKey(),
             ]))
             ->assertOk()
@@ -791,7 +941,7 @@ class DonationReviewPermissionTest extends TestCase
         $this->assertSame(0, substr_count($assistanceAdminResponse->getContent(), 'Payment and receipt'));
 
         $this->get(route('role.financial-assistance-applications.disbursements.show', [
-            'roleSlug' => 'assistance-admin',
+            'roleSlug' => 'assistant-admin',
             'id' => $approvedApplication->getKey(),
         ]))->assertForbidden();
     }
@@ -846,9 +996,9 @@ class DonationReviewPermissionTest extends TestCase
             ->assertDontSee('Mark as paid');
 
         try {
-            app(FinancialAssistanceApplicationService::class)->markPaid($application, $fundManager);
+            app(AssistanceDisbursementService::class)->markPaid($application, $fundManager);
             $this->fail('An application without a recorded approved amount must not be marked as paid.');
-        } catch (\Illuminate\Validation\ValidationException $exception) {
+        } catch (ValidationException $exception) {
             $this->assertArrayHasKey('payment', $exception->errors());
         }
 
@@ -886,16 +1036,16 @@ class DonationReviewPermissionTest extends TestCase
         $application->disbursement()->create(['payment_method' => 'collection']);
 
         $assistanceAdmin = User::factory()->create();
-        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
+        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistant-admin')->firstOrFail());
         $this->assertFalse($assistanceAdmin->can('manage disbursements'));
 
         try {
-            app(FinancialAssistanceApplicationService::class)->markPaid(
+            app(AssistanceDisbursementService::class)->markPaid(
                 $application,
                 $assistanceAdmin
             );
             $this->fail('Assistance Admin must not call markPaid.');
-        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+        } catch (AuthorizationException) {
             $this->assertNull($application->fresh()->disbursement?->disbursed_at);
         }
     }
@@ -929,10 +1079,11 @@ class DonationReviewPermissionTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'fund-manager']))
             ->assertOk()
-            ->assertSee('Total Received')
-            ->assertSee('Disbursed')
-            ->assertSee('Reserved Funds')
-            ->assertSee('Available Balance')
+            ->assertSee('Quick Overview')
+            ->assertSee('Fund Overview')
+            ->assertDontSee('Total Received')
+            ->assertDontSee('Reserved Funds')
+            ->assertDontSee('Available Balance')
             ->assertDontSee('My Donations')
             ->assertDontSee('My Aid');
 
@@ -1051,23 +1202,23 @@ class DonationReviewPermissionTest extends TestCase
             'reason' => 'Emergency support.',
         ]);
         $assistanceAdmin = User::factory()->create();
-        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistance-admin')->firstOrFail());
+        $assistanceAdmin->assignRole(Role::query()->where('name', 'assistant-admin')->firstOrFail());
 
         $this->actingAs($assistanceAdmin)
             ->get(route('role.financial-assistance-applications.show', [
-                'roleSlug' => 'assistance-admin',
+                'roleSlug' => 'assistant-admin',
                 'id' => $paidApplication->getKey(),
             ]))
             ->assertOk()
-                ->assertSee('Applicant details')
-                ->assertSee('Approved amount')
-                ->assertDontSee('Payment and receipt')
-                ->assertDontSee('Disbursement status')
+            ->assertSee('Applicant details')
+            ->assertSee('Approved amount')
+            ->assertDontSee('Payment and receipt')
+            ->assertDontSee('Disbursement status')
             ->assertDontSee('PRIVATE-ACCOUNT-NUMBER')
             ->assertDontSee('Private account holder');
 
         $this->get(route('role.financial-assistance-applications.show', [
-            'roleSlug' => 'assistance-admin',
+            'roleSlug' => 'assistant-admin',
             'id' => $unpaidApplication->getKey(),
         ]))
             ->assertOk()
@@ -1075,19 +1226,18 @@ class DonationReviewPermissionTest extends TestCase
             ->assertDontSee('Payment and receipt')
             ->assertDontSee('Awaiting payment');
 
-        $this->get(route('role.donations.index', ['roleSlug' => 'assistance-admin']))
-            ->assertOk()
-            ->assertDontSee('Export Data');
+        $this->get(route('role.donations.index', ['roleSlug' => 'assistant-admin']))
+            ->assertOk();
         $this->get(route('role.donations.show', [
-            'roleSlug' => 'assistance-admin',
+            'roleSlug' => 'assistant-admin',
             'id' => 1,
         ]))->assertNotFound();
         $this->patch(route('role.donations.payments.verify', [
-            'roleSlug' => 'assistance-admin',
+            'roleSlug' => 'assistant-admin',
             'payment' => 1,
         ]))->assertForbidden();
         $this->patch(route('role.donations.payments.reject', [
-            'roleSlug' => 'assistance-admin',
+            'roleSlug' => 'assistant-admin',
             'payment' => 1,
         ]), ['review_note' => 'Not authorized.'])->assertForbidden();
 

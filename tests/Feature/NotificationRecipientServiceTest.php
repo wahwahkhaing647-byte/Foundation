@@ -62,7 +62,7 @@ class NotificationRecipientServiceTest extends TestCase
         $paymentOnlyUser->assignRole($paymentOnlyRole);
         $unauthorized = User::factory()->create();
         $assistanceAdminRole = Role::query()->firstOrCreate([
-            'name' => 'assistance-admin',
+            'name' => 'assistant-admin',
             'guard_name' => 'web',
         ]);
         $assistanceAdminRole->givePermissionTo(Permission::query()->firstOrCreate([
@@ -141,15 +141,16 @@ class NotificationRecipientServiceTest extends TestCase
 
         DB::transaction(function () use (
             $actor,
-            $failingRecipient,
-            $successfulRecipient
+            $failingRecipient
+
         ): void {
             $actor->update(['first_name' => 'Committed']);
 
             app(NotificationRecipientService::class)->notifyUsersWithPermission(
                 'review workflow items',
                 fn (User $recipient): Notification => $recipient->is($failingRecipient)
-                    ? new class extends Notification {
+                    ? new class extends Notification
+                    {
                         public function via(object $notifiable): array
                         {
                             return ['database'];
@@ -160,11 +161,11 @@ class NotificationRecipientServiceTest extends TestCase
                             throw new RuntimeException('Simulated notification persistence failure.');
                         }
                     }
-                    : new AdminResponseNotification(
-                        'Workflow item submitted',
-                        'A workflow item is awaiting review.',
-                        event: 'workflow_item.submitted'
-                    )
+                : new AdminResponseNotification(
+                    'Workflow item submitted',
+                    'A workflow item is awaiting review.',
+                    event: 'workflow_item.submitted'
+                )
             );
         });
 

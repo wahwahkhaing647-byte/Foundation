@@ -2,12 +2,11 @@
 
 namespace App\Repositories;
 
-use App\Contracts\NotificationRecipientInterface;
 use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
-class NotificationRecipientRepository implements NotificationRecipientInterface
+class NotificationRecipientRepository
 {
     public function usersWithPermission(string $permission): Collection
     {

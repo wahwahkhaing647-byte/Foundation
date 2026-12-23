@@ -31,7 +31,8 @@
 
 <section aria-label="Project filters and results" class="space-y-4">
     <div class="grid gap-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
-        <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
+        <article class="project-summary-card project-summary-card-mint surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm"
+            style="background: radial-gradient(110% 100% at 62% 130%, #b6ecd1 0 58%, transparent 59%), linear-gradient(145deg, #effdf6 0%, #e1f8ed 100%);">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Projects</p>
             <p class="mt-1.5 text-base font-bold tracking-tight text-slate-900">
                 {{ number_format($projectStats['active']) }} Active / {{ number_format($projectStats['pending']) }} Pending
@@ -40,19 +41,22 @@
                 {{ number_format($projectStats['total'] > 0 ? round($projectStats['active'] / $projectCount * 100) : 0) }}% currently active
             </p>
         </article>
-        <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
+        <article class="project-summary-card project-summary-card-blue surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm"
+            style="background: radial-gradient(110% 100% at 62% 130%, #b5dcf8 0 58%, transparent 59%), linear-gradient(145deg, #f1f8ff 0%, #e2f1ff 100%);">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Funds Allocated</p>
             <p class="mt-1.5 text-base font-bold tracking-tight text-slate-900">{{ $currency->format($projectStats['target_funds']) }}</p>
             <p class="mt-1 text-xs text-slate-500">Across {{ number_format($projectStats['category_count']) }} {{ \Illuminate\Support\Str::plural('category', $projectStats['category_count']) }}</p>
         </article>
         @if ($canViewFunds)
-            <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
+            <article class="project-summary-card project-summary-card-orange surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm"
+                style="background: radial-gradient(110% 100% at 62% 130%, #f9d9b2 0 58%, transparent 59%), linear-gradient(145deg, #fff8ee 0%, #ffefd9 100%);">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Assistance Disbursed</p>
                 <p class="mt-1.5 text-base font-bold tracking-tight text-slate-900">{{ $currency->format($projectStats['paid_assistance']) }}</p>
                 <p class="mt-1 text-xs text-slate-500">{{ number_format($projectUtilization, 1) }}% of verified income disbursed</p>
             </article>
         @endif
-        <article class="surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm">
+        <article class="project-summary-card project-summary-card-purple surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm"
+            style="background: radial-gradient(110% 100% at 62% 130%, #d7c3f5 0 58%, transparent 59%), linear-gradient(145deg, #faf6ff 0%, #f0e8ff 100%);">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pending Approval</p>
             <p class="mt-1.5 text-base font-bold tracking-tight text-slate-900">{{ $pendingProjectCount }}</p>
             <p class="mt-1 text-xs text-slate-500">Awaiting admin review</p>
@@ -65,7 +69,7 @@
                     New project
                 </a>
             @endcan
-            @can('view reports')
+            @can('view project reports')
                 @if (\Illuminate\Support\Facades\Route::has('role.reports.projects.csv'))
                     <a href="{{ route('role.reports.projects.csv', $projectQuery) }}"
                         class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50/50">

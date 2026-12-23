@@ -117,6 +117,21 @@
     .table-heading {
         @apply bg-slate-50/80 text-left text-xs font-medium text-slate-500;
     }
+
+    .project-summary-card {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        border-color: #e6edf2;
+        box-shadow: 0 8px 20px rgb(15 23 42 / 0.045);
+        transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .project-summary-card > * {
+        position: relative;
+        z-index: 1;
+    }
+
 }
 
 html[data-theme="dark"] body,
@@ -658,6 +673,19 @@ html[data-theme="dark"] body {
     }
 }
 
+html.foundation-dashboard-scrollbars,
+body.workspace-canvas,
+body.workspace-canvas * {
+    scrollbar-width: none;
+}
+
+html.foundation-dashboard-scrollbars::-webkit-scrollbar,
+body.workspace-canvas::-webkit-scrollbar,
+body.workspace-canvas *::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
 @media (min-width: 1024px) {
     aside.workspace-sidebar {
         width: 5rem;
@@ -665,6 +693,29 @@ html[data-theme="dark"] body {
 
     aside.workspace-sidebar-expanded {
         width: 14rem;
+    }
+
+    aside.workspace-sidebar-expanded #workspace-sidebar-menu > a,
+    aside.workspace-sidebar-expanded #workspace-sidebar-menu > div > button {
+        gap: 0.5rem;
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
+        font-size: 0.75rem;
+    }
+
+    aside.workspace-sidebar-expanded #workspace-sidebar-menu > div > button > span {
+        gap: 0.5rem;
+    }
+
+    aside.workspace-sidebar-expanded #workspace-sidebar-menu div[id$="-menu"] {
+        margin-left: 0.5rem;
+        padding-left: 0.5rem;
+    }
+
+    aside.workspace-sidebar-expanded #workspace-sidebar-menu div[id$="-menu"] > a {
+        padding-right: 0.25rem;
+        padding-left: 0.25rem;
+        font-size: 0.6875rem;
     }
 
     .workspace-content {
@@ -689,7 +740,7 @@ html[data-theme="dark"] body {
     }
 
     aside.workspace-sidebar-collapsed > div:first-child > a {
-        flex: 0 0 auto;
+        display: none;
     }
 
     aside.workspace-sidebar-collapsed {

@@ -1,11 +1,11 @@
-@props(['project', 'showTrigger' => true, 'autoOpen' => false, 'donation' => null])
+@props(['project', 'showTrigger' => true, 'autoOpen' => false, 'donation' => null, 'targetReached' => false])
 
 @inject('currency', 'App\Services\CurrencyService')
 
 @php
     $isResubmission = $donation !== null;
     $latestPayment = $donation?->payments?->sortByDesc('id')->first();
-    $donationOpen = $project->isDonationOpen() || $isResubmission;
+    $donationOpen = ($project->isDonationOpen() && ! $targetReached) || $isResubmission;
     $canDonate = auth()->user()?->can('donate') ?? false;
     $openOnError = $errors->any()
         && (string) old('project_id') === (string) $project->id;
@@ -55,7 +55,7 @@
             type="button"
             @click="open = true"
             @disabled(! $donationOpen)
-            title="{{ $donationOpen ? 'Donate to ' . $project->name : 'Donations are closed' }}"
+            title="{{ $donationOpen ? 'Donate to ' . $project->name : ($targetReached ? 'Funding target reached' : 'Donations are closed') }}"
             {{ $attributes->merge(['class' => 'inline-flex min-h-9 items-center justify-center rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60']) }}
         >
             {{ $slot->isEmpty() ? 'Donate' : $slot }}
@@ -114,7 +114,11 @@
                     </div>
 
                     @if (! $donationOpen)
-                        <p class="mt-8 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Donations are closed for this project.</p>
+                        <p class="mt-8 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+                            {{ $targetReached && ! $isResubmission
+                                ? 'This project has reached its fundraising target. New donations are closed.'
+                                : 'Donations are closed for this project.' }}
+                        </p>
                     @elseif (auth()->guest())
                         <p class="mt-8 text-sm leading-6 text-slate-600">Sign in to donate to this project.</p>
                         <a href="{{ route('login') }}" class="btn-primary mt-5 w-full">Sign in to donate</a>

@@ -1,10 +1,10 @@
 <?php
+
 namespace App\Services;
 
 use App\Contracts\RoleAssignmentInterface;
 use App\Contracts\RoleAssignmentRepositoryInterface;
 use App\Contracts\RoleRequestApplicationInterface;
-use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\RoleRequestApplication;
 use App\Models\User;
@@ -16,8 +16,8 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -71,7 +71,7 @@ class RoleRequestApplicationService extends Common
     {
         return [
             'application' => $model,
-            'roles'       => $this->applicationRepository->getRequestableRoles(),
+            'roles' => $this->applicationRepository->getRequestableRoles(),
         ];
     }
 
@@ -113,10 +113,10 @@ class RoleRequestApplicationService extends Common
                     }
 
                     $application = $this->applicationRepository->create([
-                        'user_id'           => $user->id,
+                        'user_id' => $user->id,
                         'requested_role_id' => $requestedRoleId,
-                        'status_id'         => $this->applicationRepository->statusId('pending'),
-                        'request_reason'    => $data['request_reason'],
+                        'status_id' => $this->applicationRepository->statusId('pending'),
+                        'request_reason' => $data['request_reason'],
                     ]);
 
                     $details = Arr::only($data, [
@@ -129,15 +129,14 @@ class RoleRequestApplicationService extends Common
 
                     if (array_filter(
                         $details,
-                        static fn($value): bool => $value !== null && $value !== ''
+                        static fn ($value): bool => $value !== null && $value !== ''
                     ) !== []) {
                         $this->applicationRepository->createDetail($application, $details);
                     }
 
                     $files = collect($data['documents'] ?? [])
                         ->filter(
-                            static fn($file): bool =>
-                            $file instanceof UploadedFile
+                            static fn ($file): bool => $file instanceof UploadedFile
                         )
                         ->all();
 
@@ -203,9 +202,9 @@ class RoleRequestApplicationService extends Common
         $application->loadMissing(['requestedRole', 'user']);
 
         $notification = match ($application->requestedRole?->name) {
-            'assistance-admin' => new AssistanceAdminApprovedNotification(),
-            'fund-manager'     => new FundManagerApprovedNotification(),
-            default            => null,
+            'assistant-admin' => new AssistanceAdminApprovedNotification,
+            'fund-manager' => new FundManagerApprovedNotification,
+            default => null,
         };
 
         if ($notification !== null) {
@@ -215,7 +214,7 @@ class RoleRequestApplicationService extends Common
             );
         } else {
             $roleName = Str::headline($application->requestedRole?->name ?? 'role');
-            $message  = "Your application for the {$roleName} role was approved.";
+            $message = "Your application for the {$roleName} role was approved.";
 
             $this->notificationRecipients->notifyAfterCommit(
                 $application->user,
@@ -248,7 +247,7 @@ class RoleRequestApplicationService extends Common
 
         $application->loadMissing(['requestedRole', 'user']);
         $roleName = Str::headline($application->requestedRole?->name ?? 'role');
-        $message  = "Your application for the {$roleName} role was rejected.";
+        $message = "Your application for the {$roleName} role was rejected.";
 
         $this->notificationRecipients->notifyAfterCommit(
             $application->user,
@@ -280,7 +279,7 @@ class RoleRequestApplicationService extends Common
                 $reviewNote
             ) {
                 $application = $this->findById($applicationId);
-                $user        = $this->users->lockForUpdate((int) $application->user_id);
+                $user = $this->users->lockForUpdate((int) $application->user_id);
                 $application = $this->applicationRepository
                     ->findForUpdate($applicationId);
 
@@ -309,7 +308,7 @@ class RoleRequestApplicationService extends Common
                 $this->applicationRepository->update(
                     $applicationId,
                     [
-                        'status_id'   => $this->applicationRepository
+                        'status_id' => $this->applicationRepository
                             ->statusId($status),
                         'reviewed_by' => $reviewer->id,
                         'reviewed_at' => $reviewedAt,
@@ -330,8 +329,8 @@ class RoleRequestApplicationService extends Common
                     );
                 }
 
-                $role                = $reviewedApplication->requestedRole;
-                $action              = $status === 'approved' ? 'Approved' : 'Rejected';
+                $role = $reviewedApplication->requestedRole;
+                $action = $status === 'approved' ? 'Approved' : 'Rejected';
 
                 $this->activityLogs->record(
                     $action,
@@ -339,7 +338,7 @@ class RoleRequestApplicationService extends Common
                     "Role application {$status}.",
                     $reviewedApplication,
                     [
-                        'role_id'   => $role?->getKey(),
+                        'role_id' => $role?->getKey(),
                         'role_name' => $role?->name,
                     ],
                     $reviewer

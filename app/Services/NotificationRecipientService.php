@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Contracts\NotificationRecipientInterface;
 use App\Models\Role;
 use App\Models\User;
+use App\Repositories\NotificationRecipientRepository;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +14,7 @@ use Throwable;
 class NotificationRecipientService
 {
     public function __construct(
-        private readonly NotificationRecipientInterface $recipients
+        private readonly NotificationRecipientRepository $recipients
     ) {}
 
     public function notifyUsersWithPermission(

@@ -18,18 +18,9 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
     public function reviewApplicationsExportQuery(array $filters = []): Builder;
 
     /**
-     * @return array{total: int, requested: float, approved: float, approved_count: int, pending_count: int, rejected_count: int}
+     * @return array{total: int, requested: float, approved_count: int, pending_count: int, rejected_count: int}
      */
     public function reviewApplicationsSummary(): array;
-
-    public function getDisbursements(array $filters = []): LengthAwarePaginator;
-
-    /**
-     * @return array{awaiting_count: int, awaiting_amount: float, paid_count: int, paid_amount: float}
-     */
-    public function disbursementSummary(): array;
-
-    public function findForDisbursement(int $id): FinancialAssistanceApplication;
 
     public function projectsForReview(): Collection;
     public function profileAddress(User $user): ?Address;
@@ -43,19 +34,17 @@ interface FinancialAssistanceApplicationInterface extends BaseInterface
 
     public function statusId(string $key): int;
 
-    public function isPending(FinancialAssistanceApplication $application): bool;
-
     public function approvedAmountForProject(int $projectId): int|float|string;
 
     /**
      * @return Collection<int, object{project_id: int, approved_amount: int|float|string}>
      */
-    public function approvedAmountsByProjectIds(array $projectIds): Collection;
+    public function approvedAmountsByProjectIds(array $projectIds, array $filters = []): Collection;
 
     /**
      * @return Collection<int, object{project_id: int, paid_amount: int|float|string}>
      */
-    public function paidApprovedAmountsByProjectIds(array $projectIds): Collection;
+    public function paidApprovedAmountsByProjectIds(array $projectIds, array $filters = []): Collection;
 
     public function paidApprovedAmountForProject(int $projectId): int|float|string;
 

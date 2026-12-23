@@ -28,6 +28,7 @@ class ProjectFundTotals
         return [
             'goal' => $this->fromCents($goalCents),
             'income' => $this->fromCents($incomeCents),
+            'target_reached' => $this->hasReachedTarget($goalCents, $incomeCents),
             'pending_donations' => $this->fromCents($pendingIncomeCents),
             'pending_assistance' => $this->fromCents($this->toCents(
                 $this->applications->pendingRequestedAmountForProject((int) $project->getKey())
@@ -43,11 +44,48 @@ class ProjectFundTotals
         ];
     }
 
+    public function targetReached(Project $project): bool
+    {
+        return $this->hasReachedTarget(
+            $this->toCents($project->target_fund_amount),
+            $this->toCents($this->payments->verifiedDonationIncome((int) $project->getKey()))
+        );
+    }
+
+    /**
+     * @param Collection<int, Project> $projects
+     * @return Collection<int, bool>
+     */
+    public function targetReachedByProjects(Collection $projects): Collection
+    {
+        if ($projects->isEmpty()) {
+            return collect();
+        }
+
+        $incomeByProject = $this->payments
+            ->verifiedDonationIncomeByProjectIds(
+                $projects->map(static fn (Project $project): int => (int) $project->getKey())->all()
+            )
+            ->keyBy('project_id');
+
+        return $projects->mapWithKeys(fn (Project $project): array => [
+            (int) $project->getKey() => $this->hasReachedTarget(
+                $this->toCents($project->target_fund_amount),
+                $this->toCents($incomeByProject->get($project->getKey())?->income)
+            ),
+        ]);
+    }
+
+    private function hasReachedTarget(int $goalCents, int $incomeCents): bool
+    {
+        return $goalCents <= 0 || $incomeCents >= $goalCents;
+    }
+
     public function globalSummary(): array
     {
         $incomeCents = $this->toCents($this->payments->verifiedDonationIncome());
         $pendingIncomeCents = $this->toCents($this->payments->pendingDonationPayments());
-        $approvedCents = $this->toCents($this->applications->approvedAmountAcrossProjects());
+        $approvedCents = $this->approvedAssistanceCents();
         $paidCents = $this->toCents($this->applications->paidApprovedAmountAcrossProjects());
 
         return [
@@ -73,12 +111,53 @@ class ProjectFundTotals
         return [
             'approved_assistance' => $this->fromCents($approvedCents),
             'paid_assistance' => $this->fromCents($paidCents),
+            'awaiting_payment' => $this->fromCents($approvedCents - $paidCents),
         ];
+    }
+
+    public function approvedAssistanceCents(): int
+    {
+        return $this->toCents($this->applications->approvedAmountAcrossProjects());
     }
 
     /**
      * @param array<int, int> $projectIds
-     * @return Collection<int, array{income: string, approved_assistance: string}>
+     * @return Collection<int, array{approved_assistance: string, paid_assistance: string}>
+     */
+    public function assistanceAmountsByProjectIds(array $projectIds, array $filters = []): Collection
+    {
+        $projectIds = array_values(array_unique(array_map('intval', $projectIds)));
+        $amounts = collect();
+
+        foreach (array_chunk($projectIds, 500) as $projectIdChunk) {
+            $approvedByProject = $this->applications
+                ->approvedAmountsByProjectIds($projectIdChunk, $filters)
+                ->keyBy('project_id');
+            $paidByProject = $this->applications
+                ->paidApprovedAmountsByProjectIds($projectIdChunk, $filters)
+                ->keyBy('project_id');
+            $chunkProjectIds = $approvedByProject->keys()
+                ->merge($paidByProject->keys())
+                ->unique();
+
+            foreach ($chunkProjectIds as $projectId) {
+                $amounts->put((int) $projectId, [
+                    'approved_assistance' => $this->fromCents($this->toCents(
+                        $approvedByProject->get($projectId)?->approved_amount
+                    )),
+                    'paid_assistance' => $this->fromCents($this->toCents(
+                        $paidByProject->get($projectId)?->paid_amount
+                    )),
+                ]);
+            }
+        }
+
+        return $amounts;
+    }
+
+    /**
+     * @param array<int, int> $projectIds
+     * @return Collection<int, array{income: string, approved_assistance: string, paid_assistance: string, reserved_assistance: string, available_balance: string}>
      */
     public function financialSummariesByProjectIds(array $projectIds): Collection
     {
@@ -89,27 +168,21 @@ class ProjectFundTotals
             $incomeByProject = $this->payments
                 ->verifiedDonationIncomeByProjectIds($projectIdChunk)
                 ->keyBy('project_id');
-            $approvedByProject = $this->applications
-                ->approvedAmountsByProjectIds($projectIdChunk)
-                ->keyBy('project_id');
-            $paidByProject = $this->applications
-                ->paidApprovedAmountsByProjectIds($projectIdChunk)
-                ->keyBy('project_id');
+            $assistanceAmounts = $this->assistanceAmountsByProjectIds($projectIdChunk);
             $chunkProjectIds = $incomeByProject->keys()
-                ->merge($approvedByProject->keys())
-                ->merge($paidByProject->keys())
+                ->merge($assistanceAmounts->keys())
                 ->unique();
 
             foreach ($chunkProjectIds as $projectId) {
                 $income = $this->fromCents($this->toCents(
                     $incomeByProject->get($projectId)?->income
                 ));
-                $approved = $this->fromCents($this->toCents(
-                    $approvedByProject->get($projectId)?->approved_amount
-                ));
-                $paid = $this->fromCents($this->toCents(
-                    $paidByProject->get($projectId)?->paid_amount
-                ));
+                $projectAssistance = $assistanceAmounts->get($projectId, [
+                    'approved_assistance' => '0.00',
+                    'paid_assistance' => '0.00',
+                ]);
+                $approved = $projectAssistance['approved_assistance'];
+                $paid = $projectAssistance['paid_assistance'];
 
                 $summaries->put((int) $projectId, [
                     'income' => $income,

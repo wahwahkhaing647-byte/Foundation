@@ -16,7 +16,7 @@
                     <th scope="col" class="w-[10%] px-4 py-2.5 text-left">Status</th>
                     <th scope="col" class="w-[14%] px-4 py-2.5 text-left">Budget / Funding</th>
                     <th scope="col" class="w-[16%] px-4 py-2.5 text-left">Timeline</th>
-                    <th scope="col" class="w-[10%] px-4 py-2.5 text-right">Actions</th>
+                    <th scope="col" class="w-[10%] px-4 py-2.5 text-left">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">

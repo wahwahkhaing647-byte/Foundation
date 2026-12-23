@@ -1,8 +1,10 @@
 @extends('layouts.app')
 
 @inject('currency', 'App\Services\CurrencyService')
+@inject('fundTotals', 'App\Services\ProjectFundTotals')
 @php
 $project = $project ?? $data ?? null;
+$donationsOpen = $project->isDonationOpen() && ! $fundTotals->targetReached($project);
 @endphp
 
 @section('title', 'Project details')
@@ -148,7 +150,7 @@ $coverDataUri = $cover?->inlineDataUri();
                         class="font-normal text-slate-400">to</span> {{ $project->end_date?->format('M j, Y') ?? '—' }}
                 </dd>
                 <dd class="mt-1">
-                    <x-crud.status-badge :active="$project->isDonationOpen()" active-label="Donations open"
+                    <x-crud.status-badge :active="$donationsOpen" active-label="Donations open"
                         inactive-label="Donations closed" />
                 </dd>
             </div>
