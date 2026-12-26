@@ -111,6 +111,26 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'reviewed', 'value' => 'Reviewed', 'label' => 'Reviewed'],
                 ['key' => 'closed', 'value' => 'Closed', 'label' => 'Closed'],
             ],
+            'operating-expense-category' => [
+                ['key' => 'salaries-wages', 'value' => 'Salaries & Wages', 'label' => 'Salaries & Wages'],
+                ['key' => 'hosting-domain', 'value' => 'Hosting & Domain', 'label' => 'Hosting & Domain'],
+                ['key' => 'internet-communication', 'value' => 'Internet & Communication', 'label' => 'Internet & Communication'],
+                ['key' => 'transportation', 'value' => 'Transportation', 'label' => 'Transportation'],
+                ['key' => 'office-supplies', 'value' => 'Office Supplies', 'label' => 'Office Supplies'],
+                ['key' => 'utilities', 'value' => 'Utilities', 'label' => 'Utilities'],
+                ['key' => 'banking-fees', 'value' => 'Banking Fees', 'label' => 'Banking Fees'],
+                ['key' => 'volunteer-support', 'value' => 'Volunteer Support', 'label' => 'Volunteer Support'],
+                ['key' => 'volunteer-reimbursement', 'value' => 'Volunteer Reimbursement', 'label' => 'Volunteer Reimbursement'],
+                ['key' => 'other-operating-expenses', 'value' => 'Other Operating Expenses', 'label' => 'Other Operating Expenses'],
+            ],
+            'operating-expense-status' => [
+                ['key' => 'draft', 'value' => 'Draft', 'label' => 'Draft'],
+                ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
+                ['key' => 'approved', 'value' => 'Approved', 'label' => 'Approved'],
+                ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
+                ['key' => 'paid', 'value' => 'Paid', 'label' => 'Paid'],
+                ['key' => 'cancelled', 'value' => 'Cancelled', 'label' => 'Cancelled'],
+            ],
         ];
 
         foreach ($items as $categoryKey => $categoryItems) {

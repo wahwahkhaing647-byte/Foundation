@@ -25,7 +25,7 @@
             <p class="mt-1 text-xs text-emerald-900/70">Project target, not the available balance</p>
         </div>
         <div class="rounded-xl bg-slate-50 p-4">
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Verified donation income</dt>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Project Fund income</dt>
             <dd class="mt-1 text-lg font-bold text-slate-950">{{ $currency->format($summary['income']) }}</dd>
         </div>
         @if ($admin)

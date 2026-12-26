@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services;
 
 use App\Contracts\FinancialAssistanceApplicationInterface;
@@ -80,6 +81,12 @@ class FinancialAssistanceApplicationService extends Common
                     ]);
                 }
 
+                if ($this->fundTotals->availableBalanceCents($project) <= 0) {
+                    throw ValidationException::withMessages([
+                        'project' => 'This project currently has no available funds for new applications.',
+                    ]);
+                }
+
                 if ($this->applicationRepository->hasUnresolvedApplication($user->id, $projectId)) {
                     throw ValidationException::withMessages([
                         'project' => 'You already have an active application for this project.',
@@ -88,8 +95,8 @@ class FinancialAssistanceApplicationService extends Common
 
                 $application = $this->applicationRepository->create([
                     'project_id' => $projectId,
-                    'user_id'    => $user->id,
-                    'status_id'  => $this->applicationRepository->statusId('pending'),
+                    'user_id' => $user->id,
+                    'status_id' => $this->applicationRepository->statusId('pending'),
                     ...Arr::only($data, [
                         'requested_amount',
                         'contact_phone',
@@ -228,15 +235,28 @@ class FinancialAssistanceApplicationService extends Common
                 ]);
             }
 
+            if ($project->isCompleted()) {
+                throw ValidationException::withMessages([
+                    'approved_amount' => 'Applications cannot be approved after project completion.',
+                ]);
+            }
+
             if ($approvedCents > $this->fundTotals->toCents($lockedApplication->requested_amount)) {
                 throw ValidationException::withMessages([
                     'approved_amount' => 'The approved amount cannot exceed the requested amount.',
                 ]);
             }
 
-            if ($approvedCents > $this->fundTotals->availableBalanceCents($project)) {
+            $currentPendingRequestedCents = $this->fundTotals->toCents(
+                $lockedApplication->requested_amount
+            );
+            if ($approvedCents > $this->fundTotals->approvalAvailableBalanceCents(
+                $project,
+                $currentPendingRequestedCents,
+                (int) $lockedApplication->getKey() !== 1
+            )) {
                 throw ValidationException::withMessages([
-                    'approved_amount' => 'The approved amount cannot exceed the project funds currently available.',
+                    'approved_amount' => 'The approved amount would exceed project funds after reserving other pending applications.',
                 ]);
             }
 
@@ -287,8 +307,7 @@ class FinancialAssistanceApplicationService extends Common
         User $user,
         int $applicationId,
         int $documentId
-    ): Media
-    {
+    ): Media {
         $application = $this->findById($applicationId);
         Gate::forUser($user)->authorize(
             'view',
@@ -312,7 +331,7 @@ class FinancialAssistanceApplicationService extends Common
             $this->ensurePending($application);
 
             $reviewData = [
-                'status_id'   => $this->applicationRepository->statusId($status),
+                'status_id' => $this->applicationRepository->statusId($status),
                 'reviewed_by' => $reviewer->id,
                 'reviewed_at' => now(),
                 'review_note' => $note,

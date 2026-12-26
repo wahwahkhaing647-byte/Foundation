@@ -11,6 +11,7 @@ use App\Models\MasterDataItem;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Repositories\DonationRepository;
 use App\Services\ReportExportService;
 use Database\Seeders\FoundationRbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,6 +30,25 @@ class DonationReportTest extends TestCase
         $health = $this->project('Health support');
         $donor = User::factory()->create(['email' => 'private-donor@example.test']);
         $admin = $this->userWithRole('super-admin');
+
+        $excludedDonation = Donation::query()->forceCreate([
+            'id' => 1,
+            'user_id' => $donor->getKey(),
+            'project_id' => $health->getKey(),
+            'amount' => '700.00',
+            'status_id' => $statuses['rejected']->getKey(),
+            'donated_at' => '2026-04-10 09:00:00',
+        ]);
+        $this->payment($excludedDonation, $statuses['submitted'], '700.00', 'cash');
+        $this->payment(
+            $excludedDonation,
+            $statuses['received'],
+            '700.00',
+            'cash',
+            '2026-04-10 09:30:00',
+            '2026-04-10 09:30:00'
+        );
+        $this->rejectedPayment($excludedDonation, $statuses['rejected'], '700.00', 'cash');
 
         $verifiedDonation = $this->donation($donor, $education, $statuses['received'], '1000.00');
         $verifiedPayment = $this->payment(
@@ -49,16 +69,20 @@ class DonationReportTest extends TestCase
         $rejectedDonation = $this->donation($donor, $health, $statuses['rejected'], '500.00');
         $this->rejectedPayment($rejectedDonation, $statuses['rejected'], '500.00', 'cash');
 
+        $operationalSummary = app(DonationRepository::class)->indexSummary();
+        $this->assertSame(4, $operationalSummary['total_donations']);
+        $this->assertSame(600.0, $operationalSummary['average_donation']);
+
         $this->actingAs($admin)
             ->get(route('role.reports.donations', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_donations'] === 3
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['total_donations'] === 4
                 && (float) $summary['total_donation_amount'] === 1800.0
                 && $summary['verified_donations'] === 1
                 && (float) $summary['verified_donation_amount'] === 1000.0
-                && $summary['pending_payments'] === 2
+                && $summary['pending_payments'] === 3
                 && (float) $summary['pending_payment_amount'] === 600.0
-                && $summary['rejected_payments'] === 2
+                && $summary['rejected_payments'] === 3
                 && (float) $summary['rejected_payment_amount'] === 1500.0
             )
             ->assertViewHas('paymentMethods', function ($methods): bool {
@@ -78,7 +102,7 @@ class DonationReportTest extends TestCase
                     && (float) $education->donation_amount === 1300.0
                     && $education->verified_count === 1
                     && (float) $education->verified_amount === 1000.0
-                    && $health->donation_count === 1
+                    && $health->donation_count === 2
                     && (float) $health->donation_amount === 500.0
                     && $health->verified_count === 0;
             })
@@ -495,7 +519,8 @@ class DonationReportTest extends TestCase
         string $amount,
         string $donatedAt = '2026-04-10 09:00:00'
     ): Donation {
-        return Donation::query()->create([
+        return Donation::query()->forceCreate([
+            ...(! Donation::query()->exists() ? ['id' => 2] : []),
             'user_id' => $donor->getKey(),
             'project_id' => $project->getKey(),
             'amount' => $amount,

@@ -8,10 +8,35 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
 
 class FoundationRbacSeeder extends Seeder
 {
+    private const OPERATING_EXPENSE_PERMISSIONS = [
+        'view operating expenses',
+        'create operating expenses',
+        'edit operating expenses',
+        'review operating expenses',
+        'record operating expense payments',
+        'view operating expense reports',
+    ];
+
+    private const OPERATING_EXPENSE_ROLE_PERMISSIONS = [
+        'super-admin' => [
+            'view operating expenses',
+            'review operating expenses',
+            'view operating expense reports',
+        ],
+        'fund-manager' => [
+            'view operating expenses',
+            'create operating expenses',
+            'edit operating expenses',
+            'record operating expense payments',
+            'view operating expense reports',
+        ],
+    ];
+
     public function run(): void
     {
         if (! app()->environment(['local', 'testing'])) {
@@ -103,6 +128,12 @@ class FoundationRbacSeeder extends Seeder
 
                 'view fund transactions',
                 'manage fund transactions',
+                'view operating expenses',
+                'create operating expenses',
+                'edit operating expenses',
+                'review operating expenses',
+                'record operating expense payments',
+                'view operating expense reports',
 
                 'manage own profile',
                 'review role applications',
@@ -153,6 +184,9 @@ class FoundationRbacSeeder extends Seeder
                     'view project reports',
                     'view donation reports',
                     'view assistance reports',
+                    'view operating expenses',
+                    'review operating expenses',
+                    'view operating expense reports',
 
                     'review role applications',
                     'view contact messages',
@@ -193,6 +227,11 @@ class FoundationRbacSeeder extends Seeder
                     'view financial reports',
                     'view donation reports',
                     'manage own profile',
+                    'view operating expenses',
+                    'create operating expenses',
+                    'edit operating expenses',
+                    'record operating expense payments',
+                    'view operating expense reports',
 
                 ],
 
@@ -212,10 +251,10 @@ class FoundationRbacSeeder extends Seeder
             ];
 
             foreach ($rolePermissions as $roleName => $permissionNames) {
-                $roles[$roleName]->syncPermissions(
-                    collect($permissionNames)->map(
-                        fn (string $name) => $permissions[$name]
-                    )
+                $roles[$roleName]->givePermissionTo(
+                    collect($permissionNames)
+                        ->map(fn (string $name) => $permissions[$name])
+                        ->all()
                 );
             }
 
@@ -285,10 +324,60 @@ class FoundationRbacSeeder extends Seeder
                     $user->forceFill(['email_verified_at' => now()])->save();
                 }
 
-                $user->syncRoles([$roles[$roleName]]);
+                if (! $user->roles()->exists()) {
+                    $user->assignRole($roles[$roleName]);
+                }
             }
         });
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    public function seedOperatingExpensePermissionsOnly(): bool
+    {
+        if (! app()->environment(['local', 'testing'])) {
+            return false;
+        }
+
+        $permissionRegistrar = app(PermissionRegistrar::class);
+        $permissionRegistrar->forgetCachedPermissions();
+
+        try {
+            DB::transaction(function (): void {
+                $roles = Role::query()
+                    ->where('guard_name', 'web')
+                    ->whereIn('name', array_keys(self::OPERATING_EXPENSE_ROLE_PERMISSIONS))
+                    ->get()
+                    ->keyBy('name');
+
+                foreach (array_keys(self::OPERATING_EXPENSE_ROLE_PERMISSIONS) as $roleName) {
+                    if (! $roles->has($roleName)) {
+                        throw new RuntimeException(
+                            "Required role [{$roleName}] with the web guard does not exist."
+                        );
+                    }
+                }
+
+                $permissions = collect(self::OPERATING_EXPENSE_PERMISSIONS)
+                    ->mapWithKeys(fn (string $name): array => [
+                        $name => Permission::query()->firstOrCreate([
+                            'name' => $name,
+                            'guard_name' => 'web',
+                        ]),
+                    ]);
+
+                foreach (self::OPERATING_EXPENSE_ROLE_PERMISSIONS as $roleName => $permissionNames) {
+                    $roles->get($roleName)->givePermissionTo(
+                        collect($permissionNames)
+                            ->map(fn (string $name) => $permissions->get($name))
+                            ->all()
+                    );
+                }
+            });
+        } finally {
+            $permissionRegistrar->forgetCachedPermissions();
+        }
+
+        return true;
     }
 }

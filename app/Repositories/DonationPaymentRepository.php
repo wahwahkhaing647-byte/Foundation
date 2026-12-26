@@ -3,16 +3,19 @@
 namespace App\Repositories;
 
 use App\Contracts\DonationPaymentInterface;
+use App\Exceptions\FinancialAllocationIntegrityException;
 use App\Models\Donation;
 use App\Models\DonationPayment;
 use App\Models\MasterDataCategory;
 use App\Models\Media;
+use App\Services\DonationAllocationCalculator;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class DonationPaymentRepository extends BaseRepository implements DonationPaymentInterface
 {
@@ -156,9 +159,81 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
             ->exists();
     }
 
+    public function recordAllocationSnapshot(
+        int $paymentId,
+        int $percentage,
+        string $generalSupportAmount,
+        string $projectFundAmount
+    ): DonationPayment {
+        $updated = $this->model->newQuery()
+            ->whereKey($paymentId)
+            ->whereNull('general_support_percentage')
+            ->whereNull('general_support_amount')
+            ->whereNull('project_fund_amount')
+            ->update([
+                'general_support_percentage' => $percentage,
+                'general_support_amount' => $generalSupportAmount,
+                'project_fund_amount' => $projectFundAmount,
+                'updated_at' => now(),
+            ]);
+
+        if ($updated !== 1) {
+            throw ValidationException::withMessages([
+                'payment' => 'This payment already has an allocation snapshot and cannot be verified again.',
+            ]);
+        }
+
+        return $this->findForUpdate($paymentId);
+    }
+
     public function verifiedDonationIncome(?int $projectId = null): int|float|string
     {
-        return $this->verifiedDonationsQuery($projectId)->sum('amount');
+        $payments = $this->canonicalIncomePayments();
+
+        return $payments
+            ->when($projectId !== null, static fn (Builder $query): Builder => $query
+                ->whereHas('donation', static fn (Builder $donation): Builder => $donation
+                    ->where('project_id', $projectId)))
+            ->selectRaw('COALESCE(SUM(COALESCE(project_fund_amount, amount)), 0) as aggregate')
+            ->value('aggregate');
+    }
+
+    public function generalSupportDonationIncome(?CarbonInterface $fromDate = null, ?CarbonInterface $toDate = null): int|float|string
+    {
+        return $this->canonicalIncomePayments($fromDate, $toDate)
+            ->whereNotNull('general_support_percentage')
+            ->whereNotNull('general_support_amount')
+            ->whereNotNull('project_fund_amount')
+            ->selectRaw('COALESCE(SUM(general_support_amount), 0) as aggregate')
+            ->value('aggregate');
+    }
+
+    public function generalSupportPaymentsBetween(
+        ?CarbonInterface $fromDate,
+        ?CarbonInterface $toDate
+    ): LengthAwarePaginator {
+        $query = $this->canonicalIncomePayments($fromDate, $toDate)
+            ->whereNotNull('general_support_percentage')
+            ->whereNotNull('general_support_amount')
+            ->whereNotNull('project_fund_amount')
+            ->with(['donation.user', 'donation.project'])
+            ->orderByDesc('verified_at')
+            ->orderByDesc('id');
+
+        $perPage = (int) request()->integer('per_page');
+        $options = config('pagination.options', [10, 20, 50, 100]);
+        $perPage = in_array($perPage, $options, true)
+            ? $perPage
+            : (int) config('pagination.default', 10);
+
+        return $query->paginate($perPage)->withQueryString();
+    }
+
+    public function verifiedGrossDonationIncome(): int|float|string
+    {
+        return $this->canonicalIncomePayments()
+            ->selectRaw('COALESCE(SUM(amount), 0) as aggregate')
+            ->value('aggregate');
     }
 
     public function verifiedDonationIncomeByProjectIds(array $projectIds): Collection
@@ -167,12 +242,82 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
             return collect();
         }
 
-        return $this->verifiedDonationsQuery()
-            ->whereIn('project_id', $projectIds)
-            ->select('project_id')
-            ->selectRaw('SUM(amount) as income')
-            ->groupBy('project_id')
+        return $this->canonicalIncomePayments()
+            ->join('donations as financial_donation', 'financial_donation.id', '=', 'donation_payments.donation_id')
+            ->whereIn('financial_donation.project_id', $projectIds)
+            ->select('financial_donation.project_id')
+            ->selectRaw('SUM(COALESCE(donation_payments.project_fund_amount, donation_payments.amount)) as income')
+            ->groupBy('financial_donation.project_id')
             ->get();
+    }
+
+    private function canonicalIncomePayments(
+        ?CarbonInterface $fromDate = null,
+        ?CarbonInterface $toDate = null
+    ): Builder {
+        $verified = $this->verifiedPaymentsBetween($fromDate, $toDate);
+        $this->assertValidAllocationSnapshots($verified);
+
+        return $verified->whereIn('donation_payments.id', (clone $verified)
+            ->selectRaw('MIN(donation_payments.id)')
+            ->groupBy('donation_payments.donation_id'));
+    }
+
+    private function assertValidAllocationSnapshots(Builder $payments): void
+    {
+        $rows = (clone $payments)->get([
+            'id', 'amount', 'general_support_percentage', 'general_support_amount', 'project_fund_amount',
+        ]);
+        $calculator = app(DonationAllocationCalculator::class);
+
+        foreach ($rows as $payment) {
+            $values = [
+                $payment->general_support_percentage,
+                $payment->general_support_amount,
+                $payment->project_fund_amount,
+            ];
+            if ($values === [null, null, null]) {
+                continue;
+            }
+
+            if (in_array(null, $values, true)
+                || (int) $payment->general_support_percentage < 10
+                || (int) $payment->general_support_percentage > 100) {
+                throw new FinancialAllocationIntegrityException(
+                    "Donation payment {$payment->getKey()} has an incomplete or invalid allocation snapshot."
+                );
+            }
+
+            try {
+                $expected = $calculator->calculate(
+                    (string) $payment->amount,
+                    (int) $payment->general_support_percentage
+                );
+            } catch (\Throwable $exception) {
+                throw new FinancialAllocationIntegrityException(
+                    "Donation payment {$payment->getKey()} has an invalid allocation amount.",
+                    previous: $exception
+                );
+            }
+
+            if ($this->toCents((string) $payment->general_support_amount) < 0
+                || $this->toCents((string) $payment->project_fund_amount) < 0
+                || $this->toCents($expected['general_support_amount']) !== $this->toCents((string) $payment->general_support_amount)
+                || $this->toCents($expected['project_fund_amount']) !== $this->toCents((string) $payment->project_fund_amount)) {
+                throw new FinancialAllocationIntegrityException(
+                    "Donation payment {$payment->getKey()} has inconsistent allocation amounts."
+                );
+            }
+        }
+    }
+
+    private function toCents(string $amount): int
+    {
+        if (preg_match('/^(\d+)(?:\.(\d{1,2}))?$/', $amount, $matches) !== 1) {
+            return -1;
+        }
+
+        return ((int) $matches[1] * 100) + (int) str_pad($matches[2] ?? '', 2, '0');
     }
 
     public function verifiedDonationsBetween(
@@ -180,8 +325,10 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
         ?CarbonInterface $toDate
     ): Builder {
         $verifiedPayments = fn (): Builder => $this->verifiedPaymentsBetween($fromDate, $toDate);
+        $this->assertValidAllocationSnapshots($verifiedPayments());
 
         return Donation::query()
+            ->forFinancialCalculations()
             ->whereIn(
                 'donations.id',
                 $verifiedPayments()->select('donation_payments.donation_id')
@@ -226,7 +373,9 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
             ->where('key', 'received')
             ->whereHas('category', static fn (Builder $category): Builder => $category
                 ->where('key', 'payment-status')))
-            ->whereNotNull('verified_at');
+            ->whereNotNull('verified_at')
+            ->whereHas('donation', static fn (Builder $donation): Builder => $donation
+                ->forFinancialCalculations());
 
         if ($fromDate !== null) {
             $query->where('verified_at', '>=', $fromDate);
@@ -249,8 +398,9 @@ class DonationPaymentRepository extends BaseRepository implements DonationPaymen
                 ->whereIn('key', $statuses)
                 ->whereHas('category', static fn (Builder $category) => $category
                     ->where('key', 'payment-status')))
-            ->when($projectId !== null, static fn (Builder $query) => $query
-                ->whereHas('donation', static fn (Builder $donation) => $donation
+            ->whereHas('donation', static fn (Builder $donation): Builder => $donation
+                ->forFinancialCalculations()
+                ->when($projectId !== null, static fn (Builder $donation): Builder => $donation
                     ->where('project_id', $projectId)))
             ->sum('amount');
     }

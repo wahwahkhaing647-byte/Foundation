@@ -1,13 +1,15 @@
+@inject('fundTotals', 'App\Services\ProjectFundTotals')
 @php
 $targetReached = $targetReached ?? false;
 $donationsOpen = $project->isDonationOpen() && ! $targetReached;
-$applicationsOpen = $project->isApplicationOpen();
+$applicationsOpen = $project->isApplicationOpen()
+    && $fundTotals->availableBalanceCents($project) > 0;
 $projectDescription = $project->description ?: 'More information about this project will be available soon.';
 $cover = $project->media->first(fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true));
 $coverDataUri = $cover?->inlineDataUri();
 $showAvailability = $showAvailability ?? true;
 $showProjectActions = $showProjectActions ?? false;
-$applicationActionOpen = $project->isApplicationOpen();
+$applicationActionOpen = $applicationsOpen;
 $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applications') ?? false;
 $applyUrl = $showProjectActions
     && $applicationActionOpen

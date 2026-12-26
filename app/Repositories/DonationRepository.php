@@ -37,7 +37,6 @@ class DonationRepository extends BaseRepository implements DonationInterface
             ->selectRaw("SUM(CASE WHEN status_category.key = 'payment-status' AND donation_status.key = 'received' THEN 1 ELSE 0 END) as received_donations")
             ->selectRaw("SUM(CASE WHEN status_category.key = 'payment-status' AND donation_status.key IN ('pending', 'rejected', 'failed') THEN 1 ELSE 0 END) as pending_donations")
             ->selectRaw("SUM(CASE WHEN status_category.key = 'payment-status' AND donation_status.key IN ('rejected', 'failed') THEN 1 ELSE 0 END) as failed_donations")
-            ->selectRaw('COALESCE(AVG(donations.amount), 0) as average_donation')
             ->first();
 
         return [
@@ -45,7 +44,9 @@ class DonationRepository extends BaseRepository implements DonationInterface
             'received_donations' => (int) $summary->received_donations,
             'pending_donations' => (int) $summary->pending_donations,
             'failed_donations' => (int) $summary->failed_donations,
-            'average_donation' => (float) $summary->average_donation,
+            'average_donation' => (float) ($this->model->newQuery()
+                ->forFinancialCalculations()
+                ->avg('amount') ?? 0),
             'legacy_received_without_payment' => $this->model->newQuery()
                 ->whereHas('status', fn (Builder $status): Builder => $this->receivedDonationStatus($status))
                 ->whereDoesntHave('payments', fn (Builder $payment): Builder => $this->receivedPaymentConstraint($payment))

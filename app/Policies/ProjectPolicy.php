@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Policies;
 
 use App\Models\Project;
@@ -28,24 +29,33 @@ class ProjectPolicy
 
     public function update(User $user, Project $project): bool
     {
-        return $user->can('manage projects');
+        return $user->can('manage projects')
+            && ! $project->isCompleted();
+    }
+
+    public function complete(User $user, Project $project): bool
+    {
+        return $user->can('manage projects')
+            && ! $project->isCompleted()
+            && $project->status?->key === 'active';
     }
 
     public function delete(User $user, Project $project): bool
     {
         return $user->can('manage projects')
+            && ! $project->isCompleted()
             && ! $project->financialAssistanceApplications()->exists();
     }
 
     private function isPubliclyVisible(Project $project): bool
     {
         return $project->status()
-                ->where('key', 'active')
-                ->where('is_active', true)
-                ->whereHas('category', static fn ($query) => $query
-                    ->whereIn('key', ['project-status', 'status'])
-                    ->where('is_active', true))
-                ->exists()
+            ->where('key', 'active')
+            ->where('is_active', true)
+            ->whereHas('category', static fn ($query) => $query
+                ->whereIn('key', ['project-status', 'status'])
+                ->where('is_active', true))
+            ->exists()
             && $project->category()
                 ->whereHas('status', static fn ($query) => $query
                     ->where('key', 'active')

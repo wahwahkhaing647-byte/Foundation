@@ -413,6 +413,21 @@
                         </td>
                     </tr>
                     <tr>
+                        <td colspan="2" style="text-align: center; padding: 4px 0;">
+                            <span class="label-bold">DONATION ALLOCATION</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: left; width: 50%; padding-bottom: 4px;">
+                            <span class="label-bold">PROJECT FUND:</span><br>
+                            <span class="val-bold">MMK {{ number_format((float) $allocation['project_fund_amount'], 2) }} ({{ $allocation['project_fund_percentage'] }}%)</span>
+                        </td>
+                        <td style="text-align: right; width: 50%; padding-bottom: 4px;">
+                            <span class="label-bold">GENERAL SUPPORT:</span><br>
+                            <span class="val-bold">MMK {{ number_format((float) $allocation['general_support_amount'], 2) }} ({{ $allocation['general_support_percentage'] }}%)</span>
+                        </td>
+                    </tr>
+                    <tr>
                         <td style="text-align: left; width: 50%;">
                             <span class="label-bold">CERTIFICATE NO:</span>
                             <span>{{ $certificateNumber }}</span>
@@ -429,10 +444,10 @@
             <table class="bottom-section">
                 <tr>
                     <td>
-                        <div class="sig-role">Local Administrator</div>
+                        <div class="sig-role">{{ $authorizedSignerRole }}</div>
                         <div class="sig-space">{{ $authorizedSignerName }}</div>
                         <div class="sig-line"></div>
-                        <div class="sig-desc">Local Administrator • Super Admin</div>
+                        <div class="sig-desc">{{ $authorizedSignerRole }} • Foundation Assistance System</div>
                     </td>
                     <td class="seal-col">
                         <div class="seal-box">

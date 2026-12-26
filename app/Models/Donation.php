@@ -2,12 +2,18 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class Donation extends BaseModel
 {
+    public function scopeForFinancialCalculations(Builder $query): Builder
+    {
+        return $query->whereKeyNot(1);
+    }
+
     protected $fillable = [
         'user_id',
         'project_id',

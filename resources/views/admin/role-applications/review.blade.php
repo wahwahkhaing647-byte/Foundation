@@ -172,7 +172,11 @@
                                     <p class="truncate" title="{{ $application->request_reason }}">{{ $application->request_reason }}</p>
                                 </td>
                                 <td class="px-5 py-4 text-right sm:px-6">
-                                    <a href="{{ $reviewUrl.'?'.http_build_query(['view' => $application->getKey(), 'page' => $applications->currentPage()]) }}" class="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">View</a>
+                                    <a href="{{ $reviewUrl.'?'.http_build_query(['view' => $application->getKey(), 'page' => $applications->currentPage()]) }}"
+                                        class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                                        View
+                                        <x-icon name="eye" class="h-3.5 w-3.5" />
+                                    </a>
                                 </td>
                             </tr>
                         @endforeach

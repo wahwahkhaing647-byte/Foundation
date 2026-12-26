@@ -25,6 +25,13 @@ interface DonationPaymentInterface extends BaseInterface
 
     public function hasVerifiedPaymentForDonation(int $donationId): bool;
 
+    public function recordAllocationSnapshot(
+        int $paymentId,
+        int $percentage,
+        string $generalSupportAmount,
+        string $projectFundAmount
+    ): DonationPayment;
+
     public function verifiedPaymentsBetween(
         ?CarbonInterface $fromDate,
         ?CarbonInterface $toDate
@@ -36,6 +43,15 @@ interface DonationPaymentInterface extends BaseInterface
     ): Builder;
 
     public function verifiedDonationIncome(?int $projectId = null): int|float|string;
+
+    public function verifiedGrossDonationIncome(): int|float|string;
+
+    public function generalSupportDonationIncome(?CarbonInterface $fromDate = null, ?CarbonInterface $toDate = null): int|float|string;
+
+    public function generalSupportPaymentsBetween(
+        ?CarbonInterface $fromDate,
+        ?CarbonInterface $toDate
+    ): LengthAwarePaginator;
 
     /**
      * @return Collection<int, object{project_id: int, income: int|float|string}>

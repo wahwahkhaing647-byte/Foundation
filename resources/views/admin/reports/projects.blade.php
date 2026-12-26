@@ -2,7 +2,7 @@
 @inject('currency', 'App\Services\CurrencyService')
 
 @section('title', 'Project Report')
-@section('description', 'Review project status, verified donations, and assistance activity.')
+@section('description', 'Review project status, Project Fund income, and assistance activity.')
 @section('content')
 @php
     $fundingProjects = $projects->getCollection()
@@ -117,7 +117,7 @@
             ['label' => 'Total Projects', 'key' => 'total_projects', 'description' => 'All registered initiatives', 'icon' => 'layers', 'tone' => 'emerald'],
             ['label' => 'Active Projects', 'key' => 'active_projects', 'description' => 'Ongoing field operations', 'icon' => 'activity', 'tone' => 'emerald'],
             ['label' => 'Completed Projects', 'key' => 'completed_projects', 'description' => 'Archived & finalized', 'icon' => 'check-circle', 'tone' => 'slate'],
-            ['label' => 'Total Donations Received', 'key' => 'donations_received', 'description' => 'Verified contributions across projects', 'icon' => 'arrow-up-right', 'money' => true, 'tone' => 'emerald'],
+            ['label' => 'Project Fund Income', 'key' => 'donations_received', 'description' => 'Verified contributions after General Support allocation', 'icon' => 'arrow-up-right', 'money' => true, 'tone' => 'emerald'],
             ['label' => 'Total Assistance Applications', 'key' => 'assistance_applications', 'description' => 'Beneficiary requests submitted', 'icon' => 'users', 'tone' => 'slate'],
             ['label' => 'Total Approved Assistance', 'key' => 'approved_assistance', 'description' => 'Funds disbursed & approved', 'icon' => 'check-circle', 'money' => true, 'tone' => 'emerald'],
         ] as $metric)
@@ -220,7 +220,7 @@
                             <th scope="col" class="px-3 py-2">Project Name</th>
                             <th scope="col" class="px-3 py-2">Category</th>
                             <th scope="col" class="px-3 py-2">Status</th>
-                            <th scope="col" class="px-3 py-2 text-right">Donation Received</th>
+                            <th scope="col" class="px-3 py-2 text-right">Project Fund Income</th>
                             <th scope="col" class="px-3 py-2 text-right">Assistance Applications</th>
                             <th scope="col" class="px-3 py-2 text-right">Approved Applications</th>
                             <th scope="col" class="px-3 py-2 text-right">Approved Amount</th>

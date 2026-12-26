@@ -39,7 +39,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-sm text-slate-500 sm:px-6">
             <span>Showing {{ $permissions->firstItem() }}–{{ $permissions->lastItem() }} of {{ $permissions->total() }}</span>
             @if ($permissions->hasPages())
-                {{ $permissions->links() }}
+                {{ $permissions->links('vendor.pagination.default') }}
             @endif
         </div>
     @else

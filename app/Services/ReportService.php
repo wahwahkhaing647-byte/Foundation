@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Contracts\ReportInterface;
 use App\Models\DonationPayment;
 use App\Models\Project;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -12,13 +13,21 @@ class ReportService
 {
     public function __construct(
         private readonly ReportInterface $reports,
-        private readonly ProjectFundTotals $fundTotals
+        private readonly ProjectFundTotals $fundTotals,
+        private readonly GeneralSupportFundTotals $generalSupport
     ) {}
 
     public function financial(array $filters): array
     {
         $summary = $this->fundTotals->globalSummary();
         $financialDetails = $this->reports->financialReportDetails($filters);
+        $fromDate = filled($filters['from_date'] ?? null)
+            ? CarbonImmutable::parse($filters['from_date'])->startOfDay()
+            : null;
+        $toDate = filled($filters['to_date'] ?? null)
+            ? CarbonImmutable::parse($filters['to_date'])->endOfDay()
+            : null;
+        $financialDetails['general_support_summary'] = $this->generalSupport->summary($fromDate, $toDate);
 
         return [
             'summary' => $summary,

@@ -49,7 +49,11 @@ $unreadNotificationCount = $workspaceLayout && $layoutUser
         <div @class([ 'min-h-screen transition-[padding] duration-200' , 'workspace-content'=> $workspaceLayout,
             ]) :class="{ 'workspace-content-expanded': {{ $workspaceLayout ? 'true' : 'false' }} && !sidebarCollapsed
             }">
-            <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+            <header @class([
+                'sticky top-0 z-20 border-b bg-white/95 backdrop-blur',
+                'workspace-header-separator' => $workspaceLayout,
+                'border-slate-200/80' => ! $workspaceLayout,
+            ])>
                 <div class="flex min-h-[4.5rem] items-center gap-4 px-4 sm:px-6 lg:px-8">
                     @if ($workspaceLayout)
                     @hasSection('nav-back-url')

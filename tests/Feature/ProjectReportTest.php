@@ -76,7 +76,7 @@ class ProjectReportTest extends TestCase
                     && $other['assistance_applications'] === 0
                     && $pending['status_key'] === 'pending';
             })
-            ->assertSee('Total Donations Received')
+            ->assertSee('Project Fund Income')
             ->assertSee('Donation Allocation &amp; Funding Progress', false)
             ->assertSee('1 Pending')
             ->assertSee('MMK 1,500')
@@ -297,7 +297,7 @@ class ProjectReportTest extends TestCase
             $connection->flushQueryLog();
         }
 
-        $this->assertSame(3, $queryCount);
+        $this->assertSame(4, $queryCount, 'Grouped fund totals use bounded income, snapshot integrity, approved, and paid queries.');
         $this->assertSame('100.00', $summaries[$firstProject->getKey()]['income']);
         $this->assertSame('55.00', $summaries[$firstProject->getKey()]['approved_assistance']);
         $this->assertSame('300.00', $summaries[$secondProject->getKey()]['income']);
@@ -454,7 +454,8 @@ class ProjectReportTest extends TestCase
         MasterDataItem $status,
         string $amount
     ): Donation {
-        return Donation::query()->create([
+        return Donation::query()->forceCreate([
+            ...(! Donation::query()->exists() ? ['id' => 2] : []),
             'user_id' => $donor->getKey(),
             'project_id' => $project->getKey(),
             'amount' => $amount,
@@ -493,7 +494,8 @@ class ProjectReportTest extends TestCase
         ?string $approvedAmount = null,
         ?string $disbursedAt = null
     ): FinancialAssistanceApplication {
-        $application = FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->forceCreate([
+            ...(! FinancialAssistanceApplication::query()->exists() ? ['id' => 2] : []),
             'project_id' => $project->getKey(),
             'user_id' => $beneficiary->getKey(),
             'status_id' => $status->getKey(),

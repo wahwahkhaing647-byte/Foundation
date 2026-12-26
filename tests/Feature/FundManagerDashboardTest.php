@@ -40,7 +40,8 @@ class FundManagerDashboardTest extends TestCase
         ]);
         $category = Category::factory()->create(['name' => 'Emergency Support']);
         $project = Project::factory()->for($category)->withStatus('active')->create();
-        $donation = Donation::query()->create([
+        $donation = Donation::query()->forceCreate([
+            'id' => 2,
             'user_id' => User::factory()->create()->getKey(),
             'project_id' => $project->getKey(),
             'amount' => '100.00',
@@ -114,7 +115,7 @@ class FundManagerDashboardTest extends TestCase
 
         $this->get(route('role.fund-overview', ['roleSlug' => 'fund-manager']))
             ->assertOk()
-            ->assertSee('Verified Donation Income')
+            ->assertSee('Project Fund Income')
             ->assertDontSee('Hidden Fund Project')
             ->assertDontSee('Project Fund Summaries')
             ->assertViewHas('fundOverviewProjects', []);
@@ -153,7 +154,8 @@ class FundManagerDashboardTest extends TestCase
             'label' => 'Received',
             'is_active' => true,
         ]);
-        $verifiedDonation = Donation::query()->create([
+        $verifiedDonation = Donation::query()->forceCreate([
+            'id' => 2,
             'user_id' => User::factory()->create()->getKey(),
             'project_id' => $projects[0]->getKey(),
             'amount' => '125.00',
@@ -197,7 +199,8 @@ class FundManagerDashboardTest extends TestCase
             'is_active' => true,
         ]);
         foreach ([['40.00', now()], ['20.00', null]] as [$approvedAmount, $disbursedAt]) {
-            $application = FinancialAssistanceApplication::query()->create([
+            $application = FinancialAssistanceApplication::query()->forceCreate([
+                ...(! FinancialAssistanceApplication::query()->exists() ? ['id' => 2] : []),
                 'project_id' => $projects[0]->getKey(),
                 'user_id' => User::factory()->create()->getKey(),
                 'status_id' => $approvedStatus->getKey(),
@@ -218,7 +221,7 @@ class FundManagerDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Project Activity &amp; Operations', false)
             ->assertSee('Fund Overview Project 5')
-            ->assertDontSee('Verified donation income')
+            ->assertDontSee('Project Fund income')
             ->assertDontSee('Assistance Disbursed')
             ->assertViewHas('fundManagerDashboard', function (array $dashboard): bool {
                 $projects = collect($dashboard['project_initiatives']);
@@ -230,7 +233,10 @@ class FundManagerDashboardTest extends TestCase
 
         $this->get(route('role.fund-overview', ['roleSlug' => 'fund-manager']))
             ->assertOk()
-            ->assertSee('Verified donation income')
+            ->assertSee('Project Fund income')
+            ->assertSee('General Support Income')
+            ->assertSee('Paid Operating Expenses')
+            ->assertSee('General Support Balance')
             ->assertViewHas('financialSummary', function (array $summary): bool {
                 $this->assertSame('125.00', $summary['income']);
                 $this->assertSame('40.00', $summary['paid_assistance']);
@@ -358,6 +364,14 @@ class FundManagerDashboardTest extends TestCase
         $fundManager->assignRole(Role::query()->where('name', 'fund-manager')->firstOrFail());
         $assistanceAdmin = User::factory()->create();
         $assistanceAdmin->assignRole(Role::query()->where('name', 'assistant-admin')->firstOrFail());
+        $this->actingAs($assistanceAdmin)
+            ->get(route('role.fund-overview', ['roleSlug' => 'assistant-admin']))
+            ->assertForbidden();
+        $regularUser = User::factory()->create();
+        $regularUser->assignRole(Role::query()->where('name', 'user')->firstOrFail());
+        $this->actingAs($regularUser)
+            ->get(route('role.fund-overview', ['roleSlug' => 'user']))
+            ->assertForbidden();
 
         $extractSidebar = static function (string $html): string {
             $idPosition = strpos($html, 'id="workspace-sidebar"');
@@ -406,11 +420,20 @@ class FundManagerDashboardTest extends TestCase
         $superAdminResponse = $this->actingAs($superAdmin)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk();
+        $this->assertStringContainsString('workspace-header-separator', $superAdminResponse->getContent());
         $superAdminSidebar = $extractSidebar($superAdminResponse->getContent());
         $this->assertNotSame('', $superAdminSidebar);
+        $this->assertStringContainsString('sidebar-header-separator', $superAdminSidebar);
+        $this->assertStringContainsString(
+            'src="'.asset('logo.png').'?v=2" alt="HopeBridge"',
+            $superAdminSidebar
+        );
+        $this->assertStringContainsString('object-contain', $superAdminSidebar);
         foreach ([
-            'Fund Management',
+            'General Support Fund',
+            'Income',
             'Fund Overview',
+            'Expenses',
             'Donations',
             'Payment Verification',
             'Disbursements',
@@ -431,7 +454,10 @@ class FundManagerDashboardTest extends TestCase
         }
         $superAdminFundMenu = $extractMenu($superAdminSidebar, 'fund-management-menu');
         $superAdminReportsMenu = $extractMenu($superAdminSidebar, 'reports-menu');
-        $this->assertStringContainsString('Payment Verification', $superAdminFundMenu);
+        $this->assertStringContainsString('Income', $superAdminFundMenu);
+        $this->assertStringContainsString('Expenses', $superAdminFundMenu);
+        $this->assertSame(3, substr_count($superAdminFundMenu, '<a href='));
+        $this->assertStringNotContainsString('Payment Verification', $superAdminFundMenu);
         $this->assertStringNotContainsString(
             'href="'.route('role.donations.index', ['roleSlug' => 'super-admin']).'"',
             $superAdminFundMenu
@@ -456,8 +482,10 @@ class FundManagerDashboardTest extends TestCase
         $fundManagerSidebar = $extractSidebar($fundManagerResponse->getContent());
         $this->assertNotSame('', $fundManagerSidebar);
         foreach ([
-            'Fund Management',
+            'General Support Fund',
+            'Income',
             'Fund Overview',
+            'Expenses',
             'Donations',
             'Payment Verification',
             'Disbursements',
@@ -477,6 +505,7 @@ class FundManagerDashboardTest extends TestCase
         }
         $fundManagerFundMenu = $extractMenu($fundManagerSidebar, 'fund-management-menu');
         $fundManagerReportsMenu = $extractMenu($fundManagerSidebar, 'reports-menu');
+        $this->assertSame(3, substr_count($fundManagerFundMenu, '<a href='));
         $this->assertStringNotContainsString(
             'href="'.route('role.donations.index', ['roleSlug' => 'fund-manager']).'"',
             $fundManagerFundMenu
@@ -505,7 +534,7 @@ class FundManagerDashboardTest extends TestCase
         $assistanceAdminSidebar = $extractSidebar($assistanceAdminResponse->getContent());
         $this->assertNotSame('', $assistanceAdminSidebar);
         $this->assertStringContainsString('Assistance Applications', $assistanceAdminSidebar);
-        $this->assertStringNotContainsString('Fund Management', $assistanceAdminSidebar);
+        $this->assertStringNotContainsString('General Support Fund', $assistanceAdminSidebar);
         $this->assertStringContainsString('Donations', $assistanceAdminSidebar);
         $this->assertStringNotContainsString('Payment Verification', $assistanceAdminSidebar);
         $this->assertStringNotContainsString('Disbursements', $assistanceAdminSidebar);

@@ -22,7 +22,7 @@
             <tr>
                 <th scope="col" class="px-4 py-2.5">Project</th>
                 @if ($showFunds)
-                    <th scope="col" class="whitespace-nowrap px-3 py-2.5 text-right">Verified donation income</th>
+                    <th scope="col" class="whitespace-nowrap px-3 py-2.5 text-right">Project Fund income</th>
                     <th scope="col" class="whitespace-nowrap px-3 py-2.5 text-right">Assistance paid</th>
                     <th scope="col" class="whitespace-nowrap px-3 py-2.5 text-right">Reserved funds</th>
                     <th scope="col" class="whitespace-nowrap px-3 py-2.5 text-right">Available balance</th>

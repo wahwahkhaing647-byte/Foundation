@@ -19,6 +19,7 @@ class DonationPayment extends BaseModel
     protected $fillable = [
         'donation_id',
         'amount',
+        'selected_general_support_percentage',
         'method',
         'transaction_reference',
         'status_id',
@@ -31,6 +32,10 @@ class DonationPayment extends BaseModel
         return [
             'amount' => 'decimal:2',
             'verified_at' => 'datetime',
+            'general_support_percentage' => 'integer',
+            'selected_general_support_percentage' => 'integer',
+            'general_support_amount' => 'decimal:2',
+            'project_fund_amount' => 'decimal:2',
         ];
     }
 

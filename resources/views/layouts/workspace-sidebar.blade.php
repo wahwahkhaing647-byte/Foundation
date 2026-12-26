@@ -9,11 +9,15 @@
         && \Illuminate\Support\Facades\Route::has('role.donations.payments.verification');
     $canManageDisbursements = $sidebarUser->can('manage disbursements')
         && \Illuminate\Support\Facades\Route::has('role.financial-assistance-applications.disbursements.index');
+    $canViewOperatingExpenses = $sidebarUser->can('view operating expenses')
+        && \Illuminate\Support\Facades\Route::has('role.operating-expenses.index');
+    $canManageGeneralSupportSetting = $sidebarUser->can('viewAny', \App\Models\GeneralSupportSetting::class)
+        && \Illuminate\Support\Facades\Route::has('role.settings.general-support.edit');
     $canViewFinancialReports = $sidebarUser->can('view financial reports')
         && \Illuminate\Support\Facades\Route::has('role.reports.financial');
-    $showFundManagement = $canViewFundOverview
-        || $canVerifyPayments
-        || $canManageDisbursements;
+    $canViewGeneralSupportIncome = $sidebarUser->can('view funds')
+        && \Illuminate\Support\Facades\Route::has('role.general-support.income');
+    $showFundManagement = $canViewFundOverview || $canViewOperatingExpenses || $canViewGeneralSupportIncome;
     $canViewAssistanceApplications = (
         $sidebarUser->can('view assistance applications')
         || $sidebarUser->can('review assistance applications')
@@ -29,11 +33,14 @@
         && ! $isPaymentVerificationActive;
     $isDisbursementsActive = $canManageDisbursements
         && request()->routeIs('role.financial-assistance-applications.disbursements.*');
+    $isOperatingExpensesActive = $canViewOperatingExpenses
+        && request()->routeIs('role.operating-expenses.*');
+    $isGeneralSupportSettingActive = $canManageGeneralSupportSetting
+        && request()->routeIs('role.settings.general-support.*');
     $isFinancialReportsActive = request()->routeIs('role.reports.financial*');
     $isReportsActive = request()->routeIs('role.reports.*');
-    $isFundManagementActive = $isFundOverviewActive
-        || $isPaymentVerificationActive
-        || $isDisbursementsActive;
+    $isGeneralSupportIncomeActive = request()->routeIs('role.general-support.income');
+    $isFundManagementActive = $isFundOverviewActive || $isOperatingExpensesActive || $isGeneralSupportIncomeActive;
     $isAssistanceApplicationsActive = $canViewAssistanceApplications
         && request()->routeIs('role.financial-assistance-applications.*')
         && ! $isDisbursementsActive;
@@ -53,16 +60,14 @@
     :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen, 'workspace-sidebar-collapsed': sidebarCollapsed, 'workspace-sidebar-expanded': !sidebarCollapsed }"
     aria-label="Workspace navigation"
 >
-    <div class="flex min-h-[4.5rem] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3">
+    <div class="sidebar-header-separator flex min-h-[4.5rem] shrink-0 items-center justify-between gap-2 border-b px-3">
         <a href="{{ route('role.dashboard', ['roleSlug' => request()->route('roleSlug')]) }}"
-            class="flex min-w-0 items-center gap-3">
-            <span title="Foundation Assistance System" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-100">
-                <x-icon name="layers" class="h-5 w-5" />
-            </span>
-            <span x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-brand-copy min-w-0 leading-tight">
-                <span class="block text-xs font-bold tracking-[0.12em]">FOUNDATION</span>
-                <span class="mt-1 block text-[9px] font-medium uppercase tracking-[0.14em] text-emerald-100/70">Assistance System</span>
-            </span>
+            aria-label="HopeBridge home"
+            class="workspace-sidebar-brand flex min-w-0 items-center">
+            <div class="workspace-sidebar-logo flex h-16 w-28 shrink-0 items-center justify-center">
+                <img src="{{ asset('logo.png') }}?v=2" alt="HopeBridge"
+                    class="h-full w-full object-contain">
+            </div>
         </a>
         <button
             type="button"
@@ -115,6 +120,7 @@
         </a>
 
         @if (auth()->user()->can('viewAny', \App\Models\Category::class) || auth()->user()->can('viewAny', \App\Models\Project::class))
+            <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">PROJECT MANAGEMENT</p>
             <div
                 x-data="{ open: {{ request()->routeIs('role.categories.*', 'role.projects.*') ? 'true' : 'false' }} }"
                 class="space-y-0.5"
@@ -161,73 +167,20 @@
             </div>
         @endif
 
-        @if ($showFundManagement)
-            <div
-                x-data="{ open: {{ $isFundManagementActive ? 'true' : 'false' }} }"
-                class="space-y-0.5"
-            >
-                <button
-                    type="button"
-                    @click="open = !open"
-                    :aria-expanded="open"
-                    aria-label="Fund Management"
-                    aria-controls="fund-management-menu"
-                    title="Fund Management"
+        @if ($canViewFundOverview || $canViewAssistanceApplications || $canManageDisbursements)
+            <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">ASSISTANCE &amp; SUPPORT</p>
+            @if ($canViewFundOverview)
+                <a href="{{ route('role.fund-overview', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    title="Fund Overview"
                     @class([
-                        'mt-2 flex min-h-9 w-full items-center justify-between gap-3 rounded-lg border-t border-white/10 px-3 pt-2 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
-                        'bg-white/10 text-white' => $isFundManagementActive,
-                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isFundManagementActive,
-                    ])
-                >
-                    <span class="flex items-center gap-3">
-                        <x-icon name="wallet" class="h-4 w-4 shrink-0" />
-                        <span x-cloak x-show="!sidebarCollapsed" title="Fund Management">Fund Management</span>
-                    </span>
-                    <x-icon name="chevron-down" class="h-4 w-4 shrink-0 transition-transform" x-bind:class="{ 'rotate-180': open }" />
-                </button>
-                <div id="fund-management-menu" x-cloak x-show="open && !sidebarCollapsed" x-transition class="ml-3 space-y-0.5 border-l border-white/10 pl-3">
-                    @if ($canViewFundOverview)
-                        <a href="{{ route('role.fund-overview', ['roleSlug' => request()->route('roleSlug')]) }}"
-                            title="Fund Overview"
-                            @class([
-                                'flex min-h-8 items-center gap-2 rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
-                                'bg-emerald-100 font-semibold text-[#123f35]' => $isFundOverviewActive,
-                                'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! $isFundOverviewActive,
-                            ])>
-                            <x-icon name="layout-dashboard" class="h-4 w-4 shrink-0" />
-                            <span>Fund Overview</span>
-                        </a>
-                    @endif
-                    @if ($canVerifyPayments)
-                        <a href="{{ route('role.donations.payments.verification', ['roleSlug' => request()->route('roleSlug')]) }}"
-                            title="Payment Verification"
-                            @class([
-                                'flex min-h-8 items-center gap-2 rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
-                                'bg-emerald-100 font-semibold text-[#123f35]' => $isPaymentVerificationActive,
-                                'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! $isPaymentVerificationActive,
-                            ])>
-                            <x-icon name="shield" class="h-4 w-4 shrink-0" />
-                            <span>Payment Verification</span>
-                        </a>
-                    @endif
-                    @if ($canManageDisbursements)
-                        <a href="{{ route('role.financial-assistance-applications.disbursements.index', ['roleSlug' => request()->route('roleSlug')]) }}"
-                            title="Disbursements"
-                            @class([
-                                'flex min-h-8 items-center gap-2 rounded-lg px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
-                                'bg-emerald-100 font-semibold text-[#123f35]' => $isDisbursementsActive,
-                                'text-emerald-50/75 hover:bg-white/10 hover:text-white' => ! $isDisbursementsActive,
-                            ])>
-                            <x-icon name="wallet" class="h-4 w-4 shrink-0" />
-                            <span>Disbursements</span>
-                        </a>
-                    @endif
-                </div>
-            </div>
-        @endif
-
-        @if ($canViewAssistanceApplications || $canViewDonations)
-            <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">Assistance</p>
+                        'flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-emerald-100 font-semibold text-[#123f35]' => $isFundOverviewActive,
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isFundOverviewActive,
+                    ])>
+                    <x-icon name="layout-dashboard" class="h-4 w-4 shrink-0" />
+                    <span x-cloak x-show="!sidebarCollapsed">Fund Overview</span>
+                </a>
+            @endif
             @if ($canViewAssistanceApplications)
                 <a href="{{ route('role.financial-assistance-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}"
                     title="Assistance Applications"
@@ -237,9 +190,25 @@
                         'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isAssistanceApplicationsActive,
                     ])>
                     <x-icon name="users-round" class="h-4 w-4 shrink-0" />
-                    <span x-cloak x-show="!sidebarCollapsed" title="Assistance Applications">Assistance Applications</span>
+                    <span x-cloak x-show="!sidebarCollapsed">Assistance Applications</span>
                 </a>
             @endif
+            @if ($canManageDisbursements)
+                <a href="{{ route('role.financial-assistance-applications.disbursements.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    title="Disbursements"
+                    @class([
+                        'flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-emerald-100 font-semibold text-[#123f35]' => $isDisbursementsActive,
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isDisbursementsActive,
+                    ])>
+                    <x-icon name="wallet" class="h-4 w-4 shrink-0" />
+                    <span x-cloak x-show="!sidebarCollapsed">Disbursements</span>
+                </a>
+            @endif
+        @endif
+
+        @if ($canViewDonations || $canVerifyPayments)
+            <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">DONATIONS &amp; PAYMENTS</p>
             @if ($canViewDonations)
                 <a href="{{ route('role.donations.index', ['roleSlug' => request()->route('roleSlug')]) }}"
                     title="Donations"
@@ -252,13 +221,65 @@
                     <span x-cloak x-show="!sidebarCollapsed" title="Donations">Donations</span>
                 </a>
             @endif
+            @if ($canVerifyPayments)
+                <a href="{{ route('role.donations.payments.verification', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    title="Payment Verification"
+                    @class([
+                        'flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-emerald-100 font-semibold text-[#123f35]' => $isPaymentVerificationActive,
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isPaymentVerificationActive,
+                    ])>
+                    <x-icon name="shield" class="h-4 w-4 shrink-0" />
+                    <span x-cloak x-show="!sidebarCollapsed">Payment Verification</span>
+                </a>
+            @endif
+        @endif
+
+        @if ($canViewGeneralSupportIncome || $canViewOperatingExpenses || $canManageGeneralSupportSetting)
+            <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">GENERAL SUPPORT</p>
+            @if ($canViewGeneralSupportIncome)
+                <a href="{{ route('role.general-support.income', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    title="Income"
+                    @class([
+                        'flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-emerald-100 font-semibold text-[#123f35]' => $isGeneralSupportIncomeActive,
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isGeneralSupportIncomeActive,
+                    ])>
+                    <x-icon name="arrow-up-right" class="h-4 w-4 shrink-0" />
+                    <span x-cloak x-show="!sidebarCollapsed">Income</span>
+                </a>
+            @endif
+            @if ($canViewOperatingExpenses)
+                <a href="{{ route('role.operating-expenses.index', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    title="Expenses"
+                    @class([
+                        'flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-emerald-100 font-semibold text-[#123f35]' => $isOperatingExpensesActive,
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isOperatingExpensesActive,
+                    ])>
+                    <x-icon name="wallet" class="h-4 w-4 shrink-0" />
+                    <span x-cloak x-show="!sidebarCollapsed">Expenses</span>
+                </a>
+            @endif
+            @if ($canManageGeneralSupportSetting)
+                <a href="{{ route('role.settings.general-support.edit', ['roleSlug' => request()->route('roleSlug')]) }}"
+                    title="General Support Allocation"
+                    @class([
+                        'flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
+                        'bg-emerald-100 font-semibold text-[#123f35]' => $isGeneralSupportSettingActive,
+                        'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! $isGeneralSupportSettingActive,
+                    ])>
+                    <x-icon name="settings-2" class="h-4 w-4 shrink-0" />
+                    <span x-cloak x-show="!sidebarCollapsed">General Support Allocation</span>
+                </a>
+            @endif
         @endif
 
         @if ((auth()->user()->can('review role applications') && \Illuminate\Support\Facades\Route::has('role.role-applications.review'))
             || (auth()->user()->can('manage users') && \Illuminate\Support\Facades\Route::has('role.users.index'))
             || (auth()->user()->can('manage roles') && \Illuminate\Support\Facades\Route::has('role.roles.index'))
             || (auth()->user()->can('manage permissions') && \Illuminate\Support\Facades\Route::has('role.permissions.index')))
-            <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">User &amp; Role Management</p>
+            <p x-cloak x-show="!sidebarCollapsed" class="workspace-sidebar-section-label mb-1 mt-2 border-t border-white/10 px-3 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-100/55">USER &amp; ROLE MANAGEMENT</p>
             @if (auth()->user()->can('review role applications') && \Illuminate\Support\Facades\Route::has('role.role-applications.review'))
                 <a href="{{ route('role.role-applications.review', ['roleSlug' => request()->route('roleSlug')]) }}"
                     title="Role Applications"
@@ -285,14 +306,14 @@
             @endif
             @if (auth()->user()->can('manage roles') && \Illuminate\Support\Facades\Route::has('role.roles.index'))
                 <a href="{{ route('role.roles.index', ['roleSlug' => request()->route('roleSlug')]) }}"
-                    title="Role Management"
+                    title="Role &amp; Permission Management"
                     @class([
                         'flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200',
                         'bg-emerald-100 font-semibold text-[#123f35]' => request()->routeIs('role.roles.*'),
                         'text-emerald-50/80 hover:bg-white/10 hover:text-white' => ! request()->routeIs('role.roles.*'),
                     ])>
                     <x-icon name="shield" class="h-4 w-4 shrink-0" />
-                    <span x-cloak x-show="!sidebarCollapsed" title="Role Management">Role Management</span>
+                    <span x-cloak x-show="!sidebarCollapsed" title="Role &amp; Permission Management">Role &amp; Permission Management</span>
                 </a>
             @endif
             @if (auth()->user()->can('manage permissions') && \Illuminate\Support\Facades\Route::has('role.permissions.index'))

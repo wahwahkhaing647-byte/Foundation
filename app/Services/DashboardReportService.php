@@ -230,8 +230,13 @@ class DashboardReportService
         $incomeByMonth = $this->payments->verifiedDonationsBetween($trendStart, $trendEnd)
             ->get(['donations.id', 'donations.amount'])
             ->groupBy(static fn ($donation): string => $donation->payments->first()?->verified_at?->format('Y-m') ?? 'unknown')
-            ->map(static fn (Collection $donations): float => (float) $donations->sum('amount'));
+            ->map(static fn (Collection $donations): float => (float) $donations->sum(
+                static fn ($donation): string|float => $donation->payments->first()?->project_fund_amount
+                    ?? $donation->payments->first()?->amount
+                    ?? 0
+            ));
         $outflowByMonth = FinancialAssistanceApplication::query()
+            ->whereKeyNot(1)
             ->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
                 ->where('disbursed_at', '>=', $trendStart)
                 ->where('disbursed_at', '<=', $trendEnd))

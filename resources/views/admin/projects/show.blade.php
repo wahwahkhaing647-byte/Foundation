@@ -5,6 +5,8 @@
 @php
 $project = $project ?? $data ?? null;
 $donationsOpen = $project->isDonationOpen() && ! $fundTotals->targetReached($project);
+$applicationsOpen = $project->isApplicationOpen()
+    && $fundTotals->availableBalanceCents($project) > 0;
 @endphp
 
 @section('title', 'Project details')
@@ -50,6 +52,13 @@ $coverDataUri = $cover?->inlineDataUri();
             Edit project
         </a>
         @endcan
+        @can('complete', $project)
+        <a href="{{ route('role.projects.completion-review', ['roleSlug' => request()->route('roleSlug'), 'project' => $project->id]) }}"
+            class="btn-secondary min-h-10 px-4 py-2 text-sm">
+            <x-icon name="check-circle" class="h-4 w-4" />
+            Completion review
+        </a>
+        @endcan
     </div>
 </div>
 
@@ -77,7 +86,7 @@ $coverDataUri = $cover?->inlineDataUri();
                 <span @class([ 'h-1.5 w-1.5 rounded-full' , 'bg-emerald-500'=> $project->status?->key === 'active',
                     'bg-slate-400' => $project->status?->key !== 'active',
                     ])></span>
-                {{ $project->status?->label ?? $project->status?->value ?? 'Unknown' }}
+                {{ $project->isCompleted() ? 'Completed' : ($project->status?->label ?? $project->status?->value ?? 'Unknown') }}
             </span>
         </div>
 
@@ -139,7 +148,7 @@ $coverDataUri = $cover?->inlineDataUri();
                     <span @class([ 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold'
                         , 'bg-emerald-50 text-emerald-700'=> $project->status?->key === 'active',
                         'bg-slate-100 text-slate-600' => $project->status?->key !== 'active',
-                        ])>{{ $project->status?->label ?? $project->status?->value ?? '—' }}</span>
+                        ])>{{ $project->isCompleted() ? 'Completed' : ($project->status?->label ?? $project->status?->value ?? '—') }}</span>
                     <span class="text-xs text-slate-500">ID {{ $project->status_id }}</span>
                 </dd>
             </div>
@@ -162,7 +171,7 @@ $coverDataUri = $cover?->inlineDataUri();
                     Y') ?? '—' }}
                 </dd>
                 <dd class="mt-1">
-                    <x-crud.status-badge :active="$project->isApplicationOpen()" active-label="Applications open"
+                    <x-crud.status-badge :active="$applicationsOpen" active-label="Applications open"
                         inactive-label="Applications closed" />
                 </dd>
             </div>
@@ -173,6 +182,27 @@ $coverDataUri = $cover?->inlineDataUri();
 <div class="mt-4">
     <x-project-fund-summary :project="$project" :admin="true" />
 </div>
+
+@if ($project->isCompleted())
+<section class="surface-card mt-4 border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5"
+    aria-label="Recorded project completion">
+    <h2 class="text-base font-semibold text-emerald-950">Completion record</h2>
+    <dl class="mt-3 grid gap-3 sm:grid-cols-3">
+        <div>
+            <dt class="text-xs font-medium text-emerald-800">Completed on</dt>
+            <dd class="mt-1 text-sm font-semibold text-emerald-950">{{ $project->completed_at?->format('M j, Y g:i A') ?? '—' }}</dd>
+        </div>
+        <div>
+            <dt class="text-xs font-medium text-emerald-800">Confirmed by</dt>
+            <dd class="mt-1 text-sm font-semibold text-emerald-950">{{ $project->completer?->full_name ?? $project->completer?->email ?? '—' }}</dd>
+        </div>
+        <div>
+            <dt class="text-xs font-medium text-emerald-800">Balance recorded at completion</dt>
+            <dd class="mt-1 text-sm font-semibold text-emerald-950">{{ $currency->format($project->completion_balance ?? 0) }}</dd>
+        </div>
+    </dl>
+</section>
+@endif
 
 <section class="surface-card mt-4 p-4 sm:p-5" aria-label="Project description">
     <div class="flex items-center gap-3">

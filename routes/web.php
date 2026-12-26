@@ -2,25 +2,29 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
+use App\Http\Controllers\Web\ActivityLogController;
 use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AddressLocationController;
-use App\Http\Controllers\Web\ActivityLogController;
 use App\Http\Controllers\Web\AssistancePayoutController;
 use App\Http\Controllers\Web\CategoryController;
+use App\Http\Controllers\Web\ContactMessageController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DonationController;
 use App\Http\Controllers\Web\FinancialAssistanceApplicationController;
+use App\Http\Controllers\Web\GeneralSupportIncomeController;
+use App\Http\Controllers\Web\GeneralSupportSettingController;
 use App\Http\Controllers\Web\InAppNotificationController;
-use App\Http\Controllers\Web\ContactMessageController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
 use App\Http\Controllers\Web\MessageController;
+use App\Http\Controllers\Web\OperatingExpenseController;
 use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
 use App\Http\Controllers\Web\ProjectController;
+use App\Http\Controllers\Web\ProjectCompletionController;
 use App\Http\Controllers\Web\PublicHomeController;
-use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\ReportController;
+use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\RoleRequestApplicationController;
 use App\Http\Controllers\Web\UserController;
 use App\Support\AdminDashboardAccess;
@@ -56,12 +60,24 @@ Route::middleware('auth')->group(function () {
     Route::patch('/notifications/{notification}/read', [InAppNotificationController::class, 'markAsRead'])
         ->whereUuid('notification')
         ->name('notifications.read');
+    Route::get(
+        '/operating-expense-notifications/{recipient}/{operatingExpense}/{action}',
+        [OperatingExpenseController::class, 'notificationAction']
+    )
+        ->whereNumber('recipient')
+        ->whereNumber('operatingExpense')
+        ->where('action', 'view|review')
+        ->middleware('signed')
+        ->name('operating-expense-notifications.action');
 
     Route::get('/projects/{project}/donate', [DonationController::class, 'create'])
         ->whereNumber('project')->name('donations.create');
     Route::post('/projects/{project}/donate', [DonationController::class, 'userStore'])
         ->whereNumber('project')->name('donations.pledge');
     Route::get('/my-donations', [DonationController::class, 'userDonationHistory'])->name('donations.mine');
+    Route::get('/my-donations/{donation}', [DonationController::class, 'userShow'])
+        ->whereNumber('donation')
+        ->name('donations.show');
     Route::get('/my-donations/{donation}/certificate', [DonationController::class, 'downloadCertificate'])
         ->whereNumber('donation')
         ->name('donations.certificate');
@@ -202,6 +218,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
         Route::get('/fund-overview', [DashboardController::class, 'fundOverview'])
             ->middleware('can:view funds')
             ->name('fund-overview');
+
+        Route::get('/general-support/income', [GeneralSupportIncomeController::class, 'showIncome'])
+            ->middleware('can:view funds')
+            ->name('general-support.income');
 
         Route::get('/notifications', [InAppNotificationController::class, 'index'])
             ->name('notifications.index');
@@ -358,6 +378,19 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::delete('/{id}', 'destroy')->name('destroy');
             });
 
+        Route::prefix('projects')
+            ->name('projects.')
+            ->controller(ProjectCompletionController::class)
+            ->middleware('can:manage projects')
+            ->group(function () {
+                Route::get('/{project}/completion-review', 'review')
+                    ->whereNumber('project')
+                    ->name('completion-review');
+                Route::post('/{project}/complete', 'complete')
+                    ->whereNumber('project')
+                    ->name('complete');
+            });
+
         Route::prefix('donations')
             ->name('donations.')
             ->controller(DonationController::class)
@@ -376,6 +409,68 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->middleware('can:verify payments')->name('payments.verify');
                 Route::patch('/payments/{payment}/reject', 'rejectPayment')->whereNumber('payment')
                     ->middleware('can:verify payments')->name('payments.reject');
+            });
+
+        Route::prefix('operating-expenses')
+            ->name('operating-expenses.')
+            ->controller(OperatingExpenseController::class)
+            ->group(function () {
+                Route::get('/', 'indexExpenses')
+                    ->middleware('can:view operating expenses')
+                    ->name('index');
+                Route::get('/create', 'createExpensePage')
+                    ->middleware('can:create operating expenses')
+                    ->name('create');
+                Route::post('/', 'storeExpense')
+                    ->middleware('can:create operating expenses')
+                    ->name('store');
+                Route::get('/{operatingExpense}', 'showExpense')
+                    ->whereNumber('operatingExpense')
+                    ->middleware('can:view operating expenses')
+                    ->name('show');
+                Route::get('/{operatingExpense}/edit', 'edit')
+                    ->whereNumber('operatingExpense')
+                    ->middleware('can:edit operating expenses')
+                    ->name('edit');
+                Route::put('/{operatingExpense}', 'updateExpense')
+                    ->whereNumber('operatingExpense')
+                    ->middleware('can:edit operating expenses')
+                    ->name('update');
+                Route::post('/{operatingExpense}/submit', 'submit')
+                    ->whereNumber('operatingExpense')
+                    ->middleware('can:create operating expenses')
+                    ->name('submit');
+                Route::patch('/{operatingExpense}/review', 'review')
+                    ->whereNumber('operatingExpense')
+                    ->middleware('can:review operating expenses')
+                    ->name('review');
+                Route::patch('/{operatingExpense}/cancel', 'cancel')
+                    ->whereNumber('operatingExpense')
+                    ->middleware('can:edit operating expenses')
+                    ->name('cancel');
+                Route::post('/{operatingExpense}/payment', 'recordPayment')
+                    ->whereNumber('operatingExpense')
+                    ->middleware('can:record operating expense payments')
+                    ->name('payment');
+                Route::get('/{operatingExpense}/supporting-documents/{media}/download', 'downloadSupportingDocument')
+                    ->whereNumber('operatingExpense')
+                    ->whereNumber('media')
+                    ->middleware('can:view operating expenses')
+                    ->name('supporting-document');
+                Route::get('/{operatingExpense}/documents/{media}/download', 'downloadDocument')
+                    ->whereNumber('operatingExpense')
+                    ->whereNumber('media')
+                    ->middleware('can:view operating expenses')
+                    ->name('document');
+            });
+
+        Route::prefix('settings/general-support')
+            ->name('settings.general-support.')
+            ->controller(GeneralSupportSettingController::class)
+            ->middleware('can:viewAny,App\\Models\\GeneralSupportSetting')
+            ->group(function (): void {
+                Route::get('/', 'edit')->name('edit');
+                Route::put('/', 'save')->name('update');
             });
 
         // User Management

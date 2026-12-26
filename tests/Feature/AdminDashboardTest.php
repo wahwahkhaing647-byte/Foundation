@@ -218,7 +218,7 @@ class AdminDashboardTest extends TestCase
 
         $this->get(route('role.fund-overview', ['roleSlug' => 'super-admin']))
             ->assertOk()
-            ->assertSee('Verified Donation Income')
+            ->assertSee('Project Fund Income')
             ->assertSee('Assistance Disbursed')
             ->assertSee('Fund Balance')
             ->assertSee('Reserved for Approved Assistance')
