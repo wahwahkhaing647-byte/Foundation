@@ -33,7 +33,11 @@
         </thead>
         <tbody>
             @foreach ([
-                ['Total Income', 'Verified donations only.', 'income'],
+                ['Gross Donations', 'Verified payments before allocation.', 'gross_donations'],
+                ['Project Fund Income', 'Verified donations after General Support allocation.', 'income'],
+                ['General Support Income', 'Verified allocation snapshots only.', 'general_support_income'],
+                ['Paid Operating Expenses', 'Expenses with Paid status only.', 'paid_operating_expenses'],
+                ['General Support Balance', 'General Support income less paid expenses.', 'general_support_balance'],
                 ['Total Outflow', 'Assistance marked as paid.', 'paid_assistance'],
                 ['Fund Balance', 'Income less assistance actually paid.', 'fund_balance'],
                 ['Total Approved Assistance', 'Approved assistance, paid or unpaid.', 'approved_assistance'],
@@ -45,6 +49,20 @@
                     <td>{{ $description }}</td>
                     <td class="amount">{{ $currency->format($summary[$key], 0) }}</td>
                 </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+    <h2>Selected-Period General Support Activity</h2>
+    <table>
+        <thead><tr><th>Metric</th><th style="text-align:right">Amount</th></tr></thead>
+        <tbody>
+            @foreach ([
+                ['General Support Income', 'general_support_income'],
+                ['Paid Operating Expenses', 'paid_operating_expenses'],
+                ['Remaining General Support Balance', 'general_support_balance'],
+            ] as [$label, $key])
+                <tr><td>{{ $label }}</td><td class="amount">{{ $currency->format($financialDetails['general_support_summary'][$key], 0) }}</td></tr>
             @endforeach
         </tbody>
     </table>
@@ -72,6 +90,6 @@
     @unless ($hasFinancialRecords)
         <p class="empty">No donation or assistance application records are available yet. All amounts are zero.</p>
     @endunless
-    <p class="meta">Unverified donation payments are excluded. Assistance counts as outflow when it is marked as paid.</p>
+    <p class="meta">Unverified donation payments are excluded. Historical verified donations without allocation snapshots remain Project Fund income and are not General Support income. Assistance counts as outflow when marked paid.</p>
 </body>
 </html>

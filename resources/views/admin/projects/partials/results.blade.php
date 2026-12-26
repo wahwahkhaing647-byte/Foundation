@@ -76,7 +76,7 @@
                                 @can('view', $project)
                                     <a href="{{ route('role.projects.show', ['roleSlug' => request()->route('roleSlug'), 'id' => $project->id]) }}"
                                         class="icon-button" aria-label="View {{ $project->name }}" title="View">
-                                        <x-icon name="arrow-up-right" class="h-4 w-4" />
+                                        <x-icon name="eye" class="h-4 w-4" />
                                     </a>
                                 @endcan
                                 @can('update', $project)

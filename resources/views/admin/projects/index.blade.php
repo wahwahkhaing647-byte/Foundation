@@ -52,7 +52,7 @@
                 style="background: radial-gradient(110% 100% at 62% 130%, #f9d9b2 0 58%, transparent 59%), linear-gradient(145deg, #fff8ee 0%, #ffefd9 100%);">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Assistance Disbursed</p>
                 <p class="mt-1.5 text-base font-bold tracking-tight text-slate-900">{{ $currency->format($projectStats['paid_assistance']) }}</p>
-                <p class="mt-1 text-xs text-slate-500">{{ number_format($projectUtilization, 1) }}% of verified income disbursed</p>
+                <p class="mt-1 text-xs text-slate-500">{{ number_format($projectUtilization, 1) }}% of Project Fund income disbursed</p>
             </article>
         @endif
         <article class="project-summary-card project-summary-card-purple surface-card rounded-xl border border-slate-200/80 p-4 shadow-sm"

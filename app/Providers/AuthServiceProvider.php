@@ -6,10 +6,12 @@ use App\Models\ClientProfile;
 use App\Models\CommonTable;
 use App\Models\ContactMessage;
 use App\Models\FinancialAssistanceApplication;
+use App\Models\GeneralSupportSetting;
 use App\Models\Donation;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Organization;
+use App\Models\OperatingExpense;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\RoleRequestApplication;
@@ -19,10 +21,12 @@ use App\Policies\ClientProfilePolicy;
 use App\Policies\CommonTablePolicy;
 use App\Policies\ContactMessagePolicy;
 use App\Policies\FinancialAssistanceApplicationPolicy;
+use App\Policies\GeneralSupportSettingPolicy;
 use App\Policies\DonationPolicy;
 use App\Policies\MasterDataCategoryPolicy;
 use App\Policies\MasterDataItemPolicy;
 use App\Policies\OrganizationPolicy;
+use App\Policies\OperatingExpensePolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\ProjectPolicy;
 use App\Policies\RolePolicy;
@@ -49,6 +53,8 @@ class AuthServiceProvider extends ServiceProvider
         Donation::class           => DonationPolicy::class,
         MasterDataCategory::class => MasterDataCategoryPolicy::class,
         MasterDataItem::class     => MasterDataItemPolicy::class,
+        OperatingExpense::class   => OperatingExpensePolicy::class,
+        GeneralSupportSetting::class => GeneralSupportSettingPolicy::class,
     ];
 
     public function register(): void

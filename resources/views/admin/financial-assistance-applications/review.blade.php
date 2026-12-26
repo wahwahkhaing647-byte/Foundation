@@ -442,7 +442,7 @@ $statusFilters = [
                             <a href="{{ route($routePrefix.'financial-assistance-applications.review.show', $roleParams + ['id' => $application->getKey()]) }}"
                                 class="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-900">
                                 View Details
-                                <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
+                                <x-icon name="eye" class="h-3.5 w-3.5" />
                             </a>
                         </td>
                     </tr>

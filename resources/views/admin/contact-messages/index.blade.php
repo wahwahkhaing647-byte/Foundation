@@ -94,8 +94,10 @@
                                             'roleSlug' => request()->route('roleSlug'),
                                             'contactMessage' => $contactMessage->id,
                                         ]) }}"
-                                        class="icon-button" aria-label="View contact message">
-                                        <x-icon name="eye" class="h-4 w-4" />
+                                        class="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50"
+                                        aria-label="View contact message" title="View">
+                                        View
+                                        <x-icon name="eye" class="h-3.5 w-3.5" />
                                     </a>
                                 </td>
                             </tr>

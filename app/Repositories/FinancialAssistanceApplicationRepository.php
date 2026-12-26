@@ -58,6 +58,7 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
     public function reviewApplicationsSummary(): array
     {
         $summary = FinancialAssistanceApplication::query()
+            ->whereKeyNot(1)
             ->join(
                 'master_data_items as application_status',
                 'application_status.id',
@@ -265,6 +266,7 @@ class FinancialAssistanceApplicationRepository extends BaseRepository implements
         array $filters = []
     ): Builder {
         $query = $this->model->newQuery()
+            ->whereKeyNot(1)
             ->whereNotNull($amountColumn)
             ->whereHas('status', static fn (Builder $query) => $query
                 ->where('key', $status)

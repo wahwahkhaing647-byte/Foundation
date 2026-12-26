@@ -148,7 +148,7 @@
                                 <a href="{{ route((request()->routeIs('role.*') ? 'role.' : '').'financial-assistance-applications.disbursements.show', $roleParams + ['id' => $application->getKey()]) }}"
                                     class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-200 px-3 text-xs font-bold text-emerald-800 hover:bg-emerald-50">
                                     {{ $application->disbursement?->disbursed_at ? 'View payout' : ($application->approved_amount === null ? 'Review record' : 'Process payout') }}
-                                    <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
+                                    <x-icon name="eye" class="h-3.5 w-3.5" />
                                 </a>
                             </td>
                         </tr>

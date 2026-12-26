@@ -31,7 +31,7 @@
         </form>
     @else
         <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            There are no project funds available to approve this request.
+            No unreserved project funds are available for this approval. Resolve other pending applications or review this amount later.
         </p>
     @endif
 </div>

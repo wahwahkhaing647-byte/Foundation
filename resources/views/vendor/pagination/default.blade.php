@@ -1,6 +1,6 @@
 @if ($paginator->hasPages())
-    <nav role="navigation" aria-label="{{ __('Pagination Navigation') }}">
-        <ul class="flex flex-wrap items-center justify-center gap-1.5">
+    <nav role="navigation" aria-label="{{ __('Pagination Navigation') }}" class="flex justify-end">
+        <ul class="flex flex-wrap items-center justify-end gap-1.5">
             {{-- Previous Page Link --}}
             @if ($paginator->onFirstPage())
                 <li aria-disabled="true">

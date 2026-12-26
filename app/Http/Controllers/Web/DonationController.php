@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
@@ -6,8 +7,11 @@ use App\Http\Requests\DonationPaymentReviewRequest;
 use App\Http\Requests\DonationsRequest;
 use App\Models\Donation;
 use App\Models\Project;
+use App\Models\Role;
+use App\Services\DonationAllocationCalculator;
 use App\Services\DonationCertificateService;
 use App\Services\Donations;
+use App\Services\GeneralSupportSettings;
 use App\Services\ProjectFundTotals;
 use App\Services\Projects;
 use Illuminate\Http\RedirectResponse;
@@ -59,6 +63,86 @@ class DonationController extends Controller
         return view('user.donations.index', [
             'donations' => $this->donations->forUser($request->user()),
         ]);
+    }
+
+    public function userShow(
+        Donation $donation,
+        GeneralSupportSettings $generalSupportSettings,
+        DonationAllocationCalculator $allocationCalculator
+    ): View {
+        $this->authorize('view', $donation);
+
+        $donation->load([
+            'project',
+            'status',
+            'reviewer',
+            'reviews.reviewer',
+            'reviews.payment',
+            'payments.status',
+            'payments.verifier',
+            'certificate',
+        ]);
+
+        $latestPayment = $donation->payments->sortByDesc('id')->first();
+        $allocation = null;
+
+        if ($latestPayment?->status?->key === 'received') {
+            $hasAllocationSnapshot = $latestPayment->general_support_percentage !== null
+                || $latestPayment->general_support_amount !== null
+                || $latestPayment->project_fund_amount !== null;
+
+            if ($hasAllocationSnapshot) {
+                if (
+                    $latestPayment->general_support_percentage === null
+                    || $latestPayment->general_support_amount === null
+                    || $latestPayment->project_fund_amount === null
+                ) {
+                    throw new \LogicException('The verified donation has an incomplete allocation snapshot.');
+                }
+
+                $generalSupportPercentage = (int) $latestPayment->general_support_percentage;
+                $allocation = [
+                    'general_support_percentage' => $generalSupportPercentage,
+                    'project_fund_percentage' => 100 - $generalSupportPercentage,
+                    'general_support_amount' => (string) $latestPayment->general_support_amount,
+                    'project_fund_amount' => (string) $latestPayment->project_fund_amount,
+                    'total_amount' => (string) $latestPayment->amount,
+                    'is_finalized' => true,
+                    'is_historical' => false,
+                ];
+            } else {
+                $allocation = [
+                    'general_support_percentage' => 0,
+                    'project_fund_percentage' => 100,
+                    'general_support_amount' => '0.00',
+                    'project_fund_amount' => (string) $latestPayment->amount,
+                    'total_amount' => (string) $latestPayment->amount,
+                    'is_finalized' => true,
+                    'is_historical' => true,
+                ];
+            }
+        } elseif (
+            $latestPayment
+            && in_array($latestPayment->status?->key, ['submitted', 'awaiting_collection'], true)
+        ) {
+            $generalSupportPercentage = $latestPayment->selected_general_support_percentage
+                ?? $generalSupportSettings->allocationPercentage();
+            $amounts = $allocationCalculator->calculate(
+                (string) $latestPayment->amount,
+                $generalSupportPercentage
+            );
+            $allocation = [
+                'general_support_percentage' => $generalSupportPercentage,
+                'project_fund_percentage' => 100 - $generalSupportPercentage,
+                'general_support_amount' => $amounts['general_support_amount'],
+                'project_fund_amount' => $amounts['project_fund_amount'],
+                'total_amount' => (string) $latestPayment->amount,
+                'is_finalized' => false,
+                'is_historical' => false,
+            ];
+        }
+
+        return view('user.donations.show', compact('donation', 'allocation'));
     }
 
     public function downloadCertificate(Donation $donation, DonationCertificateService $certificates): StreamedResponse
@@ -136,12 +220,15 @@ class DonationController extends Controller
         DonationPaymentReviewRequest $request,
         string $roleSlug,
         string $payment
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
+        $activeRole = $request->attributes->get('activeRole');
+        abort_unless($activeRole instanceof Role, 403);
+
         $this->donations->verifyPayment(
             (int) $payment,
             $request->user(),
-            $request->validated('review_note')
+            $request->validated('review_note'),
+            $activeRole
         );
 
         return back()->with('status', $this->donationMessage('DONATION_PAYMENT_VERIFIED'));
@@ -151,8 +238,7 @@ class DonationController extends Controller
         DonationPaymentReviewRequest $request,
         string $roleSlug,
         string $payment
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $this->donations->rejectPayment(
             (int) $payment,
             $request->user(),

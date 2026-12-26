@@ -294,7 +294,7 @@ class DonationReviewPermissionTest extends TestCase
             ->assertOk();
         $this->actingAs($user)
             ->get(route('financial-assistance-applications.create', $project))
-            ->assertOk();
+            ->assertForbidden();
     }
 
     public function test_super_admin_has_view_donation_and_disbursement_permissions(): void

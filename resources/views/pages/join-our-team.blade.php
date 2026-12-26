@@ -152,7 +152,7 @@ $teamApplicationLabel = auth()->guest() || $canApplyToTeam ? 'Apply Now' : 'Back
             @foreach ([
             [
             'icon' => 'file-text',
-            'title' => 'Assistance Admin',
+            'title' => 'Assistant Admin',
             'responsibilities' => [
             'Manage assistance applications and disbursements',
             'Support beneficiaries and donors',

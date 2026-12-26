@@ -27,7 +27,11 @@ class AssistanceApprovalForm extends Component
         public CurrencyService $currency,
         ProjectFundTotals $fundTotals
     ) {
-        $availableCents = $fundTotals->availableBalanceCents($application->project);
+        $availableCents = $fundTotals->approvalAvailableBalanceCents(
+            $application->project,
+            $fundTotals->toCents($application->requested_amount),
+            (int) $application->getKey() !== 1
+        );
         $maximumCents = min(
             $fundTotals->toCents($application->requested_amount),
             max(0, $availableCents)
@@ -40,7 +44,7 @@ class AssistanceApprovalForm extends Component
             && floor((float) $oldApprovalAmount) === (float) $oldApprovalAmount
                 ? (string) (int) $oldApprovalAmount
                 : $this->maximumApprovalInput;
-        $this->availableBalance = $fundTotals->fromCents($availableCents);
+        $this->availableBalance = $fundTotals->fromCents(max(0, $availableCents));
         $this->routePrefix = request()->routeIs('role.*') ? 'role.' : '';
         $this->routeParameters = request()->route('roleSlug')
             ? ['roleSlug' => request()->route('roleSlug')]

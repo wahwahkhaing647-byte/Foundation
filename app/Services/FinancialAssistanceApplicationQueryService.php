@@ -150,6 +150,11 @@ class FinancialAssistanceApplicationQueryService
 
         abort_unless($project, 404);
         abort_unless($project->isApplicationOpen(), 403, 'Applications are not open for this project.');
+        abort_if(
+            $this->fundTotals->availableBalanceCents($project) <= 0,
+            403,
+            'This project currently has no available funds for new applications.'
+        );
 
         return $project;
     }

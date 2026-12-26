@@ -10,6 +10,7 @@ use App\Models\DonationPayment;
 use App\Models\DonationReview;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\MasterDataItem;
+use App\Models\OperatingExpense;
 use App\Models\Project;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -23,7 +24,8 @@ class ReportRepository implements ReportInterface
     public function hasFinancialRecords(): bool
     {
         return Donation::query()->exists()
-            || FinancialAssistanceApplication::query()->exists();
+            || FinancialAssistanceApplication::query()->exists()
+            || OperatingExpense::query()->exists();
     }
 
     public function financialReportDetails(array $filters): array
@@ -48,11 +50,12 @@ class ReportRepository implements ReportInterface
         ?CarbonImmutable $fromDate,
         ?CarbonImmutable $toDate,
         CarbonImmutable $today
-    ): array
-    {
+    ): array {
         $donations = $this->verifiedDonationsBetween($fromDate, $toDate)->get();
         $applications = $this->paidAssistanceBetween($fromDate, $toDate)->get();
-        $incomeCents = $donations->sum(fn ($donation): int => $this->financialAmountToCents($donation->amount));
+        $incomeCents = $donations->sum(fn ($donation): int => $this->financialAmountToCents(
+            $donation->payments->first()?->project_fund_amount ?? $donation->payments->first()?->amount ?? 0
+        ));
         $outflowCents = $applications->sum(fn ($application): int => $this->financialAmountToCents($application->approved_amount));
 
         return [
@@ -112,7 +115,10 @@ class ReportRepository implements ReportInterface
             $monthKey = $donation->payments->first()?->verified_at?->format('Y-m');
 
             if ($monthKey !== null && isset($monthlyTotals[$monthKey])) {
-                $monthlyTotals[$monthKey]['income_cents'] += $this->financialAmountToCents($donation->amount);
+                $payment = $donation->payments->first();
+                $monthlyTotals[$monthKey]['income_cents'] += $this->financialAmountToCents(
+                    $payment?->project_fund_amount ?? $payment?->amount ?? 0
+                );
             }
         }
 
@@ -172,8 +178,8 @@ class ReportRepository implements ReportInterface
             $transactions[] = [
                 'date' => $payment->verified_at,
                 'project' => $donation->project?->name ?? 'General Fund',
-                'type' => 'Donation Received (Income)',
-                'amount' => (float) $donation->amount,
+                'type' => 'Project Fund Income',
+                'amount' => (float) ($payment->project_fund_amount ?? $payment->amount),
                 'method' => $payment->method_label,
                 'status' => 'Verified',
                 'direction' => 'income',
@@ -213,6 +219,7 @@ class ReportRepository implements ReportInterface
     private function paidAssistanceBetween(?CarbonImmutable $fromDate, ?CarbonImmutable $toDate): Builder
     {
         $query = FinancialAssistanceApplication::query()
+            ->whereKeyNot(1)
             ->whereHas('disbursement', static fn (Builder $disbursement): Builder => $disbursement
                 ->whereNotNull('disbursed_at'))
             ->whereNotNull('approved_amount')
@@ -248,21 +255,28 @@ class ReportRepository implements ReportInterface
     {
         $donations = Donation::query();
         $this->applyDateRange($donations, 'donations.donated_at', $filters);
+        $eligibleDonations = (clone $donations)->forFinancialCalculations();
 
         $verifiedDonations = $this->verifiedDonationQuery($filters);
         $pendingPayments = $this->paymentQueryForStatuses(['submitted', 'awaiting_collection']);
         $this->applyDateRange($pendingPayments, 'donation_payments.created_at', $filters);
+        $eligiblePendingPayments = (clone $pendingPayments)->whereHas(
+            'donation', static fn (Builder $donation): Builder => $donation->forFinancialCalculations()
+        );
         $rejectedPayments = $this->rejectedPaymentQuery($filters);
+        $eligibleRejectedPayments = (clone $rejectedPayments)->whereHas(
+            'donation', static fn (Builder $donation): Builder => $donation->forFinancialCalculations()
+        );
 
         return [
             'total_donations' => $donations->count(),
-            'total_donation_amount' => $donations->sum('amount'),
+            'total_donation_amount' => $eligibleDonations->sum('donations.amount'),
             'verified_donations' => $verifiedDonations->count(),
             'verified_donation_amount' => $verifiedDonations->sum('donations.amount'),
             'pending_payments' => $pendingPayments->count(),
-            'pending_payment_amount' => $pendingPayments->sum('donation_payments.amount'),
+            'pending_payment_amount' => $eligiblePendingPayments->sum('donation_payments.amount'),
             'rejected_payments' => $rejectedPayments->count(),
-            'rejected_payment_amount' => $rejectedPayments->sum('donation_payments.amount'),
+            'rejected_payment_amount' => $eligibleRejectedPayments->sum('donation_payments.amount'),
         ];
     }
 
@@ -274,6 +288,7 @@ class ReportRepository implements ReportInterface
             ->groupBy('donation_payments.donation_id');
 
         return Donation::query()
+            ->forFinancialCalculations()
             ->joinSub($verifiedPaymentIds, 'verified_payment_ids', static function ($join): void {
                 $join->on('verified_payment_ids.donation_id', '=', 'donations.id');
             })
@@ -288,9 +303,16 @@ class ReportRepository implements ReportInterface
 
     public function donationsByProject(array $filters): Collection
     {
-        $donationTotals = Donation::query()
+        $donationCounts = Donation::query()
             ->select('donations.project_id')
-            ->selectRaw('COUNT(donations.id) as donation_count, SUM(donations.amount) as donation_amount');
+            ->selectRaw('COUNT(donations.id) as donation_count');
+        $this->applyDateRange($donationCounts, 'donations.donated_at', $filters);
+        $donationCounts->groupBy('donations.project_id');
+
+        $donationTotals = Donation::query()
+            ->forFinancialCalculations()
+            ->select('donations.project_id')
+            ->selectRaw('SUM(donations.amount) as donation_amount');
         $this->applyDateRange($donationTotals, 'donations.donated_at', $filters);
         $donationTotals->groupBy('donations.project_id');
 
@@ -300,6 +322,9 @@ class ReportRepository implements ReportInterface
             ->groupBy('donations.project_id');
 
         return Project::query()
+            ->leftJoinSub($donationCounts, 'donation_counts', static function ($join): void {
+                $join->on('donation_counts.project_id', '=', 'projects.id');
+            })
             ->leftJoinSub($donationTotals, 'donation_totals', static function ($join): void {
                 $join->on('donation_totals.project_id', '=', 'projects.id');
             })
@@ -307,14 +332,14 @@ class ReportRepository implements ReportInterface
                 $join->on('verified_totals.project_id', '=', 'projects.id');
             })
             ->where(static fn (Builder $query): Builder => $query
-                ->whereNotNull('donation_totals.donation_count')
+                ->whereNotNull('donation_counts.donation_count')
                 ->orWhereNotNull('verified_totals.verified_count'))
             ->select([
                 'projects.id',
                 'projects.name',
             ])
             ->selectRaw(
-                'COALESCE(donation_totals.donation_count, 0) as donation_count, '.
+                'COALESCE(donation_counts.donation_count, 0) as donation_count, '.
                 'COALESCE(donation_totals.donation_amount, 0) as donation_amount, '.
                 'COALESCE(verified_totals.verified_count, 0) as verified_count, '.
                 'COALESCE(verified_totals.verified_amount, 0) as verified_amount'
@@ -391,6 +416,7 @@ class ReportRepository implements ReportInterface
     public function assistanceApplicationsByProject(array $filters): Collection
     {
         $applicationTotals = FinancialAssistanceApplication::query()
+            ->whereKeyNot(1)
             ->join('master_data_items as application_status', 'application_status.id', '=', 'financial_assistance_applications.status_id')
             ->join('master_data_categories as status_category', 'status_category.id', '=', 'application_status.master_data_category_id')
             ->where('status_category.key', 'financial-assistance-application-status');
@@ -408,6 +434,7 @@ class ReportRepository implements ReportInterface
             ->groupBy('financial_assistance_applications.project_id');
 
         $paidApplications = FinancialAssistanceApplication::query()
+            ->whereKeyNot(1)
             ->join('master_data_items as paid_status', 'paid_status.id', '=', 'financial_assistance_applications.status_id')
             ->join('master_data_categories as paid_status_category', 'paid_status_category.id', '=', 'paid_status.master_data_category_id')
             ->join(

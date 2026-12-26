@@ -476,60 +476,160 @@ $categoryCount = $categories->count();
         </div>
     </section>
 
-    <section id="join-our-team" class="w-full bg-emerald-100 px-4 py-6 pb-6 text-emerald-950 sm:px-6 lg:px-8">
-        <div class="mx-auto max-w-7xl">
-            <div class="mx-auto max-w-2xl text-center">
-                <span
-                    class="inline-flex rounded-full border border-emerald-900/15 bg-white/70 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-900">
-                    Join Our Team
-                </span>
-                <h2 class="mt-3 text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">Help us build a stronger
-                    community</h2>
-                <p class="mt-3 text-sm leading-6 text-emerald-900/80 sm:text-base">
-                    Bring your skills to our mission. Apply for a position and our team will review your request.
-                </p>
-            </div>
-
-            <div class="mx-auto mt-10 grid max-w-4xl gap-5 md:grid-cols-2">
-                <article
-                    class="flex flex-col rounded-2xl border border-emerald-950/10 bg-white p-6 text-slate-800 shadow-[0_14px_35px_rgba(10,61,49,0.18)]">
-                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-300 text-emerald-950">
-                        <x-icon name="activity" class="h-6 w-6" />
-                    </span>
-                    <h3 class="mt-5 text-xl font-bold text-slate">Fund Manager</h3>
-                    <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">
-                        Help steward donations, track fund activity, and support transparent project disbursements.
+    <section id="general-support" class="w-full bg-emerald-200/55 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div
+            class="mx-auto max-w-7xl overflow-hidden rounded-[2rem] border border-white bg-white/70 shadow-[0_20px_56px_rgba(23,63,53,.12)]">
+            <div class="grid grid-cols-1 items-center gap-8 p-6 sm:p-10 lg:grid-cols-3 lg:gap-0 lg:p-12">
+                <div class="flex justify-center lg:col-span-1 lg:border-r lg:border-emerald-900/15 lg:pr-10">
+                    <svg viewBox="0 0 280 230" class="h-auto w-full max-w-[280px]" role="img"
+                        aria-label="Hands holding a heart">
+                        <defs>
+                            <linearGradient id="generalSupportHeart" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0" stop-color="#34d399" />
+                                <stop offset="1" stop-color="#047857" />
+                            </linearGradient>
+                        </defs>
+                        <circle cx="140" cy="115" r="104" fill="#d1fae5" />
+                        <path d="M18 190 C14 150 62 128 108 160 C96 204 52 216 18 190Z" fill="#16a34a" />
+                        <path d="M262 190 C266 150 218 128 172 160 C184 204 228 216 262 190Z" fill="#15803d" />
+                        <ellipse cx="104" cy="158" rx="52" ry="20" transform="rotate(32 104 158)" fill="#f8c79b" />
+                        <ellipse cx="176" cy="158" rx="52" ry="20" transform="rotate(-32 176 158)" fill="#f4b883" />
+                        <path
+                            d="M140 52 C122 20 78 36 90 72 C98 98 140 120 140 120 C140 120 182 98 190 72 C202 36 158 20 140 52Z"
+                            fill="url(#generalSupportHeart)" />
+                        <g fill="#34d399">
+                            <path
+                                d="M62 62 c-5 -8 -18 -4 -15 6 c2 7 15 14 15 14 s13 -7 15 -14 c3 -10 -10 -14 -15 -6z" />
+                            <path d="M222 48 c-4 -6 -14 -3 -12 5 c2 5 12 11 12 11 s10 -6 12 -11 c2 -8 -8 -11 -12 -5z" />
+                            <path d="M234 104 c-3 -5 -11 -2 -9 4 c1 4 9 9 9 9 s8 -5 9 -9 c2 -6 -6 -9 -9 -4z" />
+                        </g>
+                    </svg>
+                </div>
+                <div class="lg:col-span-2 lg:pl-10">
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm font-bold uppercase tracking-widest text-emerald-800">General
+                            Support</span>
+                        <span class="h-px w-16 bg-emerald-800/30"></span>
+                    </div>
+                    <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-emerald-950 sm:text-4xl">
+                        Supporting More Than Projects
+                    </h2>
+                    <p class="mt-4 max-w-3xl text-base leading-7 text-slate-700 sm:text-lg sm:leading-8">
+                        A portion of project donations is allocated to General Support according to our foundation’s
+                        policy, helping us maintain essential operations and continue our mission.
                     </p>
-                    <a href="{{ auth()->check()
+                    <ul class="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <li
+                            class="flex flex-col items-center rounded-2xl bg-white p-4 text-center shadow-[0_8px_24px_rgba(23,63,53,.08)] ring-1 ring-emerald-900/5 transition duration-200 hover:-translate-y-1 motion-reduce:transform-none">
+                            <span
+                                class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                                <x-icon name="layout-dashboard" class="h-6 w-6" />
+                            </span>
+                            <h3 class="mt-3 text-sm font-bold leading-snug text-emerald-950">Administration</h3>
+                            <p class="mt-1 text-xs text-slate-600">Essential operations</p>
+                        </li>
+                        <li
+                            class="flex flex-col items-center rounded-2xl bg-white p-4 text-center shadow-[0_8px_24px_rgba(23,63,53,.08)] ring-1 ring-emerald-900/5 transition duration-200 hover:-translate-y-1 motion-reduce:transform-none">
+                            <span
+                                class="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                                <x-icon name="activity" class="h-6 w-6" />
+                            </span>
+                            <h3 class="mt-3 text-sm font-bold leading-snug text-emerald-950">Technology &amp;
+                                Maintenance</h3>
+                            <p class="mt-1 text-xs text-slate-600">Digital services</p>
+                        </li>
+                        <li
+                            class="flex flex-col items-center rounded-2xl bg-white p-4 text-center shadow-[0_8px_24px_rgba(23,63,53,.08)] ring-1 ring-emerald-900/5 transition duration-200 hover:-translate-y-1 motion-reduce:transform-none">
+                            <span
+                                class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                                <x-icon name="file-text" class="h-6 w-6" />
+                            </span>
+                            <h3 class="mt-3 text-sm font-bold leading-snug text-emerald-950">Essential Operations</h3>
+                            <p class="mt-1 text-xs text-slate-600">Organizational activities</p>
+                        </li>
+                        <li
+                            class="flex flex-col items-center rounded-2xl bg-white p-4 text-center shadow-[0_8px_24px_rgba(23,63,53,.08)] ring-1 ring-emerald-900/5 transition duration-200 hover:-translate-y-1 motion-reduce:transform-none">
+                            <span
+                                class="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+                                <x-icon name="shield" class="h-6 w-6" />
+                            </span>
+                            <h3 class="mt-3 text-sm font-bold leading-snug text-emerald-950">Organizational
+                                Sustainability</h3>
+                            <p class="mt-1 text-xs text-slate-600">For long-term impact</p>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="join-our-team"
+        class="w-full bg-emerald-200/55 px-4 pb-12 pt-2 text-emerald-950 sm:px-6 sm:pb-16 lg:px-8">
+        <div
+            class="mx-auto max-w-7xl overflow-hidden rounded-[2rem] border border-white bg-white shadow-[0_20px_56px_rgba(23,63,53,.14)]">
+            <div class="grid grid-cols-1 lg:grid-cols-3">
+                <div class="relative min-h-[220px] lg:col-span-1 lg:min-h-full">
+                    <img src="{{ asset('images/joinourteam.png') }}"
+                        alt="HopeBridge volunteers working together in a community garden"
+                        class="absolute inset-0 h-full w-full object-cover">
+                    <div
+                        class="absolute inset-0 bg-gradient-to-t from-emerald-950/25 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-white/10 lg:to-white">
+                    </div>
+                </div>
+                <div class="p-6 sm:p-10 lg:col-span-2 lg:py-12 lg:pl-6 lg:pr-12">
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm font-bold uppercase tracking-widest text-emerald-800">Join Our Team</span>
+                        <span class="h-px w-16 bg-emerald-800/30"></span>
+                    </div>
+                    <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-emerald-950 sm:text-4xl">
+                        Be a Part of HopeBridge
+                    </h2>
+                    <p class="mt-3 max-w-xl text-base leading-7 text-slate-700">
+                        Together, we can do more. Join our team and help create lasting change in our communities.
+                    </p>
+                    <div class="mt-6 grid gap-3 sm:grid-cols-2">
+                        <article
+                            class="flex flex-col rounded-2xl bg-[#173F35] p-5 text-white shadow-lg shadow-emerald-900/20 transition duration-200 hover:-translate-y-1 hover:bg-emerald-800 motion-reduce:transform-none">
+                            <span
+                                class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-300 text-emerald-950">
+                                <x-icon name="activity" class="h-6 w-6" />
+                            </span>
+                            <h3 class="mt-3 text-lg font-bold">Fund Manager</h3>
+                            <p class="mt-1 flex-1 text-sm leading-6 text-emerald-50/90">
+                                Help steward donations, track fund activity, and support transparent project
+                                disbursements.
+                            </p>
+                            <a href="{{ auth()->check()
     ? route('role-applications.create')
     : route('register', ['role' => 'fund-manager']) }}"
-                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-800 px-4 py-2.5 text-sm font-bold text-emerald-950 transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
-
-                        Apply for Fund Manager
-                        <x-icon name="arrow-right" class="h-4 w-4" />
-                    </a>
-                </article>
-
-                <article
-                    class="flex flex-col rounded-2xl border border-emerald-900/15 bg-white p-6 text-slate-800 shadow-lg">
-                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-800">
-                        <x-icon name="users-round" class="h-6 w-6" />
-                    </span>
-                    <h3 class="mt-5 text-xl font-bold text-emerald-950">Assistant Admin</h3>
-                    <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">
-                        Support assistance programs by helping review requests and coordinate project activities.
+                                class="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-bold text-amber-300 transition hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
+                                Apply for Fund Manager
+                                <x-icon name="arrow-right" class="h-4 w-4" />
+                            </a>
+                        </article>
+                        <article
+                            class="flex flex-col rounded-2xl bg-emerald-50 p-5 text-slate-800 ring-1 ring-emerald-900/10 transition duration-200 hover:-translate-y-1 hover:bg-white motion-reduce:transform-none">
+                            <span
+                                class="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-100 text-violet-800">
+                                <x-icon name="users-round" class="h-6 w-6" />
+                            </span>
+                            <h3 class="mt-3 text-lg font-bold text-emerald-950">Assistant Admin</h3>
+                            <p class="mt-1 flex-1 text-sm leading-6 text-slate-700">
+                                Support assistance programs by helping review requests and coordinate project
+                                activities.
+                            </p>
+                            <a href="{{ route('register', ['role' => 'assistant-admin']) }}"
+                                class="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-bold text-emerald-900 transition hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+                                Apply for Assistant Admin
+                                <x-icon name="arrow-right" class="h-4 w-4" />
+                            </a>
+                        </article>
+                    </div>
+                    <p class="mt-4 text-xs leading-5 text-slate-600">
+                        Position applications require review. Create an account to submit your application.
                     </p>
-                    <a href="{{ route('register', ['role' => 'assistant-admin']) }}"
-                        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
-                        Apply for Assistant Admin
-                        <x-icon name="arrow-right" class="h-4 w-4" />
-                    </a>
-                </article>
+                </div>
             </div>
-
-            <p class="mt-6 text-center text-xs text-emerald-900/75">
-                Position applications require review. Create an account to submit your application.
-            </p>
         </div>
     </section>
 
@@ -705,7 +805,7 @@ $categoryCount = $categories->count();
     MAKE A DIFFERENCE CTA BANNER
     ========================================================= --}}
     <section id="cta-banner"
-        class="relative isolate w-full bg-emerald-100 px-4 pb-48 pt-12 sm:px-6 sm:pb-28 sm:pt-20 lg:px-8 lg:pb-48">
+        class="relative isolate w-full  bg-emerald-100 px-4 pb-48 pt-12 sm:px-6 sm:pb-28 sm:pt-20 lg:px-8 lg:pb-48">
         <div class="relative z-10 mx-auto -mt-8 max-w-6xl sm:-mt-10">
             <div
                 class="rounded-3xl border border-white/20 bg-slate-800 px-6 py-10 text-center shadow-[0_24px_60px_rgba(15,23,42,0.28)] ring-1 ring-slate-950/10 sm:px-10 sm:py-12">

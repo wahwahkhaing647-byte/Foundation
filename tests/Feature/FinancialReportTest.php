@@ -8,14 +8,17 @@ use App\Models\DonationPayment;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
+use App\Models\OperatingExpense;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ReportExportService;
+use App\Services\ProjectFundTotals;
 use Carbon\CarbonImmutable;
 use Database\Seeders\FoundationRbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class FinancialReportTest extends TestCase
@@ -29,7 +32,8 @@ class FinancialReportTest extends TestCase
         $statuses = $this->financialStatuses();
         $project = $this->project($statuses);
         $donor = User::factory()->create();
-        $donation = Donation::query()->create([
+        $donation = Donation::query()->forceCreate([
+            'id' => 2,
             'user_id' => $donor->getKey(),
             'project_id' => $project->getKey(),
             'amount' => '1000.00',
@@ -66,7 +70,11 @@ class FinancialReportTest extends TestCase
             ->assertSee('Selected-Period Activity')
             ->assertSee('Selected-period net activity')
             ->assertSeeInOrder([
-                'Total Income',
+                'Gross Donations',
+                'Project Fund Income',
+                'General Support Income',
+                'Paid Operating Expenses',
+                'General Support Balance',
                 'Total Outflow',
                 'Fund Balance',
                 'Total Approved Assistance',
@@ -127,7 +135,8 @@ class FinancialReportTest extends TestCase
         $project = $this->project($statuses);
         $donor = User::factory()->create();
 
-        $inPeriodDonation = Donation::query()->create([
+        $inPeriodDonation = Donation::query()->forceCreate([
+            'id' => 2,
             'user_id' => $donor->getKey(),
             'project_id' => $project->getKey(),
             'amount' => '100.00',
@@ -144,7 +153,8 @@ class FinancialReportTest extends TestCase
             ]);
         }
 
-        $outOfPeriodDonation = Donation::query()->create([
+        $outOfPeriodDonation = Donation::query()->forceCreate([
+            'id' => 3,
             'user_id' => $donor->getKey(),
             'project_id' => $project->getKey(),
             'amount' => '200.00',
@@ -225,6 +235,258 @@ class FinancialReportTest extends TestCase
             ->assertOk();
     }
 
+    public function test_invalid_allocation_snapshot_fails_closed_on_financial_and_project_surfaces(): void
+    {
+        $this->addCurrency();
+        $statuses = $this->financialStatuses();
+        $project = $this->project($statuses);
+        $donor = User::factory()->create();
+        $donation = Donation::query()->forceCreate([
+            'id' => 2,
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '100.00',
+            'status_id' => $statuses['received']->getKey(),
+            'donated_at' => now(),
+        ]);
+        $payment = DonationPayment::query()->create([
+            'donation_id' => $donation->getKey(),
+            'amount' => '100.00',
+            'method' => 'kpay',
+            'status_id' => $statuses['received']->getKey(),
+            'verified_at' => now(),
+        ]);
+        DB::table('donation_payments')->where('id', $payment->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '10.00',
+        ]);
+
+        Role::query()->firstOrCreate(['name' => 'fund-manager', 'guard_name' => 'web']);
+        $manager = $this->reportUserWithRole('fund-manager');
+        $managerRole = $manager->roles()->firstOrFail();
+        foreach ([
+            'view funds',
+            'view donation reports',
+            'view financial reports',
+            'view project reports',
+        ] as $permissionName) {
+            $permission = Permission::query()->firstOrCreate([
+                'name' => $permissionName,
+                'guard_name' => 'web',
+            ]);
+            $managerRole->givePermissionTo($permission);
+        }
+
+        config(['app.debug' => false]);
+        $endpoints = [
+            route('role.fund-overview', ['roleSlug' => 'fund-manager']),
+            route('role.dashboard', ['roleSlug' => 'fund-manager']),
+            route('role.reports.financial', ['roleSlug' => 'fund-manager']),
+            route('role.reports.financial.pdf', ['roleSlug' => 'fund-manager']),
+            route('role.reports.financial.csv', ['roleSlug' => 'fund-manager']),
+            route('role.reports.projects', ['roleSlug' => 'fund-manager']),
+            route('role.reports.projects.pdf', ['roleSlug' => 'fund-manager']),
+            route('role.reports.projects.csv', ['roleSlug' => 'fund-manager']),
+        ];
+
+        foreach ($endpoints as $endpoint) {
+            $response = $this->actingAs($manager)->get($endpoint);
+
+            $this->assertSame(
+                500,
+                $response->getStatusCode(),
+                $endpoint.' did not fail closed: '.substr(strip_tags($response->getContent()), 0, 120)
+            );
+            $response
+                ->assertDontSee('FinancialAllocationIntegrityException')
+                ->assertDontSee('Donation payment '.$payment->getKey());
+        }
+    }
+
+    public function test_financial_surfaces_and_exports_share_canonical_snapshot_and_assistance_totals(): void
+    {
+        $this->addCurrency();
+        $statuses = $this->financialStatuses();
+        $project = $this->project($statuses);
+        $donor = User::factory()->create();
+        $excludedDonation = Donation::query()->forceCreate([
+            'id' => 1,
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '800.00',
+            'status_id' => $statuses['received']->getKey(),
+            'donated_at' => now(),
+        ]);
+        $allocatedDonation = Donation::query()->forceCreate([
+            'id' => 2,
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '1000.00',
+            'status_id' => $statuses['received']->getKey(),
+            'donated_at' => now(),
+        ]);
+        $historicalDonation = Donation::query()->forceCreate([
+            'id' => 3,
+            'user_id' => $donor->getKey(),
+            'project_id' => $project->getKey(),
+            'amount' => '500.00',
+            'status_id' => $statuses['received']->getKey(),
+            'donated_at' => now(),
+        ]);
+        foreach ([$excludedDonation, $allocatedDonation, $historicalDonation] as $donation) {
+            $payment = DonationPayment::query()->create([
+                'donation_id' => $donation->getKey(),
+                'amount' => $donation->amount,
+                'method' => 'kpay',
+                'status_id' => $statuses['received']->getKey(),
+                'verified_at' => now(),
+            ]);
+
+            if ($donation->is($excludedDonation) || $donation->is($allocatedDonation)) {
+                DB::table('donation_payments')->where('id', $payment->getKey())->update([
+                    'general_support_percentage' => 10,
+                    'general_support_amount' => $donation->is($excludedDonation) ? '80.00' : '100.00',
+                    'project_fund_amount' => $donation->is($excludedDonation) ? '720.00' : '900.00',
+                ]);
+            }
+        }
+        $duplicate = DonationPayment::query()->create([
+            'donation_id' => $allocatedDonation->getKey(),
+            'amount' => '1000.00',
+            'method' => 'wavepay',
+            'status_id' => $statuses['received']->getKey(),
+            'verified_at' => now(),
+        ]);
+        DB::table('donation_payments')->where('id', $duplicate->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '100.00',
+            'project_fund_amount' => '900.00',
+        ]);
+
+        FinancialAssistanceApplication::query()->forceCreate([
+            'id' => 1,
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $statuses['approved']->getKey(),
+            'requested_amount' => '800.00',
+            'approved_amount' => '800.00',
+            'contact_phone' => '+1 555 0100',
+            'home_address' => '1 Excluded Road',
+            'family_member_count' => 1,
+            'reason' => 'Excluded financial fixture.',
+        ])->disbursement()->create(['disbursed_at' => now()]);
+        $includedApplication = FinancialAssistanceApplication::query()->forceCreate([
+            'id' => 2,
+            'project_id' => $project->getKey(),
+            'user_id' => User::factory()->create()->getKey(),
+            'status_id' => $statuses['approved']->getKey(),
+            'requested_amount' => '300.00',
+            'approved_amount' => '300.00',
+            'contact_phone' => '+1 555 0101',
+            'home_address' => '2 Eligible Road',
+            'family_member_count' => 1,
+            'reason' => 'Included financial fixture.',
+        ]);
+        $this->assertNull($includedApplication->disbursement);
+
+        $expenseStatusCategory = MasterDataCategory::query()->create([
+            'key' => 'operating-expense-status',
+            'name' => 'Operating Expense Status',
+            'is_active' => true,
+        ]);
+        $paidStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $expenseStatusCategory->getKey(),
+            'key' => 'paid',
+            'value' => 'Paid',
+            'label' => 'Paid',
+            'is_active' => true,
+        ]);
+        $expense = OperatingExpense::query()->create([
+            'category_id' => $paidStatus->getKey(),
+            'status_id' => $paidStatus->getKey(),
+            'title' => 'Paid office expense',
+            'description' => 'General Support only.',
+            'amount' => '25.00',
+            'expense_date' => today(),
+            'payee_name' => 'Office supplier',
+            'created_by' => $donor->getKey(),
+        ]);
+        $expense->payment()->create([
+            'amount' => '25.00',
+            'payment_method' => 'cash',
+            'payment_date' => today(),
+            'recorded_by' => $donor->getKey(),
+        ]);
+
+        $admin = $this->reportUser();
+        $role = $admin->roles()->firstOrFail();
+        foreach (['view funds', 'view projects', 'view project reports'] as $permissionName) {
+            $role->givePermissionTo(Permission::query()->firstOrCreate([
+                'name' => $permissionName,
+                'guard_name' => 'web',
+            ]));
+        }
+
+        $expected = app(ProjectFundTotals::class)->globalSummary();
+        $this->assertSame('1500.00', $expected['gross_donations']);
+        $this->assertSame('1400.00', $expected['income']);
+        $this->assertSame('100.00', $expected['general_support_income']);
+        $this->assertSame('25.00', $expected['paid_operating_expenses']);
+        $this->assertSame('75.00', $expected['general_support_balance']);
+        $this->assertSame('0.00', $expected['paid_assistance']);
+        $this->assertSame('300.00', $expected['awaiting_payment']);
+        $this->assertSame('1400.00', $expected['fund_balance']);
+        $this->assertSame('1100.00', $expected['available_balance']);
+
+        $this->actingAs($admin)
+            ->get(route('role.fund-overview', ['roleSlug' => 'report-admin']))
+            ->assertOk()
+            ->assertViewHas('financialSummary', fn (array $summary): bool => $summary === $expected)
+            ->assertViewHas('fundOverviewProjects', fn (array $projects): bool => $projects[0]['donation_amount'] === '1400.00'
+                && $projects[0]['paid_assistance'] === '0.00'
+                && $projects[0]['reserved_assistance'] === '300.00'
+                && $projects[0]['available_balance'] === '1100.00');
+
+        $financialFilters = [
+            'roleSlug' => 'report-admin',
+            'from_date' => '2000-01-01',
+            'to_date' => '2099-12-31',
+        ];
+        $this->actingAs($admin)
+            ->get(route('role.reports.financial', $financialFilters))
+            ->assertOk()
+            ->assertViewHas('summary', fn (array $summary): bool => $summary === $expected)
+            ->assertViewHas('financialDetails', function (array $details): bool {
+                $this->assertSame([
+                    'general_support_income' => '100.00',
+                    'paid_operating_expenses' => '25.00',
+                    'general_support_balance' => '75.00',
+                ], $details['general_support_summary']);
+
+                return true;
+            });
+
+        $this->actingAs($admin)
+            ->get(route('role.reports.projects', ['roleSlug' => 'report-admin']))
+            ->assertOk()
+            ->assertViewHas('summary', fn (array $summary): bool => $summary['donations_received'] === '1400.00'
+                && $summary['approved_assistance'] === '300.00')
+            ->assertViewHas('projects', fn ($projects): bool => $projects->getCollection()->first()['donation_received'] === '1400.00');
+
+        $csv = $this->actingAs($admin)
+            ->get(route('role.reports.financial.csv', $financialFilters))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertStringContainsString('"Gross Donations",1500.00', $csv);
+        $this->assertStringContainsString('"Project Fund Income",1400.00', $csv);
+        $this->assertStringContainsString('"General Support Balance",75.00', $csv);
+
+        $this->actingAs($admin)
+            ->get(route('role.reports.financial.pdf', $financialFilters))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
     public function test_financial_report_displays_zero_totals_when_there_is_no_financial_data(): void
     {
         $this->addCurrency();
@@ -233,7 +495,8 @@ class FinancialReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('role.reports.financial', ['roleSlug' => 'report-admin']))
             ->assertOk()
-            ->assertSee('Total Income')
+            ->assertSee('Gross Donations')
+            ->assertSee('Project Fund Income')
             ->assertSee('Total Outflow')
             ->assertSee('Fund Balance')
             ->assertSee('Total Approved Assistance')
@@ -534,7 +797,8 @@ class FinancialReportTest extends TestCase
         ?string $approvedAmount,
         ?string $disbursedAt = null
     ): FinancialAssistanceApplication {
-        $application = FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->forceCreate([
+            ...(! FinancialAssistanceApplication::query()->exists() ? ['id' => 2] : []),
             'project_id' => $project->getKey(),
             'user_id' => User::factory()->create()->getKey(),
             'status_id' => $status->getKey(),

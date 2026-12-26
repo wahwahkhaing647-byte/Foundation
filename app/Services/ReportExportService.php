@@ -33,7 +33,11 @@ class ReportExportService
             fputcsv($output, ['Metric', 'Amount']);
 
             foreach ([
-                'Total Income' => 'income',
+                'Gross Donations' => 'gross_donations',
+                'Project Fund Income' => 'income',
+                'General Support Income' => 'general_support_income',
+                'Paid Operating Expenses' => 'paid_operating_expenses',
+                'General Support Balance' => 'general_support_balance',
                 'Total Outflow' => 'paid_assistance',
                 'Fund Balance' => 'fund_balance',
                 'Total Approved Assistance' => 'approved_assistance',
@@ -48,6 +52,13 @@ class ReportExportService
             fputcsv($output, ['Selected-period income', $data['financialDetails']['period_summary']['income']]);
             fputcsv($output, ['Selected-period outflow', $data['financialDetails']['period_summary']['outflow']]);
             fputcsv($output, ['Selected-period net activity', $data['financialDetails']['period_summary']['net_activity']]);
+            foreach ([
+                'General Support Income' => 'general_support_income',
+                'Paid Operating Expenses' => 'paid_operating_expenses',
+                'Remaining General Support Balance' => 'general_support_balance',
+            ] as $label => $key) {
+                fputcsv($output, [$label, $data['financialDetails']['general_support_summary'][$key]]);
+            }
             fputcsv($output, []);
             fputcsv($output, ['Date', 'Project', 'Transaction Type', 'Amount', 'Method', 'Status']);
 

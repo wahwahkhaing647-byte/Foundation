@@ -1,6 +1,7 @@
 @props(['project', 'showTrigger' => true, 'autoOpen' => false, 'donation' => null, 'targetReached' => false])
 
 @inject('currency', 'App\Services\CurrencyService')
+@inject('generalSupportSettings', 'App\Services\GeneralSupportSettings')
 
 @php
     $isResubmission = $donation !== null;
@@ -32,12 +33,27 @@
     $wavepayQrImage = $resolveQrImage($wavepayDetails['qr_image'] ?? null);
     $bankAccountNumber = $bankDetails['account_number'] ?? '';
     $cashInstructions = config('donations.cash_instructions');
+    $defaultAllocationPercentage = $generalSupportSettings->allocationPercentage();
+    $selectedAllocationPercentage = $openOnError
+        ? old('general_support_percentage', $defaultAllocationPercentage)
+        : ($latestPayment?->selected_general_support_percentage ?? $defaultAllocationPercentage);
+    $selectedAllocationPercentage = max($defaultAllocationPercentage, min(100, (int) $selectedAllocationPercentage));
 @endphp
 
 <div x-data="{
     open: @js($openOnError || $autoOpen),
     step: @js($openOnError && old('payment_method') ? 2 : ($isResubmission ? 2 : 1)),
     amount: @js($openOnError ? old('amount') : ($donation?->amount ?? '')),
+    generalSupportPercentage: @js((int) $selectedAllocationPercentage),
+    allocationPreview() {
+        const cents = Math.round(Number(this.amount || 0) * 100);
+        const supportCents = Math.floor((cents * this.generalSupportPercentage + 50) / 100);
+        return {
+            support: (supportCents / 100).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+            project: ((cents - supportCents) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+            total: (cents / 100).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+        };
+    },
     paymentMethod: @js($openOnError ? old('payment_method', '') : ($latestPayment?->method ?? '')),
     copyFeedback: '',
     async copyBankAccountNumber() {
@@ -168,6 +184,32 @@
                                     </div>
                                     <x-input-error :messages="$openOnError ? $errors->get('amount') : []" />
                                     <p class="mt-2 text-xs text-slate-500">Minimum donation: {{ $currency->format(1000) }}</p>
+                                </div>
+
+                                <div>
+                                    <label for="donation-general-support-percentage-{{ $project->id }}" class="field-label">General Support Allocation (%)</label>
+                                    <input
+                                        id="donation-general-support-percentage-{{ $project->id }}"
+                                        name="general_support_percentage"
+                                        type="number"
+                                        min="{{ $defaultAllocationPercentage }}"
+                                        max="100"
+                                        step="1"
+                                        required
+                                        x-model.number="generalSupportPercentage"
+                                        class="input-control"
+                                    >
+                                    <x-input-error :messages="$openOnError ? $errors->get('general_support_percentage') : []" />
+                                    <p class="mt-1 text-xs text-slate-500">Minimum {{ $defaultAllocationPercentage }}% · Maximum 100%. General Support is part of your donation, not an additional payment.</p>
+                                </div>
+
+                                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4" aria-live="polite">
+                                    <h3 class="text-sm font-semibold text-emerald-950">Allocation Preview</h3>
+                                    <dl class="mt-2 space-y-1 text-sm text-slate-700">
+                                        <div class="flex justify-between gap-3"><dt>General Support</dt><dd class="font-semibold" x-text="allocationPreview().support + ' {{ $currency->code() }}'"></dd></div>
+                                        <div class="flex justify-between gap-3"><dt>Project Fund</dt><dd class="font-semibold" x-text="allocationPreview().project + ' {{ $currency->code() }}'"></dd></div>
+                                        <div class="flex justify-between gap-3 border-t border-emerald-200 pt-2 font-bold"><dt>Total Donation</dt><dd x-text="allocationPreview().total + ' {{ $currency->code() }}'"></dd></div>
+                                    </dl>
                                 </div>
 
                                 <button

@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services;
 
 use App\Contracts\DonationInterface;
@@ -7,9 +8,10 @@ use App\Models\Donation;
 use App\Models\DonationPayment;
 use App\Models\DonationReview;
 use App\Models\Project;
+use App\Models\Role;
 use App\Models\User;
-use App\Support\AdminDashboardAccess;
 use App\Notifications\AdminResponseNotification;
+use App\Support\AdminDashboardAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +30,9 @@ class Donations extends Common
         private readonly ActivityLogService $activityLogs,
         private readonly DonationCertificateService $certificates,
         private readonly ProjectFundTotals $fundTotals,
-        private readonly NotificationRecipientService $notificationRecipients
+        private readonly NotificationRecipientService $notificationRecipients,
+        private readonly GeneralSupportSettings $generalSupportSettings,
+        private readonly DonationAllocationCalculator $allocationCalculator
     ) {
         parent::__construct($donations);
     }
@@ -314,14 +318,18 @@ class Donations extends Common
         });
     }
 
-    public function verifyPayment(int $paymentId, User $reviewer, ?string $note = null): DonationPayment
-    {
+    public function verifyPayment(
+        int $paymentId,
+        User $reviewer,
+        ?string $note = null,
+        ?Role $verifierRole = null
+    ): DonationPayment {
         Gate::forUser($reviewer)->authorize('verify payments');
 
         $certificatePath = null;
 
         try {
-            return DB::transaction(function () use ($paymentId, $reviewer, $note, &$certificatePath): DonationPayment {
+            return DB::transaction(function () use ($paymentId, $reviewer, $note, $verifierRole, &$certificatePath): DonationPayment {
                 $payment = $this->payments->findForUpdate($paymentId);
                 $donation = $this->donations->findForUpdate((int) $payment->donation_id);
                 Project::query()
@@ -340,6 +348,29 @@ class Donations extends Common
                         'payment' => 'This donation already has a verified payment.',
                     ]);
                 }
+
+                if (
+                    $payment->general_support_percentage !== null
+                    || $payment->general_support_amount !== null
+                    || $payment->project_fund_amount !== null
+                ) {
+                    throw ValidationException::withMessages([
+                        'payment' => 'This payment already has an allocation snapshot and cannot be verified again.',
+                    ]);
+                }
+
+                $allocationPercentage = $payment->selected_general_support_percentage
+                    ?? $this->generalSupportSettings->allocationPercentage();
+                $allocation = $this->allocationCalculator->calculate(
+                    (string) $payment->amount,
+                    $allocationPercentage
+                );
+                $this->payments->recordAllocationSnapshot(
+                    $paymentId,
+                    $allocationPercentage,
+                    $allocation['general_support_amount'],
+                    $allocation['project_fund_amount']
+                );
 
                 $reviewedAt = now();
                 $this->payments->update($paymentId, [
@@ -388,7 +419,11 @@ class Donations extends Common
                 );
 
                 $approvedDonation = $donation->refresh();
-                $certificate = $this->certificates->issueForVerifiedDonation($approvedDonation, $verifiedPayment);
+                $certificate = $this->certificates->issueForVerifiedDonation(
+                    $approvedDonation,
+                    $verifiedPayment,
+                    $verifierRole
+                );
                 $certificatePath = $certificate->file_path;
 
                 return $verifiedPayment;
@@ -469,8 +504,7 @@ class Donations extends Common
         string $title,
         string $message,
         string $event
-    ): void
-    {
+    ): void {
         $donation->loadMissing('user');
         $this->notificationRecipients->notifyAfterCommit(
             $donation->user,
@@ -554,6 +588,7 @@ class Donations extends Common
     {
         return [
             'amount' => $data['amount'],
+            'selected_general_support_percentage' => $data['general_support_percentage'],
             'method' => $data['payment_method'],
             'transaction_reference' => $data['transaction_reference'] ?? null,
             'status_id' => $this->payments->statusId(

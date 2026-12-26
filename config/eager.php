@@ -138,6 +138,47 @@ return [
             ],
         ],
 
+        App\Models\OperatingExpense::class => [
+            'category' => ['label' => 'label'],
+            'status' => ['label' => 'label', 'category_key' => 'operating-expense-status'],
+            'creator' => ['label' => 'name'],
+            'submitter' => ['label' => 'name'],
+            'reviewer' => ['label' => 'name'],
+            'media' => ['label' => 'original_filename'],
+            'eager_load' => [
+                'category:id,master_data_category_id,key,value,label',
+                'status:id,master_data_category_id,key,value,label',
+                'creator:id,first_name,middle_name,last_name,email',
+                'submitter:id,first_name,middle_name,last_name,email',
+                'reviewer:id,first_name,middle_name,last_name,email',
+                'reviews.reviewer:id,first_name,middle_name,last_name,email',
+                'payment.recorder:id,first_name,middle_name,last_name,email',
+                'payment.media',
+                'media',
+            ],
+        ],
+
+        App\Models\OperatingExpensePayment::class => [
+            'expense' => ['label' => 'title'],
+            'recorder' => ['label' => 'name'],
+            'media' => ['label' => 'original_filename'],
+            'eager_load' => [
+                'expense:id,expense_code,status_id,title',
+                'expense.status:id,master_data_category_id,key,value,label',
+                'recorder:id,first_name,middle_name,last_name,email',
+                'media',
+            ],
+        ],
+
+        App\Models\OperatingExpenseReview::class => [
+            'expense' => ['label' => 'title'],
+            'reviewer' => ['label' => 'name'],
+            'eager_load' => [
+                'expense:id,expense_code,title',
+                'reviewer:id,first_name,middle_name,last_name,email',
+            ],
+        ],
+
         App\Models\RoleRequestApplication::class         => [
             'user'          => ['label' => 'name'],
 

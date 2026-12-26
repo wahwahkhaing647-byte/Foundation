@@ -11,7 +11,8 @@ class ProjectFundTotals
 {
     public function __construct(
         private readonly DonationPaymentInterface $payments,
-        private readonly FinancialAssistanceApplicationInterface $applications
+        private readonly FinancialAssistanceApplicationInterface $applications,
+        private readonly GeneralSupportFundTotals $generalSupport
     ) {}
 
     public function summary(Project $project): array
@@ -53,7 +54,7 @@ class ProjectFundTotals
     }
 
     /**
-     * @param Collection<int, Project> $projects
+     * @param  Collection<int, Project>  $projects
      * @return Collection<int, bool>
      */
     public function targetReachedByProjects(Collection $projects): Collection
@@ -89,6 +90,10 @@ class ProjectFundTotals
         $paidCents = $this->toCents($this->applications->paidApprovedAmountAcrossProjects());
 
         return [
+            ...$this->generalSupport->summary(),
+            'gross_donations' => $this->fromCents($this->toCents(
+                $this->payments->verifiedGrossDonationIncome()
+            )),
             'income' => $this->fromCents($incomeCents),
             'pending_donations' => $this->fromCents($pendingIncomeCents),
             'paid_assistance' => $this->fromCents($paidCents),
@@ -121,7 +126,7 @@ class ProjectFundTotals
     }
 
     /**
-     * @param array<int, int> $projectIds
+     * @param  array<int, int>  $projectIds
      * @return Collection<int, array{approved_assistance: string, paid_assistance: string}>
      */
     public function assistanceAmountsByProjectIds(array $projectIds, array $filters = []): Collection
@@ -156,7 +161,7 @@ class ProjectFundTotals
     }
 
     /**
-     * @param array<int, int> $projectIds
+     * @param  array<int, int>  $projectIds
      * @return Collection<int, array{income: string, approved_assistance: string, paid_assistance: string, reserved_assistance: string, available_balance: string}>
      */
     public function financialSummariesByProjectIds(array $projectIds): Collection
@@ -211,6 +216,22 @@ class ProjectFundTotals
         );
 
         return $receivedCents - $approvedCents;
+    }
+
+    public function approvalAvailableBalanceCents(
+        Project $project,
+        int $currentPendingRequestedCents = 0,
+        bool $currentRequestIsCounted = true
+    ): int {
+        $pendingCents = $this->toCents(
+            $this->applications->pendingRequestedAmountForProject((int) $project->getKey())
+        );
+        $otherPendingCents = max(
+            0,
+            $pendingCents - ($currentRequestIsCounted ? $currentPendingRequestedCents : 0)
+        );
+
+        return $this->availableBalanceCents($project) - $otherPendingCents;
     }
 
     public function toCents(int|float|string|null $amount): int

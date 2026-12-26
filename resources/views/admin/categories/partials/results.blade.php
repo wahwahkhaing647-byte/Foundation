@@ -81,7 +81,7 @@
                                 @can('view', $category)
                                     <a href="{{ route('role.categories.show', ['roleSlug' => request()->route('roleSlug'), 'id' => $category->id]) }}"
                                         class="icon-button" aria-label="View {{ $category->name }}" title="View details">
-                                        <x-icon name="arrow-up-right" class="h-4 w-4" />
+                                        <x-icon name="eye" class="h-4 w-4" />
                                     </a>
                                 @endcan
                                 @can('update', $category)

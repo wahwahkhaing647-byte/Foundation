@@ -127,7 +127,8 @@ class SuperAdminDashboardDesignTest extends TestCase
             'label' => 'Received',
             'is_active' => true,
         ]);
-        $donation = Donation::query()->create([
+        $donation = Donation::query()->forceCreate([
+            'id' => 2,
             'user_id' => User::factory()->create()->getKey(),
             'project_id' => $project->getKey(),
             'amount' => '12500.00',
@@ -179,7 +180,8 @@ class SuperAdminDashboardDesignTest extends TestCase
             'label' => 'Approved',
             'is_active' => true,
         ]);
-        $application = FinancialAssistanceApplication::query()->create([
+        $application = FinancialAssistanceApplication::query()->forceCreate([
+            'id' => 2,
             'project_id' => $project->getKey(),
             'user_id' => User::factory()->create()->getKey(),
             'status_id' => $approvedStatus->getKey(),
@@ -241,13 +243,13 @@ class SuperAdminDashboardDesignTest extends TestCase
         $this->get(route('role.fund-overview', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSee('Fund Overview')
-            ->assertSee('Verified Donation Income')
+            ->assertSee('Project Fund Income')
             ->assertSee('Assistance Disbursed')
             ->assertSee('Fund Balance')
             ->assertSee('Reserved for Approved Assistance')
             ->assertSee('Available for New Approvals')
             ->assertSee('Income and Disbursement Trends')
-            ->assertSee($month->format('M').' verified income: MMK 12,500.00')
+            ->assertSee($month->format('M').' Project Fund income: MMK 12,500.00')
             ->assertSee($month->format('M').' assistance disbursed: MMK 2,500.00')
             ->assertSee('Project Fund Summaries')
             ->assertSee('Community Recovery')

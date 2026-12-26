@@ -2,7 +2,7 @@
 @inject('currency', 'App\Services\CurrencyService')
 
 @section('title', 'Financial Report')
-@section('description', 'Review verified income, assistance outflow, and available funds.')
+@section('description', 'Review gross donations, Project Fund income, General Support allocations, paid expenses, and assistance.')
 @section('content')
 @php
     $today = \Illuminate\Support\Carbon::today();
@@ -127,11 +127,39 @@
     <dl class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         @foreach ([
             [
-                'label' => 'Total Income',
+                'label' => 'Gross Donations',
+                'key' => 'gross_donations',
+                'description' => 'Verified payments before fund allocation.',
+                'icon' => 'coins',
+                'tone' => 'emerald',
+            ],
+            [
+                'label' => 'Project Fund Income',
                 'key' => 'income',
-                'description' => 'All-time verified donations only.',
+                'description' => 'Verified donations after General Support allocation.',
                 'icon' => 'arrow-up-right',
                 'tone' => 'emerald',
+            ],
+            [
+                'label' => 'General Support Income',
+                'key' => 'general_support_income',
+                'description' => 'Verified allocation snapshots only.',
+                'icon' => 'coins',
+                'tone' => 'emerald',
+            ],
+            [
+                'label' => 'Paid Operating Expenses',
+                'key' => 'paid_operating_expenses',
+                'description' => 'Only expenses with Paid status.',
+                'icon' => 'arrow-right',
+                'tone' => 'amber',
+            ],
+            [
+                'label' => 'General Support Balance',
+                'key' => 'general_support_balance',
+                'description' => 'General Support income less paid expenses.',
+                'icon' => 'wallet',
+                'tone' => 'slate',
             ],
             [
                 'label' => 'Total Outflow',
@@ -207,7 +235,7 @@
         </div>
         <dl class="grid gap-3 sm:grid-cols-3">
             @foreach ([
-                ['label' => 'Selected-period income', 'key' => 'income', 'description' => 'Donations verified within the selected dates.'],
+                ['label' => 'Selected-period Project Fund income', 'key' => 'income', 'description' => 'Verified project allocations within the selected dates.'],
                 ['label' => 'Selected-period outflow', 'key' => 'outflow', 'description' => 'Assistance paid within the selected dates.'],
                 ['label' => 'Selected-period net activity', 'key' => 'net_activity', 'description' => 'Selected-period income less selected-period outflow.'],
             ] as $metric)
@@ -215,6 +243,23 @@
                     <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ $metric['label'] }}</dt>
                     <dd class="mt-1 text-lg font-semibold tabular-nums text-slate-900">{{ $currency->format($financialDetails['period_summary'][$metric['key']], 0) }}</dd>
                     <p class="mt-1 text-[11px] text-slate-500">{{ $metric['description'] }}</p>
+                </div>
+            @endforeach
+        </dl>
+    </section>
+
+    <section class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4" aria-labelledby="general-support-period-heading">
+        <h3 id="general-support-period-heading" class="text-sm font-semibold text-slate-900">General Support Activity</h3>
+        <p class="mt-1 text-[11px] text-slate-600">Historical verified payments without allocation snapshots are excluded from General Support income.</p>
+        <dl class="mt-3 grid gap-3 sm:grid-cols-3">
+            @foreach ([
+                ['label' => 'General Support Income', 'key' => 'general_support_income'],
+                ['label' => 'Paid Operating Expenses', 'key' => 'paid_operating_expenses'],
+                ['label' => 'Remaining General Support Balance', 'key' => 'general_support_balance'],
+            ] as $metric)
+                <div class="rounded-lg border border-emerald-100 bg-white p-3">
+                    <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ $metric['label'] }}</dt>
+                    <dd class="mt-1 text-lg font-semibold tabular-nums text-slate-900">{{ $currency->format($financialDetails['general_support_summary'][$metric['key']], 0) }}</dd>
                 </div>
             @endforeach
         </dl>
@@ -231,7 +276,7 @@
             </div>
             <div class="overflow-x-auto">
             <div class="relative h-40 border-b border-slate-200" style="height: 10rem; min-width: {{ max(360, $monthlyTrend->count() * 52) }}px;" role="img"
-                aria-label="Monthly verified donation income and paid assistance outflow for the selected date range">
+                aria-label="Monthly Project Fund income and paid assistance outflow for the selected date range">
                 <div class="absolute inset-0 grid grid-rows-4">
                     @foreach (range(1, 4) as $line)
                         <div class="border-t border-dashed border-slate-100"></div>
@@ -336,7 +381,7 @@
     </section>
 
     <p class="text-[11px] leading-4 text-slate-500">
-        Unverified donation payments are excluded. Assistance counts as outflow only when marked as paid.
+        Unverified payments are excluded. Historical verified payments without allocation snapshots remain Project Fund income and are not General Support income. Assistance counts as outflow only when marked as paid.
     </p>
 
     @unless ($hasFinancialRecords)

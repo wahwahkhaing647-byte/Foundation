@@ -235,7 +235,7 @@
                                 <a href="{{ route('role.donations.show', $roleParams + ['id' => $donation->id]) }}"
                                     class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
                                     View Details
-                                    <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
+                                    <x-icon name="eye" class="h-3.5 w-3.5" />
                                 </a>
                             </td>
                         </tr>

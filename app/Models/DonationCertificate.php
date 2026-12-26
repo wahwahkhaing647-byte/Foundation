@@ -17,6 +17,8 @@ class DonationCertificate extends BaseModel
         'amount',
         'issued_by',
         'authorized_signer_name',
+        'authorized_signer_role',
+        'template_version',
         'issued_at',
     ];
 
@@ -24,6 +26,7 @@ class DonationCertificate extends BaseModel
     {
         return [
             'amount' => 'decimal:2',
+            'template_version' => 'integer',
             'issued_at' => 'datetime',
         ];
     }

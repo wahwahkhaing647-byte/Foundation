@@ -93,6 +93,18 @@ class MasterDataCategorySeeder extends Seeder
                 'description' => 'Administrative review statuses for contact messages.',
                 'sort_order'  => 14,
             ],
+            [
+                'key' => 'operating-expense-category',
+                'name' => 'Operating Expense Category',
+                'description' => 'Categories used to classify foundation operating expenses.',
+                'sort_order' => 15,
+            ],
+            [
+                'key' => 'operating-expense-status',
+                'name' => 'Operating Expense Status',
+                'description' => 'Workflow statuses for operating expense records.',
+                'sort_order' => 16,
+            ],
         ];
 
         foreach ($categories as $category) {

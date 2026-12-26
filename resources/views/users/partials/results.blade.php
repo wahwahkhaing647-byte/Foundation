@@ -59,7 +59,7 @@
                             </td>
                             <td class="px-5 py-3.5 sm:px-6">
                                 <div class="flex flex-wrap justify-end gap-1">
-                                    <a href="{{ route('role.users.show', ['user' => $user]) }}" class="icon-button" aria-label="View {{ $user->name }}"><x-icon name="arrow-up-right" class="h-4 w-4" /></a>
+                                    <a href="{{ route('role.users.show', ['user' => $user]) }}" class="icon-button" aria-label="View {{ $user->name }}" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
                                     @if ($canUpdateUsers->get($user->getKey(), false))
                                         <a href="{{ route('role.users.edit', ['user' => $user]) }}" class="icon-button" aria-label="Edit {{ $user->name }}"><x-icon name="pencil" class="h-4 w-4" /></a>
                                     @endif

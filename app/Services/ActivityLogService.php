@@ -26,6 +26,12 @@ class ActivityLogService
         'new_role_name',
         'change_type',
         'reason',
+        'expense_code',
+        'category_id',
+        'payment_method',
+        'transaction_reference',
+        'paid_at',
+        'review_note',
     ];
 
     public function __construct(
@@ -193,6 +199,7 @@ class ActivityLogService
             if ($key === 'old_role_id' || $key === 'new_role_id') {
                 if ($key === 'old_role_id' && $value === null) {
                     $safeProperties[$key] = null;
+
                     continue;
                 }
 
@@ -205,12 +212,14 @@ class ActivityLogService
                 }
 
                 $safeProperties[$key] = (int) $value;
+
                 continue;
             }
 
             if ($key === 'old_role_name' || $key === 'new_role_name') {
                 if ($key === 'old_role_name' && $value === null) {
                     $safeProperties[$key] = null;
+
                     continue;
                 }
 
@@ -219,6 +228,7 @@ class ActivityLogService
                 }
 
                 $safeProperties[$key] = trim($value);
+
                 continue;
             }
 
@@ -228,6 +238,7 @@ class ActivityLogService
                 }
 
                 $safeProperties[$key] = $value;
+
                 continue;
             }
 
@@ -237,10 +248,31 @@ class ActivityLogService
                 }
 
                 $safeProperties[$key] = blank($value) ? null : trim($value);
+
                 continue;
             }
 
-            if (in_array($key, ['project_id', 'role_id'], true)) {
+            if ($key === 'review_note') {
+                if ($value !== null && (! is_string($value) || strlen($value) > 2000)) {
+                    throw new InvalidArgumentException('Activity log review_note must be text no longer than 2000 characters.');
+                }
+
+                $safeProperties[$key] = blank($value) ? null : trim($value);
+
+                continue;
+            }
+
+            if ($key === 'transaction_reference') {
+                if ($value !== null && (! is_string($value) || strlen($value) > 255)) {
+                    throw new InvalidArgumentException('Activity log transaction_reference must be text no longer than 255 characters.');
+                }
+
+                $safeProperties[$key] = blank($value) ? null : trim($value);
+
+                continue;
+            }
+
+            if (in_array($key, ['project_id', 'role_id', 'category_id'], true)) {
                 if (
                     (is_int($value) || is_string($value))
                     && filter_var($value, FILTER_VALIDATE_INT) !== false

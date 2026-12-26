@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\FinancialAllocationIntegrityException;
 use App\Models\Category;
 use App\Models\Donation;
 use App\Models\DonationPayment;
 use App\Models\FinancialAssistanceApplication;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
+use App\Models\OperatingExpense;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
@@ -155,6 +157,249 @@ class ProjectFundTotalsTest extends TestCase
                 $totals->fromCents($projectTotalCents),
                 "Project totals did not reconcile with the global {$key}."
             );
+        }
+    }
+
+    public function test_donation_and_application_id_one_are_excluded_from_project_fund_totals(): void
+    {
+        [$project, $statuses] = $this->projectFixture(reserveUnresolvedIds: false);
+        $donor = User::factory()->create();
+
+        $this->donate($project, $donor, $statuses['donation_received'], '800.00');
+        $this->donate($project, $donor, $statuses['donation_received'], '300.00');
+        $payments = DonationPayment::query()->orderBy('id')->get();
+        DB::table('donation_payments')->where('id', $payments[0]->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '80.00',
+            'project_fund_amount' => '720.00',
+        ]);
+        DB::table('donation_payments')->where('id', $payments[1]->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '30.00',
+            'project_fund_amount' => '270.00',
+        ]);
+
+        $excludedApplication = $this->application(
+            $project,
+            User::factory()->create(),
+            $statuses['application_approved'],
+            '200.00',
+            '200.00'
+        );
+        $excludedApplication->disbursement()->create(['disbursed_at' => now()]);
+        $includedApplication = $this->application(
+            $project,
+            User::factory()->create(),
+            $statuses['application_approved'],
+            '100.00',
+            '100.00'
+        );
+
+        $this->assertSame(1, Donation::query()->whereKey(1)->value('id'));
+        $this->assertSame(2, Donation::query()->whereKey(2)->value('id'));
+        $this->assertSame(1, FinancialAssistanceApplication::query()->whereKey(1)->value('id'));
+        $this->assertSame(2, FinancialAssistanceApplication::query()->whereKey(2)->value('id'));
+
+        $totals = app(ProjectFundTotals::class);
+        $summary = $totals->summary($project);
+        $global = $totals->globalSummary();
+
+        $this->assertSame('270.00', $summary['income']);
+        $this->assertSame('270.00', $global['income']);
+        $this->assertSame('300.00', $global['gross_donations']);
+        $this->assertSame('30.00', $global['general_support_income']);
+        $this->assertSame('100.00', $summary['approved_assistance']);
+        $this->assertSame('0.00', $summary['paid_assistance']);
+        $this->assertSame('100.00', $summary['awaiting_payment']);
+        $this->assertSame('170.00', $summary['available_balance']);
+
+        $includedApplication->disbursement()->create(['disbursed_at' => now()]);
+        $this->assertSame('100.00', $totals->summary($project)['paid_assistance']);
+        $this->assertSame('170.00', $totals->summary($project)['fund_balance']);
+    }
+
+    public function test_donation_id_one_is_excluded_from_pending_project_fund_amounts(): void
+    {
+        [$project, $statuses] = $this->projectFixture(reserveUnresolvedIds: false);
+        $donor = User::factory()->create();
+        $this->donate($project, $donor, $statuses['donation_pending'], '900.00');
+        $this->donate($project, $donor, $statuses['donation_pending'], '125.00');
+
+        $totals = app(ProjectFundTotals::class);
+
+        $this->assertSame('125.00', $totals->summary($project)['pending_donations']);
+        $this->assertSame('125.00', $totals->globalSummary()['pending_donations']);
+    }
+
+    public function test_project_fund_uses_saved_allocation_and_keeps_historical_null_payment_gross(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $donor = User::factory()->create();
+        $this->donate($project, $donor, $statuses['donation_received'], '1000.00');
+        $this->donate($project, $donor, $statuses['donation_received'], '600.00');
+
+        $allocatedPayment = DonationPayment::query()
+            ->whereHas('donation', static fn ($donation) => $donation->where('amount', '1000.00'))
+            ->firstOrFail();
+        DB::table('donation_payments')->where('id', $allocatedPayment->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '100.00',
+            'project_fund_amount' => '900.00',
+        ]);
+
+        $summary = app(ProjectFundTotals::class)->summary($project);
+
+        $this->assertSame('1500.00', $summary['income']);
+        $this->assertSame('1600.00', app(ProjectFundTotals::class)->globalSummary()['gross_donations']);
+        $this->assertSame('100.00', app(ProjectFundTotals::class)->globalSummary()['general_support_income']);
+        $this->assertSame('900.00', $allocatedPayment->fresh()->project_fund_amount);
+        $this->assertNull(
+            DonationPayment::query()->whereHas('donation', static fn ($donation) => $donation->where('amount', '600.00'))
+                ->firstOrFail()->general_support_percentage
+        );
+    }
+
+    public function test_general_support_uses_allocations_and_deducts_only_paid_operating_expenses(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $donor = User::factory()->create();
+        $this->donate($project, $donor, $statuses['donation_received'], '1000.00');
+        $this->donate($project, $donor, $statuses['donation_received'], '600.00');
+
+        $allocatedPayment = DonationPayment::query()
+            ->whereHas('donation', static fn ($donation) => $donation->where('amount', '1000.00'))
+            ->firstOrFail();
+        DB::table('donation_payments')->where('id', $allocatedPayment->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '100.00',
+            'project_fund_amount' => '900.00',
+        ]);
+
+        $expenseStatuses = MasterDataCategory::query()->create([
+            'key' => 'operating-expense-status', 'name' => 'Operating Expense Status', 'is_active' => true,
+        ]);
+        $paidStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $expenseStatuses->getKey(), 'key' => 'paid', 'value' => 'Paid', 'label' => 'Paid', 'is_active' => true,
+        ]);
+        $approvedStatus = MasterDataItem::query()->create([
+            'master_data_category_id' => $expenseStatuses->getKey(), 'key' => 'approved', 'value' => 'Approved', 'label' => 'Approved', 'is_active' => true,
+        ]);
+        $otherExpenseStatuses = collect(['draft', 'pending', 'rejected', 'cancelled'])->mapWithKeys(
+            static fn (string $key): array => [$key => MasterDataItem::query()->create([
+                'master_data_category_id' => $expenseStatuses->getKey(), 'key' => $key,
+                'value' => ucfirst($key), 'label' => ucfirst($key), 'is_active' => true,
+            ])]
+        );
+        $paidExpense = OperatingExpense::query()->create([
+            'category_id' => $paidStatus->getKey(), 'status_id' => $paidStatus->getKey(),
+            'title' => 'Paid expense', 'description' => 'Test expense', 'amount' => '25.00',
+            'expense_date' => today(), 'payee_name' => 'Test payee', 'created_by' => $donor->getKey(),
+        ]);
+        $paidExpense->payment()->create([
+            'amount' => '25.00', 'payment_method' => 'cash', 'payment_date' => today(), 'recorded_by' => $donor->getKey(),
+        ]);
+        foreach ([['approved', $approvedStatus, '40.00'], ...$otherExpenseStatuses
+            ->map(static fn (MasterDataItem $status): array => [$status->key, $status, '15.00'])->all()] as [$label, $status, $amount]) {
+            $nonPaidExpense = OperatingExpense::query()->create([
+                'category_id' => $status->getKey(), 'status_id' => $status->getKey(),
+                'title' => ucfirst($label).' expense', 'description' => 'Must not reduce balance', 'amount' => $amount,
+                'expense_date' => today(), 'payee_name' => 'Test payee', 'created_by' => $donor->getKey(),
+            ]);
+            $nonPaidExpense->payment()->create([
+                'amount' => $amount, 'payment_method' => 'cash', 'payment_date' => today(), 'recorded_by' => $donor->getKey(),
+            ]);
+        }
+
+        $totals = app(ProjectFundTotals::class);
+        $global = $totals->globalSummary();
+
+        $this->assertSame('1500.00', $global['income']);
+        $this->assertSame('100.00', $global['general_support_income']);
+        $this->assertSame('25.00', $global['paid_operating_expenses']);
+        $this->assertSame('75.00', $global['general_support_balance']);
+        $this->assertSame('1500.00', $totals->summary($project)['income']);
+    }
+
+    public function test_incomplete_verified_allocation_snapshot_fails_financial_calculation(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $this->donate($project, User::factory()->create(), $statuses['donation_received'], '100.00');
+        $payment = DonationPayment::query()
+            ->whereHas('donation', static fn ($donation) => $donation->where('amount', '100.00'))
+            ->firstOrFail();
+        DB::table('donation_payments')->where('id', $payment->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '10.00',
+        ]);
+
+        $this->expectException(FinancialAllocationIntegrityException::class);
+        app(ProjectFundTotals::class)->globalSummary();
+    }
+
+    public function test_invalid_or_inconsistent_verified_allocation_snapshot_fails_financial_calculation(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $this->donate($project, User::factory()->create(), $statuses['donation_received'], '100.00');
+        $payment = DonationPayment::query()
+            ->whereHas('donation', static fn ($donation) => $donation->where('amount', '100.00'))
+            ->firstOrFail();
+        DB::table('donation_payments')->where('id', $payment->getKey())->update([
+            'general_support_percentage' => 101,
+            'general_support_amount' => '20.00',
+            'project_fund_amount' => '80.00',
+        ]);
+
+        $this->expectException(FinancialAllocationIntegrityException::class);
+        app(ProjectFundTotals::class)->globalSummary();
+    }
+
+    public function test_snapshot_integrity_accepts_historical_and_valid_values_and_rejects_every_invalid_shape(): void
+    {
+        [$project, $statuses] = $this->projectFixture();
+        $this->donate($project, User::factory()->create(), $statuses['donation_received'], '10000.05');
+        $payment = DonationPayment::query()
+            ->whereHas('donation', static fn ($donation) => $donation->where('amount', '10000.05'))
+            ->firstOrFail();
+        $totals = app(ProjectFundTotals::class);
+
+        $this->assertSame('10000.05', $totals->summary($project)['income']);
+        $this->assertSame('0.00', $totals->globalSummary()['general_support_income']);
+
+        DB::table('donation_payments')->where('id', $payment->getKey())->update([
+            'general_support_percentage' => 10,
+            'general_support_amount' => '1000.01',
+            'project_fund_amount' => '9000.04',
+        ]);
+        $this->assertSame('9000.04', $totals->summary($project)['income']);
+        $this->assertSame('1000.01', $totals->globalSummary()['general_support_income']);
+
+        $invalidSnapshots = [
+            'only percentage populated' => [10, null, null],
+            'only General Support amount populated' => [null, '1000.01', null],
+            'only Project Fund amount populated' => [null, null, '9000.04'],
+            'percentage and general support populated' => [10, '1000.01', null],
+            'percentage and project fund populated' => [10, null, '9000.04'],
+            'negative general support amount' => [10, '-1000.00', '11000.05'],
+            'negative project fund amount' => [10, '11000.05', '-1000.00'],
+            'percentage below allowed minimum' => [9, '900.00', '9100.05'],
+            'percentage above allowed maximum' => [101, '10100.05', '-100.00'],
+            'snapshot amounts do not equal the payment amount' => [10, '1000.01', '9000.03'],
+            'snapshot does not match canonical allocation rounding' => [10, '1000.00', '9000.05'],
+        ];
+
+        foreach ($invalidSnapshots as $description => [$percentage, $generalSupportAmount, $projectFundAmount]) {
+            DB::table('donation_payments')->where('id', $payment->getKey())->update([
+                'general_support_percentage' => $percentage,
+                'general_support_amount' => $generalSupportAmount,
+                'project_fund_amount' => $projectFundAmount,
+            ]);
+
+            try {
+                $totals->globalSummary();
+                $this->fail("The {$description} snapshot must fail financial calculations.");
+            } catch (FinancialAllocationIntegrityException $exception) {
+                $this->assertNotSame('', $exception->getMessage());
+            }
         }
     }
 
@@ -362,7 +607,7 @@ class ProjectFundTotalsTest extends TestCase
             $project,
             User::factory()->create(),
             $statuses['application_pending'],
-            '400000.00'
+            '50000.00'
         );
         $reviewer = $this->userWithPermission('review assistance applications');
 
@@ -377,9 +622,9 @@ class ProjectFundTotalsTest extends TestCase
         $this->actingAs($reviewer)
             ->get(route('financial-assistance-applications.review.show', ['id' => $largerRequest->getKey()]))
             ->assertOk()
-            ->assertSee('max="350000"', false)
-            ->assertSee('value="350000"', false)
-            ->assertSee('Up to MMK 350,000.00');
+            ->assertSee('max="50000"', false)
+            ->assertSee('value="50000"', false)
+            ->assertSee('Up to MMK 50,000.00');
 
         $this->from(route('financial-assistance-applications.review.show', ['id' => $application->getKey()]))
             ->actingAs($reviewer)
@@ -623,7 +868,7 @@ class ProjectFundTotalsTest extends TestCase
         $this->assertNotNull($application->fresh()->disbursement?->disbursed_at);
     }
 
-    private function projectFixture(): array
+    private function projectFixture(bool $reserveUnresolvedIds = true): array
     {
         $projectStatusCategory = $this->masterCategory('project-status');
         $categoryStatusCategory = $this->masterCategory('category-status');
@@ -642,6 +887,7 @@ class ProjectFundTotalsTest extends TestCase
         $donationRejected = $this->masterItem($paymentStatusCategory, 'rejected');
         $applicationPending = $this->masterItem($applicationStatusCategory, 'pending');
         $applicationApproved = $this->masterItem($applicationStatusCategory, 'approved');
+        $applicationRejected = $this->masterItem($applicationStatusCategory, 'rejected');
         MasterDataItem::query()->firstOrCreate(
             ['master_data_category_id' => $currencyCategory->getKey(), 'key' => 'mmk'],
             ['value' => 'MMK', 'label' => 'Myanmar Kyat', 'is_active' => true]
@@ -663,6 +909,26 @@ class ProjectFundTotalsTest extends TestCase
             'status_id' => $projectActive->getKey(),
             'created_by' => $owner->getKey(),
         ]);
+
+        if ($reserveUnresolvedIds) {
+            Donation::query()->create([
+                'user_id' => $owner->getKey(),
+                'project_id' => $project->getKey(),
+                'amount' => '1.00',
+                'status_id' => $donationRejected->getKey(),
+                'donated_at' => now(),
+            ]);
+            FinancialAssistanceApplication::query()->create([
+                'project_id' => $project->getKey(),
+                'user_id' => $owner->getKey(),
+                'status_id' => $applicationRejected->getKey(),
+                'requested_amount' => '1.00',
+                'contact_phone' => '+1 555 0100',
+                'home_address' => '1 Test Road',
+                'family_member_count' => 1,
+                'reason' => 'Reserved ID 1 financial fixture.',
+            ]);
+        }
 
         return [
             $project,

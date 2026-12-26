@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\ActivityLogInterface;
 use App\Models\Category;
 use App\Models\Donation;
 use App\Models\DonationPayment;
@@ -12,7 +13,6 @@ use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
-use App\Contracts\ActivityLogInterface;
 use App\Services\ActivityLogService;
 use App\Services\AssistanceDisbursementService;
 use App\Services\FinancialAssistanceApplicationService;
@@ -59,6 +59,7 @@ class FinancialAssistanceApplicationTest extends TestCase
     public function test_application_form_shows_and_highlights_the_field_that_failed_validation(): void
     {
         [$project] = $this->projectFixture();
+        $this->fundProject($project, User::factory()->create(), '5000.00');
         $user = $this->userWithPermission('submit assistance applications');
         $formUrl = route('financial-assistance-applications.create', $project);
         $applicationData = $this->validApplication();
@@ -102,6 +103,7 @@ class FinancialAssistanceApplicationTest extends TestCase
         Storage::fake('private');
         $this->assertFalse(Schema::hasTable('documents'));
         [$project, $statuses] = $this->projectFixture();
+        $this->fundProject($project, User::factory()->create(), '5000.00');
         $user = $this->userWithPermission('submit assistance applications');
 
         $this->get(route('financial-assistance-applications.create', $project))
@@ -195,6 +197,7 @@ class FinancialAssistanceApplicationTest extends TestCase
     public function test_only_rejected_applications_allow_a_new_application_for_the_same_project(): void
     {
         [$project, $statuses] = $this->projectFixture();
+        $this->fundProject($project, User::factory()->create(), '5000.00');
 
         foreach (['pending', 'approved', 'rejected'] as $status) {
             $applicant = $this->userWithPermission('submit assistance applications');
@@ -264,8 +267,7 @@ class FinancialAssistanceApplicationTest extends TestCase
             ->assertViewHas('applications', function ($applications): bool {
                 return $applications->count() === 3
                     && $applications->getCollection()->every(
-                        static fn (FinancialAssistanceApplication $application): bool =>
-                            $application->relationLoaded('project')
+                        static fn (FinancialAssistanceApplication $application): bool => $application->relationLoaded('project')
                             && $application->relationLoaded('status')
                     );
             });
@@ -288,7 +290,8 @@ class FinancialAssistanceApplicationTest extends TestCase
             'size' => 11,
             'uploaded_at' => now(),
         ]);
-        $cleanup = new class {
+        $cleanup = new class
+        {
             use HasMedia;
 
             public function removeUnreferencedFiles(array $paths): void
@@ -305,6 +308,7 @@ class FinancialAssistanceApplicationTest extends TestCase
     public function test_assistance_submission_notifies_only_authorized_reviewers_without_applicant_details(): void
     {
         [$project] = $this->projectFixture();
+        $this->fundProject($project, User::factory()->create(), '5000.00');
         $applicant = $this->userWithPermission('submit assistance applications');
         $reviewer = $this->userWithPermission('review assistance applications');
 
@@ -595,7 +599,7 @@ class FinancialAssistanceApplicationTest extends TestCase
             'subject_id' => $rejectedApplication->getKey(),
         ]);
 
-        $activityData = \Illuminate\Support\Facades\DB::table('activity_logs')
+        $activityData = DB::table('activity_logs')
             ->get(['description', 'properties'])
             ->toJson();
         $this->assertStringNotContainsString('Sensitive review note.', $activityData);
@@ -870,7 +874,8 @@ class FinancialAssistanceApplicationTest extends TestCase
             'label' => 'Received',
             'is_active' => true,
         ]);
-        $donation = Donation::query()->create([
+        $donation = Donation::query()->forceCreate([
+            'id' => 2,
             'user_id' => $donor->getKey(),
             'project_id' => $project->getKey(),
             'amount' => $amount,

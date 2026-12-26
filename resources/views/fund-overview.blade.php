@@ -2,17 +2,45 @@
 @inject('currency', 'App\Services\CurrencyService')
 
 @section('title', 'Fund Overview')
-@section('description', 'Verified income, assistance reservations, payouts, and project fund summaries.')
+@section('description', 'Gross donations, Project Fund allocations, General Support, assistance reserves, and payouts.')
 
 @section('content')
 @php
     $summaryCards = [
         [
-            'label' => 'Verified Donation Income',
+            'label' => 'Gross Donations',
+            'value' => $financialSummary['gross_donations'],
+            'detail' => 'Verified payment amounts before allocation',
+            'tone' => 'blue',
+            'icon' => 'coins',
+        ],
+        [
+            'label' => 'Project Fund Income',
             'value' => $financialSummary['income'],
-            'detail' => 'Confirmed donation payments',
+            'detail' => 'Verified payments after General Support allocation',
             'tone' => 'emerald',
             'icon' => 'coins',
+        ],
+        [
+            'label' => 'General Support Income',
+            'value' => $financialSummary['general_support_income'],
+            'detail' => 'Verified allocated payment snapshots',
+            'tone' => 'emerald',
+            'icon' => 'arrow-up-right',
+        ],
+        [
+            'label' => 'Paid Operating Expenses',
+            'value' => $financialSummary['paid_operating_expenses'],
+            'detail' => 'Paid expenses only',
+            'tone' => 'amber',
+            'icon' => 'arrow-right',
+        ],
+        [
+            'label' => 'General Support Balance',
+            'value' => $financialSummary['general_support_balance'],
+            'detail' => 'Allocated income less paid expenses',
+            'tone' => 'slate',
+            'icon' => 'wallet',
         ],
         [
             'label' => 'Assistance Disbursed',
@@ -24,7 +52,7 @@
         [
             'label' => 'Fund Balance',
             'value' => $financialSummary['fund_balance'],
-            'detail' => 'Verified income less paid assistance',
+            'detail' => 'Project Fund income less paid assistance',
             'tone' => 'slate',
             'icon' => 'wallet',
         ],
@@ -38,7 +66,7 @@
         [
             'label' => 'Available for New Approvals',
             'value' => $financialSummary['available_balance'],
-            'detail' => 'Verified income less all approved assistance',
+            'detail' => 'Project Fund income less all approved assistance',
             'tone' => 'emerald',
             'icon' => 'coins',
         ],
@@ -79,7 +107,7 @@
                 <div class="min-w-0">
                     <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-800">Fund Management</p>
                     <h1 class="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Fund Overview</h1>
-                    <p class="mt-1 text-xs text-slate-600 sm:text-sm">Verified income, assistance reserves, payouts, and available funds.</p>
+                    <p class="mt-1 text-xs text-slate-600 sm:text-sm">Project Fund income, General Support, assistance reserves, payouts, and available funds.</p>
                 </div>
             </div>
             <nav class="relative ml-auto flex flex-wrap justify-end gap-2" aria-label="Financial management shortcuts">
@@ -108,7 +136,7 @@
         </div>
     </header>
 
-    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Financial position">
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Financial position">
         @foreach ($summaryCards as $card)
             <article class="group relative min-w-0 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4">
                 <div @class([
@@ -140,23 +168,27 @@
         @endforeach
     </section>
 
+    <p class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] leading-4 text-slate-600">
+        Historical verified payments without allocation snapshots remain Project Fund income and are excluded from General Support income.
+    </p>
+
     <section class="grid min-w-0 gap-4 xl:grid-cols-5" aria-label="Financial trends and position">
         <article class="surface-card min-w-0 p-4 sm:p-5 xl:col-span-3" aria-labelledby="financial-trend-heading">
             <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 id="financial-trend-heading" class="text-sm font-semibold text-slate-900">Income and Disbursement Trends</h2>
-                    <p class="mt-1 text-xs text-slate-500">Verified donation income and assistance payouts over the last four months.</p>
+                    <p class="mt-1 text-xs text-slate-500">Project Fund income and assistance payouts over the last four months.</p>
                 </div>
                 <span class="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">MMK</span>
             </div>
             <div class="mb-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-slate-600" aria-label="Chart legend">
-                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>Verified income</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>Project Fund income</span>
                 <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>Assistance disbursed</span>
             </div>
             <div class="w-full overflow-x-auto">
                 <svg class="h-64 min-w-[36rem] w-full" viewBox="0 0 640 260" role="img" aria-labelledby="fund-trend-title fund-trend-description">
-                    <title id="fund-trend-title">Verified income and assistance disbursements by month</title>
-                    <desc id="fund-trend-description">Lines compare verified donation income with assistance paid during the last four months.</desc>
+                    <title id="fund-trend-title">Project Fund income and assistance disbursements by month</title>
+                    <desc id="fund-trend-description">Lines compare Project Fund income with assistance paid during the last four months.</desc>
                     @foreach (range(0, 4) as $tick)
                         @php
                             $gridY = 204 - ($tick * 42);
@@ -171,7 +203,7 @@
                     @foreach ($trendMonths as $index => $month)
                         @php($plotX = $trendPoints[$index]['x'])
                         <circle cx="{{ $plotX }}" cy="{{ $trendPoints[$index]['income_y'] }}" r="4" fill="#059669" stroke="white" stroke-width="2">
-                            <title>{{ $month['label'] }} verified income: {{ $currency->format($month['income']) }}</title>
+                            <title>{{ $month['label'] }} Project Fund income: {{ $currency->format($month['income']) }}</title>
                         </circle>
                         <circle cx="{{ $plotX }}" cy="{{ $trendPoints[$index]['outflow_y'] }}" r="4" fill="#f59e0b" stroke="white" stroke-width="2">
                             <title>{{ $month['label'] }} assistance disbursed: {{ $currency->format($month['outflow']) }}</title>
@@ -203,7 +235,7 @@
                 <div class="flex items-center justify-between gap-3 py-3">
                     <dt class="inline-flex min-w-0 items-center gap-2 text-xs text-slate-600">
                         <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-600"></span>
-                        <span class="truncate">Verified donation income</span>
+                        <span class="truncate">Project Fund income</span>
                     </dt>
                     <dd class="shrink-0 text-xs font-semibold tabular-nums text-slate-900">{{ $currency->format($financialSummary['income']) }}</dd>
                 </div>
@@ -241,7 +273,7 @@
                     </span>
                     <div>
                         <h2 id="project-fund-overview-heading" class="text-sm font-semibold text-slate-900">Project Fund Summaries</h2>
-                        <p class="mt-1 text-xs text-slate-500">Verified income, payouts, reserves, and available balance by project.</p>
+                        <p class="mt-1 text-xs text-slate-500">Project Fund allocations, payouts, reserves, and available balance by project.</p>
                     </div>
                 </div>
             </div>

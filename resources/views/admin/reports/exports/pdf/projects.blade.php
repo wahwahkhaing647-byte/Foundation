@@ -47,7 +47,7 @@
                     <th>Project Name</th>
                     <th>Category</th>
                     <th>Project Status</th>
-                    <th class="number">Donation Received</th>
+                    <th class="number">Project Fund Income</th>
                     <th class="number">Assistance Applications</th>
                     <th class="number">Approved Applications</th>
                     <th class="number">Approved Assistance Amount</th>

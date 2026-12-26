@@ -9,7 +9,8 @@
 $summary = $fundTotals->summary($data);
 $targetReached = $summary['target_reached'];
 $donationsOpen = $data->isDonationOpen() && ! $targetReached;
-$applicationsOpen = $data->isApplicationOpen();
+$applicationsOpen = $data->isApplicationOpen()
+    && $fundTotals->availableBalanceCents($data) > 0;
 $canSubmitAssistanceApplication = auth()->user()?->can('submit assistance applications') ?? false;
 $projectImages = $data->media->filter(
     fn ($media) => in_array($media->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true)
